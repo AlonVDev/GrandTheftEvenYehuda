@@ -80,6 +80,7 @@
 - Real shop signs, unless Alon and Amit change this.
 - Secrets or tokens in git, chat or logs.
 - Getting around a login, a block or a site's terms. Stop and report it.
+- A source that isn't listed in .claude/rules/sources.md, without a yes first.
 - Raw imagery from any source in git or in the shipped game.
 
 ## Keeping these rules useful
