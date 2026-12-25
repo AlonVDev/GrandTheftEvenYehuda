@@ -1,0 +1,16 @@
+# Decisions in force
+
+One line each. Replace a line when it changes; git keeps the history.
+
+- Base map, models and look come from White City, corrected with GEY's map. Move as
+  few old files as possible and rewrite the rest (Alon, 2026-12-25).
+- Map build and image tools: Python, with Rust only where a step is measured and
+  still slow after a fix (Alon, 2026-12-25).
+- One session by default, helpers only when asked (Alon, 2026-12-25).
+- Finished work goes straight to main (Alon, 2026-12-25).
+- Every plan is approved before building starts (Alon, 2026-12-25).
+- Automate mechanical work with scripts, to use fewer tokens (Alon, 2026-12-25).
+
+Recommended, not yet confirmed by Alon:
+- Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite.
+- No real shop signs (GEY's rule; White City shows them).
