@@ -15,7 +15,7 @@ what it adds that the list can't give. Log each one in docs/sources.md and credi
 |---|---|
 | GovMap (Survey of Israel) | positions, outlines, roofs, plots, road and sidewalk widths, crossings, trees |
 | Photos and videos by Amit, or by Alon | walls, doors, fences, heights, materials |
-| Google Street View | nothing yet: see below |
+| Google Street View | people looking around only: see below |
 
 ## Allowed for assets
 Our own work first. Then Poly Haven (textures), MakeHuman (people) and the CMU motion
@@ -31,9 +31,11 @@ library (movement). No other model or texture sites.
 - Leave behind: GlobalBuildingAtlas heights and Overture business listings.
 
 ## Google Street View
-Alon reports a permission. Its scope is not recorded yet. Until docs/permits/ says what
-it allows, agents don't open, capture, measure or copy from Street View. Google's
-standard terms forbid screenshots, tracing and making data or textures from it.
+- For looking around only (Alon, 2026-12-25). Alon and Amit may browse it to get to
+  know a place.
+- Nothing from it goes into the game or its data: no screenshots, textures, tracing,
+  measurements or lists of what stands where.
+- Agents don't open it. If a fact is missing, ask Amit for a photo or video.
 
 ## GovMap
 - Alon confirmed on 2026-12-25 that this game has permission.
