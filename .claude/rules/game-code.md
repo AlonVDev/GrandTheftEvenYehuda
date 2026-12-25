@@ -30,6 +30,10 @@ paths:
   few milliseconds. No frame over 50 ms while driving.
 - Load near the player, unload behind, and dispose what you unload.
 - Starting phone limits: 180 draw calls, 350,000 triangles, 6 MB before Play.
+- Starting desktop limits: 600 draw calls, 3 million triangles, 25 MB before Play.
+  Both sets are estimates: correct them after the first test on real devices.
+- On a phone, only the nearest car uses its light version (about 40,000 triangles).
+  Other cars use a version of about 8,000.
   Targets: 60 fps on a desktop, 30 fps on a mid-range phone.
 - Measure before and after an optimization. No numbers, no optimization.
 
