@@ -19,7 +19,10 @@ what it adds that the list can't give. Log each one in docs/sources.md and credi
 
 ## Allowed for assets
 Our own work first. Then Poly Haven (textures), MakeHuman (people) and the CMU motion
-library (movement). No other model or texture sites.
+library (movement), and CARLA (cars). No other model or texture sites.
+
+CARLA cars are CC BY 4.0: credit CARLA in the game's credits and in docs/sources.md, with
+a link to the license and a note that we changed the models. Remove or cover makers' badges.
 
 ## Old data
 - OpenStreetMap is not a source for new work. The data the old games already took from
