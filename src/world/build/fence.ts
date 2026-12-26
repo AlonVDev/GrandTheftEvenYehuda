@@ -3,43 +3,21 @@ import type { XY } from '../geom.ts';
 import type { Fence, Gate } from '../schema.gen.ts';
 import { type Items, type Meshes, type RGB, type Solid, type V3, rgb, shade } from './mesh.ts';
 
-type Panel = 'rail' | 'slat' | 'mesh';
-interface Kind { wall?: 'plaster' | 'stone'; h: number; panel?: Panel; ph?: number; hedge?: number; wood?: boolean; weight: number }
+type Panel = NonNullable<Fence['panel']>;
+/** What a wall is made of: a low wall, what stands on it and the hedge behind it, with their heights in metres. */
+type Kind = Pick<Fence, 'wall' | 'h' | 'panel' | 'ph' | 'hedge' | 'color' | 'tint'>;
 
-// Heights in metres of the wall, of what stands on it and of the hedge behind it.
-const FRONT: Kind[] = [
-  { wall: 'plaster', h: 1.1, weight: 1 }, { wall: 'stone', h: 0.95, hedge: 1.35, weight: 1 }, { h: 0, hedge: 1.6, weight: 1 },
-  { wall: 'plaster', h: 0.55, panel: 'rail', ph: 0.95, weight: 1 }, { wall: 'stone', h: 0.42, panel: 'slat', ph: 1.25, wood: true, weight: 1 },
-  { wall: 'plaster', h: 0.8, hedge: 1.3, weight: 1 }, { wall: 'stone', h: 0.5, panel: 'slat', ph: 1.1, weight: 1 },
-  { wall: 'stone', h: 0.7, panel: 'rail', ph: 0.75, weight: 1 }, { wall: 'stone', h: 0.22, panel: 'rail', ph: 1.25, weight: 1 },
-  { wall: 'plaster', h: 0.45, panel: 'slat', ph: 1.3, wood: true, weight: 1.4 },
-];
-const SIDE: Kind[] = [
-  { wall: 'plaster', h: 1.6, weight: 0.3 }, { wall: 'plaster', h: 1.35, weight: 0.2 }, { wall: 'stone', h: 1.45, weight: 0.14 }, { h: 0, hedge: 1.8, weight: 0.12 },
-  { wall: 'stone', h: 0.55, panel: 'rail', ph: 1, weight: 0.1 }, { wall: 'plaster', h: 0.45, panel: 'slat', ph: 1.25, wood: true, weight: 0.08 }, { wall: 'plaster', h: 1.8, weight: 0.06 },
-];
-const REAR: Kind[] = [
-  { wall: 'plaster', h: 0.25, panel: 'mesh', ph: 1.5, weight: 3 }, { wall: 'plaster', h: 0.3, panel: 'rail', ph: 1.25, weight: 2 }, { wall: 'plaster', h: 1.1, weight: 1 },
-];
-const PLASTER = ['#f2eee6', '#e9e3d5', '#f4f1ea', '#e3d9c6', '#dcd7cd', '#efe6d2', '#e8e4dc'].map(rgb), STONE = ['#ffffff', '#f3ede2', '#e9e1d2'].map((c) => shade(rgb(c), 0.86));
-const RAIL = ['#26292b', '#383c40', '#e7e7e2', '#2f4436', '#4a4f53'].map(rgb), WOOD = ['#8a5a36', '#6e4528', '#a5764c', '#5a3a26', '#b48a5c', '#8d8071'].map((c) => shade(rgb(c), 0.72));
-const ALUMINIUM = ['#34383b', '#4a4e51', '#d9d9d4'].map(rgb), GALVANISED = [rgb('#9aa09f'), rgb('#3f5a48')];
-const COPING = rgb('#ddd5c4'), LEAF = ['#4c5f2a', '#56662f', '#42562a'].map(rgb);
+const COPING = rgb('#ddd5c4'), LEAF = rgb('#4c5f2a');
 const MODEL: Record<Panel, { name: string; w: number; h: number }> = {
   rail: { name: 'ey_fen3_rail', w: 1.2, h: 1 }, slat: { name: 'ey_fen3_slat', w: 1.2, h: 1.02 }, mesh: { name: 'ey_fen3_mesh', w: 2, h: 1.04 },
 };
 const HALF = 0.12, PILLAR = 0.2;
-const of = <T>(list: T[], k: number) => list[Math.min(list.length - 1, Math.floor(k * list.length))];
-
-function kind(list: Kind[], pick: number): Kind {
-  let k = pick * list.reduce((s, q) => s + q.weight, 0);
-  for (const q of list) if ((k -= q.weight) <= 0) return q;
-  return list[list.length - 1];
-}
-const color = (q: Kind, tint: number): RGB => (q.wall === 'stone' ? of(STONE, tint) : of(PLASTER, tint));
+/** Real wood and stone are darker than White City's tints, which it multiplied with a picture. */
+const color = (q: Kind): RGB => (q.wall === 'stone' ? shade(rgb(q.color), 0.86) : rgb(q.color));
+const panelColor = (q: Kind): RGB => shade(rgb(q.tint), q.panel === 'slat' ? 0.8 : 1);
 
 export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
-  const q = kind(f.kind === 'front' ? FRONT : f.kind === 'side' ? SIDE : REAR, f.pick), P = f.pts, n = P.length, c = color(q, f.tint);
+  const q: Kind = f, P = f.pts, n = P.length, c = color(q);
   if (n < 2) return;
   // Half-width offset at every point, mitred so bends close.
   const off = P.map((p, i): XY => {
@@ -59,13 +37,13 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
     }
     if (q.panel && q.ph) {
       const p = MODEL[q.panel], k = Math.max(1, Math.round(l / p.w)), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]), w = l / k / p.w;
-      const tint = q.panel === 'mesh' ? of(GALVANISED, f.tint2) : q.panel === 'rail' ? of(RAIL, f.tint2) : of(q.wood ? WOOD : ALUMINIUM, f.tint2);
+      const tint = panelColor(q);
       for (let j = 0; j < k; j++) {
         const t = j / k;
         items.put(p.name, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, za + (zb - za) * t + q.h + 0.065, yaw, w, (q.ph - 0.065) / p.h, 1, ((zb - za) / l) * w, tint);
       }
     }
-    if (q.hedge) hedge(m, a, b, q.hedge, of(LEAF, f.tint2), q.wall ? (f.kind === 'front' ? 0.45 : 0) : 0);
+    if (q.hedge) hedge(m, a, b, q.hedge, LEAF, q.wall ? (f.kind === 'front' ? 0.45 : 0) : 0);
   }
   if (!q.wall) return;
   for (let i = 0; i < n; i++) {
@@ -81,13 +59,13 @@ function pillar(m: Meshes, q: Kind, p: number[], d: XY, c: RGB) {
 }
 
 export function gate(g: Gate, m: Meshes, items: Items) {
-  const q = kind(FRONT, g.pick), d: XY = [Math.cos(g.angle), Math.sin(g.angle)], post: Kind = q.wall ? q : { wall: 'plaster', h: 1.2, weight: 1 };
-  const c = color(post, g.tint), h = Math.max(0.95, Math.min(1.35, q.h + (q.ph ?? 0)));
+  const q: Kind = g, d: XY = [Math.cos(g.angle), Math.sin(g.angle)], post: Kind = q.wall ? q : { ...q, wall: 'stone', h: 1.2 };
+  const c = color(post), h = Math.max(0.95, Math.min(1.35, q.h + (q.ph ?? 0)));
   m.foot = g.at[2];
   for (const s of [-0.75, 0.75]) pillar(m, { ...post, h: Math.max(1.1, post.h), panel: undefined, ph: post.h < 1.1 ? 0 : post.ph }, [g.at[0] + d[0] * s, g.at[1] + d[1] * s, g.at[2]], d, c);
   // The leaf stands open into the garden.
   const open = g.angle + 1.35, model = q.panel === 'slat' ? MODEL.slat : MODEL.rail;
-  items.put(model.name, g.at[0] - d[0] * 0.52, g.at[1] - d[1] * 0.52, g.at[2] + 0.06, open, 1.02 / model.w, h / model.h, 1, 0, q.panel === 'slat' ? of(q.wood ? WOOD : ALUMINIUM, g.tint2) : of(RAIL, g.tint2));
+  items.put(model.name, g.at[0] - d[0] * 0.52, g.at[1] - d[1] * 0.52, g.at[2] + 0.06, open, 1.02 / model.w, h / model.h, 1, 0, panelColor(q));
 }
 
 const dir = (a: number[], b: number[]): XY => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };

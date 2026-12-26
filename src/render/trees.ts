@@ -1,6 +1,7 @@
 // Trees: modelled ones near the camera, and beyond them flat pictures of the same trees, photographed here at the start
 // under the game's own sun.
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Assets, bake } from './assets.ts';
 import type { Level } from './propfield.ts';
 import type { Quality } from './quality.ts';
@@ -8,21 +9,22 @@ import { LIGHT } from './sky.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
 const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347' };
-const LEAF_GAIN = 3.9;
+const LEAF_GAIN = 7.4;
 export const VIEWS = 8;
-const CELL = 256;
+/** Metres over which a tree's picture fades in behind its model. */
+const FADE = 6;
 
 export interface TreeCards { material: THREE.ShaderMaterial; /** Per kind: half width and height of the picture in metres. */ size: Record<string, [number, number]>; row: Record<string, number> }
 
 export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ map: a.tex.leaves, normalMap: a.q.phone ? null : a.tex.leaves_n, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.85 });
+  const m = new THREE.MeshStandardMaterial({ map: a.tex.leaves, normalMap: a.q.phone ? null : a.tex.leaves_n, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.85 });
   a.tex.leaves.wrapS = a.tex.leaves.wrapT = THREE.ClampToEdgeWrapping;
   m.alphaToCoverage = !a.q.phone;
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader
       // Mute the scanned green, then let the tree's own colour decide.
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.60,1.06,.80), .72)*.92; }`)
+        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.60,1.03,.96), .72)*.92; }`)
       // A leaf is lit the same from both sides, because its normal stands for the whole clump.
       .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -38,6 +40,7 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
 
 export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise<{ levels: Map<string, Level[][]>; leaf: THREE.MeshStandardMaterial }> {
   const leaf = leafMaterial(a), bark = new THREE.MeshStandardMaterial({ map: a.tex.bark_c, color: 0xe6cdb4, normalMap: a.tex.bark_n, roughness: 0.95 });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xf08a1c, roughness: 0.5 });
   const files = [['near', q.treeNear], ['mid', q.treeMid], ['far', q.treeFar]].filter(([, d]) => d) as [string, number][];
   const loaded = await Promise.all(files.map(([f]) => a.model(`trees/${f}.glb`)));
   const levels = new Map<string, Level[][]>();
@@ -51,6 +54,8 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
         const isLeaf = (mesh.material as THREE.Material).name === 'leaf';
         parts.push({ geometry: bake(mesh), material: isLeaf ? leaf : bark, to: files[i][1], shadow: true, tint: isLeaf ? tint : undefined });
       });
+      const leaves = parts.find((p) => p.material === leaf);
+      if (kind === 'citrus' && leaves) parts.push({ geometry: oranges(leaves.geometry, a.q.phone ? 8 : 46), material: orange, to: files[i][1], shadow: false });
       if (parts.length) list.push(parts);
     });
     levels.set(kind, list);
@@ -58,15 +63,23 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
   return { levels, leaf };
 }
 
+/** Fruit spread over the outside of a crown: at leaf corners, a little inward. */
+function oranges(leaves: THREE.BufferGeometry, count: number): THREE.BufferGeometry {
+  const p = leaves.getAttribute('position'), step = Math.floor(p.count / count), mid = new THREE.Vector3(), at = new THREE.Vector3(), parts: THREE.BufferGeometry[] = [];
+  leaves.computeBoundingBox(); leaves.boundingBox!.getCenter(mid);
+  for (let i = 0; i < count; i++) { at.fromBufferAttribute(p, i * step + (i * 7) % step).lerp(mid, 0.06); parts.push(new THREE.IcosahedronGeometry(0.055, count > 20 ? 1 : 0).translate(at.x, at.y, at.z)); }
+  return mergeVertices(mergeGeometries(parts));
+}
+
 /** Photograph the simplest model of every kind from eight sides into one picture. */
-export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>): TreeCards {
+export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>, CELL: number): TreeCards {
   const kinds = [...levels.keys()], target = new THREE.WebGLRenderTarget(VIEWS * CELL, kinds.length * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
-  const studio = new THREE.Scene(), sun = new THREE.DirectionalLight(new THREE.Color(LIGHT.sun), LIGHT.sunPower * 0.92), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
+  const studio = new THREE.Scene(), sun = new THREE.DirectionalLight(new THREE.Color(LIGHT.sun), LIGHT.sunPower * 0.72), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
   studio.environment = scene.environment; studio.environmentIntensity = LIGHT.skyPower * 0.85;
   sun.position.copy(LIGHT.toSun); studio.add(sun);
   const size: TreeCards['size'] = {}, row: TreeCards['row'] = {}, old = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.enabled;
   renderer.shadowMap.enabled = false;
-  renderer.setRenderTarget(target); renderer.setClearColor(0x4a5530, 0); renderer.clear(); renderer.autoClear = false;
+  renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.autoClear = false;
   kinds.forEach((kind, j) => {
     const group = new THREE.Group(), box = new THREE.Box3(), last = levels.get(kind)!.at(-1)!;
     for (const p of last) {
@@ -95,16 +108,16 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     uniforms: { map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
     // Each instance is an upright card that turns to the camera and shows the photograph taken from that side.
     vertexShader: /* glsl */ `
-      attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist; uniform float rows, from;
+      attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from;
       void main(){
         vec2 to = cameraPosition.xz-place.xz; float a = atan(to.x,to.y); float v = mod(floor(a/6.2831853*${VIEWS}.+.5),${VIEWS}.);
         vec2 side = normalize(vec2(to.y,-to.x)); vec3 p = place.xyz+vec3(side.x,0.,side.y)*position.x*look.x+vec3(0.,position.y*look.y,0.);
         vUv = vec2((v+clamp(position.x*.5+.5,.01,.99))/${VIEWS}., (place.w+clamp(position.y,.004,.99))/rows); vTone = vec4(vec3(look.z),1.);
         vec4 mv = viewMatrix*vec4(p,1.); vDist = -mv.z; gl_Position = projectionMatrix*mv;
-        if(distance(cameraPosition,place.xyz) < from) gl_Position = vec4(2.,2.,2.,1.); }`,
+        vIn = (distance(cameraPosition,place.xyz)-from+${FADE + 2}.)/${FADE}.; if(vIn <= 0.) gl_Position = vec4(2.,2.,2.,1.); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist;
-      void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38) discard; c.rgb = c.rgb/max(c.a,.5)*vTone.rgb;
+      uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn;
+      void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38 || vIn < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; c.rgb = c.rgb/c.a*vTone.rgb;
         gl_FragColor = vec4(mix(c.rgb,fogColor,smoothstep(fogNear,fogFar,vDist)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

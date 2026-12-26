@@ -1,9 +1,9 @@
 // Small pictures drawn in code instead of loaded: palm fronds and slatted wood ceilings.
 import * as THREE from 'three';
 
-function numbers(seed: number) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+export function numbers(seed: number) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 
-function picture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+export function picture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   draw(canvas.getContext('2d')!);
@@ -42,3 +42,20 @@ export function slats(): THREE.MeshStandardMaterial {
   });
   return new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: 0xffd9b0, emissiveMap: map, emissiveIntensity: 0.1 });
 }
+
+/** Closed roller shutter: ribs of about ten centimetres. One picture covers 80 cm. */
+export const shutterRibs = () => picture(64, 256, (c) => {
+  for (let k = 0; k < 8; k++) {
+    const g = c.createLinearGradient(0, k * 32, 0, k * 32 + 32);
+    g.addColorStop(0, '#c9ccce'); g.addColorStop(0.5, '#a6aaad'); g.addColorStop(0.9, '#7b7f82'); g.addColorStop(1, '#4e5255');
+    c.fillStyle = g; c.fillRect(0, k * 32, 64, 32);
+  }
+});
+
+/** One upright railing bar at each side edge, clear between them: phones draw railings as strips with this picture. */
+export const bars = () => picture(64, 8, (c) => { c.fillStyle = '#fff'; c.fillRect(0, 0, 5, 8); c.fillRect(59, 0, 5, 8); });
+
+/** Two boards of wood cladding with the dark gap between them. */
+export const boards = () => picture(32, 64, (c) => {
+  for (const y of [0, 32]) { c.fillStyle = y ? '#e2d4c8' : '#fff'; c.fillRect(0, y, 32, 32); c.fillStyle = '#6b5648'; c.fillRect(0, y + 28, 32, 4); }
+});

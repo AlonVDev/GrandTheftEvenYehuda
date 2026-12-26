@@ -23,6 +23,7 @@ export async function serve(built) {
 
 export const SIZES = {
   desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  strong: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
   phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
 };
 

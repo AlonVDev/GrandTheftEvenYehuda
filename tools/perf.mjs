@@ -1,10 +1,11 @@
-// npm run perf -- [place ...] [--save]: draw calls, triangles, memory, script time and download on both devices, against the budget
+// npm run perf -- [desktop|strong|phone] [place ...] [--save]: draw calls, triangles, memory, script time and download on all three kinds of device, against the budget
 // and the numbers saved last time (data/report/perf.json). There is no graphics card here, so real frame times need a real device: open ?fps.
 import fs from 'node:fs';
 import { browser, open, pose, serve } from './lib/page.mjs';
 
 const places = JSON.parse(fs.readFileSync('data/config/places.json', 'utf8')), limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), FILE = 'data/report/perf.json';
 const all = Object.keys(places).filter((k) => k !== 'note'), args = process.argv.slice(2), names = args.filter((a) => all.includes(a)), used = names.length ? names : all;
+const SIZES = ['desktop', 'strong', 'phone'], asked = args.filter((a) => SIZES.includes(a)), sizes = asked.length ? asked : SIZES;
 const old = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}, now = {}, bad = [];
 
 async function measure(b, url, size) {
@@ -25,7 +26,7 @@ async function measure(b, url, size) {
 }
 
 const server = await serve(true), b = await browser();
-try { for (const [s, r] of await Promise.all(['desktop', 'phone'].map(async (s) => [s, await measure(b, server.url, s)]))) now[s] = r; } finally { await b.close(); await server.close(); }
+try { for (const [s, r] of await Promise.all(sizes.map(async (s) => [s, await measure(b, server.url, s)]))) now[s] = r; } finally { await b.close(); await server.close(); }
 for (const [s, r] of Object.entries(now)) {
   const over = (what, v, max) => { if (v > max) bad.push(`${s} ${what}: ${v}, the limit is ${max}`); };
   over('download MB', r.downloadMB, limit[s].downloadMB);
@@ -36,6 +37,6 @@ for (const [s, r] of Object.entries(now)) {
     console.log(`  ${n}: ${m.calls} calls (${o?.calls ?? '-'}), ${Math.round(m.triangles / 1000)}k triangles (${o ? Math.round(o.triangles / 1000) + 'k' : '-'}), game code ${m.scriptMs} ms (${o?.scriptMs ?? '-'})`);
   }
 }
-if (args.includes('--save')) { for (const s of Object.keys(now)) now[s].places = { ...old[s]?.places, ...now[s].places }; fs.writeFileSync(FILE, JSON.stringify(now, null, 1) + '\n'); }
+if (args.includes('--save')) { for (const s of Object.keys(now)) now[s].places = { ...old[s]?.places, ...now[s].places }; fs.writeFileSync(FILE, JSON.stringify({ ...old, ...now }, null, 1) + '\n'); }
 console.log(bad.length ? 'FAIL\n' + bad.join('\n') : 'PASS within the budget');
 process.exit(bad.length ? 1 : 0);

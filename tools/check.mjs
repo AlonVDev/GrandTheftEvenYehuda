@@ -27,7 +27,7 @@ function lint() {
 /** Download before Play, from the files each device loads. */
 function budgets() {
   const limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), size = (f) => fs.statSync(f).size, all = files('public'), bad = [], note = [];
-  for (const [kind, phone] of [['phone', true], ['desktop', false]]) {
+  for (const [kind, phone] of [['phone', true], ['strong', false], ['desktop', false]]) {
     const mine = all.filter((f) => {
       const small = /_s\.\w+$/.test(f), pair = fs.existsSync(f.replace(/_s(\.\w+)$/, '$1')) && small, hasSmall = fs.existsSync(f.replace(/(\.\w+)$/, '_s$1'));
       if (/trees\/(near|mid)/.test(f)) return !phone;

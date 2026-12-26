@@ -28,6 +28,7 @@ export class Assets {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = this.q.anisotropy;
       if (COLOR.has(name)) t.colorSpace = THREE.SRGBColorSpace;
+      if (name.startsWith('bark')) t.repeat.set(1, 0.14);
       this.tex[name] = t;
     }));
   }

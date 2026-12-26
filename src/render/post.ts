@@ -1,0 +1,94 @@
+// The finishing pass: the town is drawn into a high range picture with its depth; from the depth comes the soft shade in
+// corners and under things, and the last step turns light into screen colours.
+import * as THREE from 'three';
+import type { Quality } from './quality.ts';
+
+const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
+const DEPTH = /* glsl */ `
+uniform sampler2D tDepth; uniform vec4 lens; varying vec2 vUv;
+// lens: tan of half the view width and height, near, far
+float far(vec2 u){ float d = texture2D(tDepth,u).r; return lens.z*lens.w/(lens.w-d*(lens.w-lens.z)); }
+vec3 place(vec2 u){ float z = far(u); return vec3((u*2.-1.)*lens.xy*z,-z); }
+`;
+const SHADE = (samples: number) => DEPTH + /* glsl */ `
+uniform vec2 texel;
+void main(){
+  vec3 p = place(vUv); if(-p.z > 160.){ gl_FragColor = vec4(1.); return; }
+  vec3 r = place(vUv+vec2(texel.x,0.))-p, l = p-place(vUv-vec2(texel.x,0.)), u = place(vUv+vec2(0.,texel.y))-p, d = p-place(vUv-vec2(0.,texel.y));
+  vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+  float turn = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, sum = 0.;
+  float reach = 1.5, px = min(reach/(-p.z*lens.y*2.), .22);
+  for(int i = 0; i < ${samples}; i++){
+    float k = (float(i)+.5)/${samples}., a = turn+float(i)*2.399963; vec2 o = vec2(cos(a)*lens.y/lens.x,sin(a))*px*k;
+    vec3 v = place(vUv+o)-p; float vv = dot(v,v), vn = dot(v,n)-.012+p.z*.0009;
+    sum += max(vn,0.)/(vv+.05)*smoothstep(reach*reach*1.6,0.,vv)*(.35+k);
+  }
+  gl_FragColor = vec4(vec3(mix(clamp(1.-sum*${(2.1 / samples).toFixed(4)},0.,1.),1.,smoothstep(90.,160.,-p.z))),1.);
+}`;
+const BLUR = DEPTH + /* glsl */ `
+uniform sampler2D tShade; uniform vec2 dir;
+void main(){ float z = far(vUv), s = 0., w = 0.; for(int i = -3; i <= 3; i++){ vec2 u = vUv+dir*float(i); float k = exp(-float(i*i)*.16)*exp(-abs(far(u)-z)*(9./(1.+z*.12))); s += texture2D(tShade,u).r*k; w += k; } gl_FragColor = vec4(vec3(s/w),1.); }`;
+const FINISH = /* glsl */ `
+uniform sampler2D tColor, tShade, tGlow; varying vec2 vUv;
+void main(){
+  vec3 c = texture2D(tColor,vUv).rgb; float a = texture2D(tShade,vUv).r, l = dot(c,vec3(.25,.6,.15));
+  // Sunlit places keep most of their light: only the sky's share is blocked in a corner.
+  c *= mix(vec3(1.), pow(vec3(a),vec3(1.,1.04,1.1)), mix(1.,.5,smoothstep(.25,.9,l)));
+  c += texture2D(tGlow,vUv).rgb*.05;
+  gl_FragColor = vec4(c,1.);
+  #include <tonemapping_fragment>
+  { vec3 t = gl_FragColor.rgb; float g = dot(t,vec3(.25,.6,.15)); t = mix(vec3(g),t,1.06); t = mix(t, t*t*(3.-2.*t), .16); gl_FragColor.rgb = max(t,0.); }
+  #include <colorspace_fragment>
+  gl_FragColor.rgb += (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
+}`;
+const GLOW = /* glsl */ `
+uniform sampler2D tColor; uniform vec2 step1; uniform float over; varying vec2 vUv;
+void main(){ vec3 s = vec3(0.); for(int x = -2; x <= 2; x++) for(int y = -2; y <= 2; y++) s += min(texture2D(tColor,vUv+vec2(float(x),float(y))*step1).rgb, vec3(6.)); gl_FragColor = vec4(max(s/25.-over,0.),1.); }`;
+
+export class Post {
+  private readonly color: THREE.WebGLRenderTarget;
+  private readonly shade = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }));
+  private readonly glow = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType }));
+  private readonly scene = new THREE.Scene();
+  private readonly eye = new THREE.Camera();
+  private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  private readonly lens = new THREE.Vector4();
+  private readonly pass: Record<'shade' | 'blur' | 'glow' | 'finish', THREE.ShaderMaterial>;
+  private readonly size = new THREE.Vector2();
+
+  constructor(private readonly renderer: THREE.WebGLRenderer, q: Quality) {
+    this.color = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
+    const make = (fragmentShader: string, uniforms: Record<string, unknown>, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) });
+    const depth = { tDepth: this.color.depthTexture, lens: this.lens };
+    this.pass = {
+      shade: make(SHADE(q.shading), { ...depth, texel: new THREE.Vector2() }), blur: make(BLUR, { ...depth, tShade: null as THREE.Texture | null, dir: new THREE.Vector2() }),
+      glow: make(GLOW, { tColor: null, step1: new THREE.Vector2(), over: 0 }), finish: make(FINISH, { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture }, true),
+    };
+    this.quad.frustumCulled = false; this.scene.add(this.quad);
+  }
+
+  resize() {
+    const { x, y } = this.renderer.getDrawingBufferSize(this.size), w = Math.ceil(x / 2), h = Math.ceil(y / 2);
+    this.color.setSize(x, y);
+    for (const t of this.shade) t.setSize(w, h);
+    for (const t of this.glow) t.setSize(Math.ceil(x / 8), Math.ceil(y / 8));
+  }
+
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+    const r = this.renderer, p = this.pass, ty = Math.tan((camera.fov * Math.PI) / 360), [a, b] = this.shade, [g, g2] = this.glow;
+    this.lens.set(ty * camera.aspect, ty, camera.near, camera.far);
+    r.setRenderTarget(this.color); r.render(scene, camera);
+    p.shade.uniforms.texel.value.set(1 / this.color.width, 1 / this.color.height);
+    this.draw(p.shade, a);
+    p.blur.uniforms.tShade.value = a.texture; p.blur.uniforms.dir.value.set(1 / a.width, 0); this.draw(p.blur, b);
+    p.blur.uniforms.tShade.value = b.texture; p.blur.uniforms.dir.value.set(0, 1 / a.height); this.draw(p.blur, a);
+    p.glow.uniforms.tColor.value = this.color.texture; p.glow.uniforms.over.value = 0.8; p.glow.uniforms.step1.value.set(1.6 / g.width, 1.6 / g.height); this.draw(p.glow, g2);
+    p.glow.uniforms.tColor.value = g2.texture; p.glow.uniforms.over.value = 0; p.glow.uniforms.step1.value.set(3 / g.width, 3 / g.height); this.draw(p.glow, g);
+    this.draw(p.finish, null);
+  }
+
+  private draw(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
+    this.quad.material = m;
+    this.renderer.setRenderTarget(to); this.renderer.render(this.scene, this.eye);
+  }
+}

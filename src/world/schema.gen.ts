@@ -67,17 +67,25 @@ export interface Building {
 }
 export interface Fence {
   kind: "front" | "side" | "rear";
-  pick: number;
-  tint: number;
-  tint2: number;
+  wall?: "plaster" | "stone";
+  h: number;
+  panel?: "rail" | "slat" | "mesh";
+  ph?: number;
+  hedge?: number;
+  color: string;
+  tint: string;
   pts: Numbers[];
 }
 export interface Gate {
   at: Numbers;
   angle: number;
-  pick: number;
-  tint: number;
-  tint2: number;
+  wall?: "plaster" | "stone";
+  h: number;
+  panel?: "rail" | "slat" | "mesh";
+  ph?: number;
+  hedge?: number;
+  color: string;
+  tint: string;
 }
 export interface Shop {
   name: string;

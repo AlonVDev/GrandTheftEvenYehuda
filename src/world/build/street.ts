@@ -3,7 +3,7 @@ import type { Layer, Tile } from '../schema.gen.ts';
 import { type Items, type Meshes, type Packed, Part, type RGB, type Solid, type V3, rgb } from './mesh.ts';
 
 export const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-const KERB = [rgb('#b3aea2'), rgb('#a63f30'), rgb('#e6e2d8'), rgb('#d9a520')];
+const KERB = [rgb('#b9b4a8'), rgb('#9c4a3f'), rgb('#ddd8cc'), rgb('#cda23c')];
 const KERB_TOP = 0.165, KERB_WIDTH = 0.16;
 
 /** How the bricks of a pavement are laid and coloured: see PAVING in render/surfaces.ts. The number goes into the colour channel. */

@@ -1,7 +1,7 @@
 """Step 5: kerbs, crossings, garden walls with gates and paths, and the wires between the poles."""
 import math
 
-from common import Ground, lines, noise, pieces, poly, read, rings, step_in, step_out, union
+from common import Ground, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
 from shapely.geometry import LineString, Point, box
 from shapely.ops import nearest_points
@@ -89,7 +89,7 @@ def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops):
                 nx, ny = -nx, -ny
             r = roads.near(mx, my, DRIVE, 14)
             red = near(cross, mx, my, 9) or near(joints, mx, my, 15) or (r is not None and r[0]["w"] >= 10)
-            stop = near(stops, mx, my, 9)
+            stop = near(stops, mx, my, 14)
             out.append([round(a.x, 2), round(a.y, 2), round(T.at(a.x, a.y), 2), round(b.x, 2), round(b.y, 2), round(T.at(b.x, b.y), 2), round(nx, 2), round(ny, 2), (1 + 2 * (k % 2)) if stop else (1 + k % 2) if red else 0])
     return out
 
@@ -113,7 +113,34 @@ def straight_runs(ring):
     return out
 
 
-def fences(plots, buildings, paving, T, area):
+class WallTypes:
+    """What White City built along each metre of garden boundary."""
+
+    def __init__(self, d):
+        self.kinds, self.colors, self.bays = d["kinds"], d["colors"], d["bays"]
+        self.lines = [LineString([b[:2], b[2:4]]) for b in self.bays]
+        self.tree = STRtree(self.lines)
+
+    def at(self, a, b, front):
+        """The nearest bay that runs the same way, street walls first on a street front."""
+        m, l = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), math.dist(a[:2], b[:2]) or 1
+        for reach in (4, 12, 40):
+            best = None
+            for i in self.tree.query(m.buffer(reach)):
+                q = self.bays[i]
+                along = abs((q[2] - q[0]) * (b[0] - a[0]) + (q[3] - q[1]) * (b[1] - a[1])) / (l * (self.lines[i].length or 1))
+                score = self.lines[i].distance(m) + (0 if along > 0.8 else 3) + (0 if q[5] == front else 2.5)
+                if best is None or score < best[0]:
+                    best = (score, q)
+            if best and best[0] < reach:
+                return best[1]
+        return None
+
+    def fields(self, q):
+        return {**self.kinds[q[4]], "color": self.colors[q[6]], "tint": self.colors[q[7]]}
+
+
+def fences(plots, buildings, paving, T, area, types):
     shapes = {b["id"]: poly([b["ring"]]) for b in buildings}
     doors = {b["id"]: b["doorAt"] for b in buildings if b.get("doorAt")}
     solid = union(list(shapes.values())).buffer(0.05)
@@ -123,8 +150,6 @@ def fences(plots, buildings, paving, T, area):
     for i, p in enumerate(plots):
         if not p["home"]:
             continue
-        c = parts[i].centroid
-        h = lambda k, c=c: noise(round(c.x) * 0.731 + k, round(c.y) * 0.173 + k)
         others = union([parts[k] for k in tree.query(parts[i].buffer(0.5)) if k != i]).buffer(0.45)
         mine_first = union([parts[k] for k in tree.query(parts[i].buffer(0.5)) if k < i and plots[k]["home"]]).buffer(0.45)
         door = next((doors[b] for b in p["buildings"] if b in doors), None)
@@ -136,7 +161,7 @@ def fences(plots, buildings, paving, T, area):
             rear = line.difference(near_paving).difference(others)
             for kind, geom in (("front", front), ("side", side), ("rear", rear)):
                 for l in lines(geom.difference(solid) if kind != "front" else geom, 0.8):
-                    (fronts if kind == "front" else out).append({"kind": kind, "line": LineString(l), "plot": p["id"], "h": h})
+                    (fronts if kind == "front" else out).append({"kind": kind, "line": LineString(l), "plot": p["id"]})
         gate = None
         if door and fronts:
             d = Point(door[0], door[1])
@@ -157,7 +182,7 @@ def fences(plots, buildings, paving, T, area):
         out += fronts
     rec = []
     for f in out:
-        line, h = f["line"], f["h"]
+        line = f["line"]
         inside = lambda x, y: area["x0"] <= x < area["x1"] and area["y0"] <= y < area["y1"]
         m = line.interpolate(0.5, normalized=True)
         if not inside(m.x, m.y):
@@ -167,9 +192,28 @@ def fences(plots, buildings, paving, T, area):
         for k in range(n + 1):
             q = line.interpolate(k / n, normalized=True)
             pts.append([round(q.x, 2), round(q.y, 2), round(T.at(q.x, q.y), 2)])
-        pick = h(0) if f["kind"] == "front" else noise(pts[0][0], pts[0][1])
-        rec.append({"kind": f["kind"], "pick": round(pick, 3), "tint": round(h(3), 3), "tint2": round(h(5), 3), "pts": pts})
-    gates = {tuple(f["gate"]["at"]): {**f["gate"], "tint": round(f["h"](3), 3), "tint2": round(f["h"](5), 3), "pick": round(f["h"](0), 3)} for f in out if f.get("gate")}
+        # One record per stretch of the same type; a single odd bay follows its neighbour.
+        found = [types.at(pts[k], pts[k + 1], int(f["kind"] == "front")) for k in range(n)]
+        look = [types.fields(q) if q else None for q in found]
+        for k in range(1, n - 1):
+            if look[k] != look[k - 1] and look[k] != look[k + 1]:
+                look[k] = look[k - 1]
+        k = 0
+        while k < n:
+            e = k
+            while e + 1 < n and look[e + 1] == look[k]:
+                e += 1
+            if look[k]:
+                rec.append({"kind": f["kind"], **look[k], "pts": pts[k:e + 2]})
+            k = e + 1
+    gates = {}
+    for f in out:
+        g = f.get("gate")
+        if g:
+            x, y, c, s = *g["at"][:2], math.cos(g["angle"]), math.sin(g["angle"])
+            q = types.at((x - c, y - s), (x + c, y + s), 1)
+            if q:
+                gates[tuple(g["at"])] = {**g, **types.fields(q)}
     return rec, list(gates.values()), paths
 
 
@@ -192,7 +236,7 @@ def main():
     roads = Roads(d["wc"]["roads"])
     stripes, used = crossings(d["wc"]["crossings"], roads, asphalt)
     K = kerbs(asphalt.intersection(frame.buffer(2)), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, d["wc"]["places"].get("bus_stop", []))
-    F, gates, paths = fences(lay["plots"], B, asphalt.union(sidewalk), T, a)
+    F, gates, paths = fences(lay["plots"], B, asphalt.union(sidewalk), T, a, WallTypes(read("data/in/wc/walls.json")))
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)
     poles = [p for p in d["wc"]["places"].get("power_pole", [])]
     step_out("5_street", {"crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,

@@ -46,6 +46,9 @@ def main():
     kerb = asphalt.buffer(0.15, join_style=2)
     slab = sidewalk.difference(kerb).difference(pit)
     bare = lambda b: b.difference(asphalt).difference(sidewalk).difference(pit).difference(garden)
+    # the pavement round the centre is one design, whatever street it touches
+    forecourt = poly([karaso["ring"]]).buffer(karaso["pavingReach"])
+    blds = [b for b in blds if b["id"] not in karaso["modelled"]]
     styles = {}
     for r in d["wc"]["roads"]:
         styles[r["id"]] = r["paving"] or "mixed"
@@ -76,11 +79,13 @@ def main():
 
             add("ground", bare(here), 0)
             add("asphalt", asphalt.difference(pit), 0)
-            by = {}
-            for p in pieces(slab.intersection(here), 0.01):
+            by = {karaso["paving"]: pieces(slab.intersection(here).intersection(forecourt), 0.01)}
+            for p in pieces(slab.intersection(here).difference(forecourt), 0.01):
                 n = roads.near(p.representative_point().x, p.representative_point().y, {"primary", "secondary", "tertiary", "residential", "living_street", "service"}, 25)
                 by.setdefault(styles[n[0]["id"]] if n else "mixed", []).append(p)
             for s, ps in sorted(by.items()):
+                if not ps:
+                    continue
                 add(f"paving:{s}", union(ps), SIDEWALK, True)
             add("path", garden, PATH, True)
             add("paint", union([poly(s) for s in st["stripes"]]), MARK)

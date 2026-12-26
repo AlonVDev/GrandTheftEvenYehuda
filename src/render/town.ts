@@ -7,15 +7,17 @@ import type { WorldIndex } from '../world/schema.gen.ts';
 import { type Assets, bake } from './assets.ts';
 import { type Level, PropField } from './propfield.ts';
 import type { Quality } from './quality.ts';
-import { frondPicture, slats } from './drawn.ts';
+import { bars, boards, frondPicture, shutterRibs, slats } from './drawn.ts';
+import { Furniture } from './furniture.ts';
 import { signs } from './signs.ts';
+import { stopPictures } from './busstop.ts';
 import { Surfaces } from './surfaces.ts';
 import { type TreeCards, cardMesh, loadTrees, photographTrees } from './trees.ts';
 
 /** Surfaces that lie on the ground and throw no shadow. */
 const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'glass', 'shop']);
 /** Thin parts whose shadows cost phones more than they show. */
-const SMALL = new Set<Surface>(['paint', 'shutter']);
+const SMALL = new Set<Surface>(['paint', 'shutter', 'hedge']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
 
 interface View { group: THREE.Group; own: THREE.BufferGeometry[]; trees: { kind: string; list: Float32Array }[] }
@@ -24,6 +26,8 @@ export class Town {
   readonly field: PropField;
   readonly surfaces: Surfaces;
   private readonly tiles = new Map<string, View>();
+  private shapes = new Map<string, Level[][]>();
+  private furniture: Furniture | null = null;
   private cards: TreeCards | null = null;
   private cardMesh: THREE.InstancedMesh | null = null;
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
@@ -45,7 +49,8 @@ export class Town {
     const own: Record<string, THREE.Material> = { palm_crown: palm, palm_trunk: trunk, ey_cypress: bush, ey_cypress2: bush };
     for (const [scene, base] of [[walls.scene, paint], [street.scene, metal]] as const) this.define(scene, base, own);
     for (const [kind, levels] of trees.levels) this.field.define('tree_' + kind, levels);
-    this.cards = photographTrees(renderer, this.scene, trees.levels);
+    this.shapes = trees.levels;
+    this.cards = photographTrees(renderer, this.scene, trees.levels, this.q.treePicture);
     this.cards.material.uniforms.from.value = this.q.treeFar;
   }
 
@@ -55,22 +60,25 @@ export class Town {
     for (const [name, list] of models) {
       const wall = ON_WALLS.test(name), fence = FENCES.test(name), reach = FLOOR.test(name) ? this.q.kits * 0.6 : wall ? this.q.kits : fence ? this.q.kits * 1.3 : this.q.props;
       const share = [0.16, 0.42, 1], used = list.sort((a, b) => a[0] - b[0]);
+      const extra = name === 'bus_stop' ? stopPictures(this.q.phone) : null;
       this.field.define(name, used.map(([l, mesh], i): Level[] => {
         const g = bake(mesh);
         if (!g.hasAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(g.getAttribute('position').count * 3).fill(255), 3, true));
-        return [{ geometry: g, material: own[name] ?? base, to: i === used.length - 1 ? reach : reach * share[l], shadow: !wall && !FLOOR.test(name) && !(fence && this.q.phone) }];
+        const to = i === used.length - 1 ? reach : reach * share[l];
+        return [{ geometry: g, material: own[name] ?? base, to, shadow: !wall && !FLOOR.test(name) && !(fence && this.q.phone) }, ...(extra ? [{ ...extra, to, shadow: false }] : [])];
       }));
     }
   }
 
   async landmark(): Promise<{ pos: Float32Array; idx: Uint32Array }> {
-    const mark = this.index.landmarks[0], g = await this.assets.model(`landmarks/karaso${this.q.suffix}.glb`), t = this.assets.tex;
+    const mark = this.index.landmarks[0], t = this.assets.tex, [g, furniture] = await Promise.all([this.assets.model(`landmarks/karaso${this.q.suffix}.glb`), Furniture.load(this.scene, this.assets)]);
+    this.furniture = furniture;
     const plain = (roughness: number, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness, side: THREE.DoubleSide, ...more });
     const looks: Record<string, THREE.MeshStandardMaterial> = {
-      metal: plain(0.45, { metalness: 0.3 }), paint: plain(0.75), wood: plain(0.65), slat: slats(), shop: plain(0.4),
-      glass: plain(0.05, { transparent: true, opacity: 0.32, metalness: 0.2, depthWrite: false }), rooms: plain(0.4, { map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, emissiveIntensity: 0.45 }),
+      metal: plain(0.45, { metalness: 0.3 }), paint: plain(0.75), slab: plain(0.75), wood: plain(0.65), slat: slats(), bars: plain(0.6, { map: bars(), transparent: true, depthWrite: false }), boards: plain(0.65, { map: boards() }), shutter: plain(0.5, { map: shutterRibs(), metalness: 0.25 }), shop: plain(0.4),
+      glass: plain(0.05, { color: 0x36424a, transparent: true, opacity: 0.5, envMapIntensity: 1.3, depthWrite: false }), rooms: plain(0.4, { map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, emissiveIntensity: 0.45 }),
     };
-    g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const kind = m.name.split('~')[0]; m.material = looks[kind]; m.castShadow = kind !== 'glass' && kind !== 'rooms' && !(this.q.phone && /^(metal|paint~[02])/.test(m.name)); m.receiveShadow = true; });
+    g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const kind = m.name.split('~')[0]; m.material = looks[kind]; m.castShadow = kind !== 'glass' && kind !== 'rooms' && kind !== 'bars' && !(this.q.phone && /^(metal|paint)/.test(m.name)); m.receiveShadow = true; });
     g.scene.position.set(mark.at[0], mark.at[2], -mark.at[1]);
     g.scene.updateMatrixWorld(true);
     this.scene.add(g.scene);
@@ -131,7 +139,23 @@ export class Town {
     this.scene.remove(v.group); v.own.forEach((g) => g.dispose()); this.tiles.delete(key); this.field.remove(key); this.plantCards();
   }
 
-  update(camera: THREE.PerspectiveCamera, look: THREE.Vector3) { this.field.update(camera, look); }
+  /** Everything of the built tiles that covers the ground, for the grass. */
+  grounds(): THREE.Mesh[] { return [...this.tiles.values()].flatMap((v) => v.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && !!o.name)); }
+
+  /** The simplest shapes of all trees, for the shadow map of the whole area. */
+  treeShapes(into: THREE.Group) {
+    for (const o of [...into.children]) { into.remove(o); (o as THREE.InstancedMesh).dispose(); }
+    const lists = new Map<string, Float32Array[]>(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (const v of this.tiles.values()) for (const t of v.trees) lists.set(t.kind, [...(lists.get(t.kind) ?? []), t.list]);
+    for (const [kind, all] of lists) for (const part of this.shapes.get(kind)!.at(-1)!) {
+      const count = all.reduce((k, l) => k + l.length / ITEM, 0), mesh = new THREE.InstancedMesh(part.geometry, part.material, count);
+      let n = 0;
+      for (const l of all) for (let i = 0; i < l.length; i += ITEM) mesh.setMatrixAt(n++, m.compose(p.set(l[i], l[i + 1], l[i + 2]), q.setFromAxisAngle(up, l[i + 3]), s.set(l[i + 4], l[i + 5], l[i + 6])));
+      mesh.castShadow = true; mesh.frustumCulled = false; into.add(mesh);
+    }
+  }
+
+  update(camera: THREE.PerspectiveCamera, look: THREE.Vector3, dt: number) { this.field.update(camera, look); this.furniture?.update(dt, camera.position); }
 
   private plantCards() {
     if (!this.cards) return;

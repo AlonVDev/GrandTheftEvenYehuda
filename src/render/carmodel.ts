@@ -30,7 +30,7 @@ export class CarModel {
     // Wheels are stored with a radius of one.
     this.size = new THREE.Vector3().setScalar(this.shape.tireR);
     gltf.scene.updateMatrixWorld(true);
-    const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, vertexColors: true });
+    const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.05, vertexColors: true, envMapIntensity: 0.4 });
     // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
     const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.8 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.55, envMapIntensity: 1.6 });

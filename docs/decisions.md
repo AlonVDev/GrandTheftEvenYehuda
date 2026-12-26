@@ -27,6 +27,8 @@ One line each. Replace a line when it changes; git keeps the history.
   style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
 - Private interiors are not in the first version (Alon, 2026-12-26).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
-- Phones get their own smaller files (`_s`) and settings in src/render/quality.ts
-  (session, 2026-12-26).
+- Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple
+  phone (its own small files, `_s`). src/render/quality.ts picks one and steps down when the
+  frame rate stays low (session, 2026-12-26).
+- Looks come first: a saving that a player can see is not a saving (Alon, 2026-12-26).
 - GitHub Pages publishes every push to main after `npm run check` (session, 2026-12-26).

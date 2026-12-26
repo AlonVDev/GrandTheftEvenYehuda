@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import { ITEM } from '../world/build/mesh.ts';
 
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
-interface Model { levels: Level[][]; meshes: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[] }
+interface Model { name: string; levels: Level[][]; meshes: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[] }
 
-const STEP = 1.5, TURN = 0.06, NEAR = 28;
+const STEP = 1, TURN = 0.05, NEAR = 28;
 
 export class PropField {
   private readonly models = new Map<string, Model>();
@@ -23,7 +23,7 @@ export class PropField {
   define(name: string, levels: Level[][]) {
     let size = 1;
     for (const l of levels) for (const p of l) { p.geometry.computeBoundingSphere(); const s = p.geometry.boundingSphere!; size = Math.max(size, s.center.length() + s.radius); }
-    this.models.set(name, { levels, meshes: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: new Map(), count: levels.map(() => 0) });
+    this.models.set(name, { name, levels, meshes: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: new Map(), count: levels.map(() => 0) });
   }
 
   has(name: string) { return this.models.has(name); }
@@ -65,7 +65,7 @@ export class PropField {
     const dx = l[i] - p.x, dy = l[i + 1] - p.y, dz = l[i + 2] - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d > m.reach) return -1;
     if (d > NEAR + m.size) {
-      this.sphere.center.set(l[i], l[i + 1], l[i + 2]); this.sphere.radius = m.size * Math.max(l[i + 4], l[i + 5]) + 2;
+      this.sphere.center.set(l[i], l[i + 1], l[i + 2]); this.sphere.radius = m.size * Math.max(l[i + 4], l[i + 5]) + STEP + d * TURN * 1.3;
       if (!this.frustum.intersectsSphere(this.sphere)) return -1;
     }
     for (let k = 0; k < m.levels.length; k++) if (d <= m.levels[k][0].to) return k;
@@ -89,7 +89,7 @@ export class PropField {
       const mesh = new THREE.InstancedMesh(p.geometry, p.material, size);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false; mesh.castShadow = p.shadow; mesh.receiveShadow = true; mesh.userData.tint = p.tint;
+      mesh.name = m.name; mesh.frustumCulled = false; mesh.castShadow = p.shadow; mesh.receiveShadow = true; mesh.userData.tint = p.tint;
       this.scene.add(mesh);
       return mesh;
     });
