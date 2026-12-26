@@ -77,7 +77,7 @@
 ## Never
 - Recognizable faces, license plates or residents' names.
 - Crimes or fights aimed at a real, named business, person or place.
-- Real shop signs, unless Alon and Amit change this.
+- Real shop logos. Real shop names on signs are fine, drawn in our own lettering.
 - Secrets or tokens in git, chat or logs.
 - Getting around a login, a block or a site's terms. Stop and report it.
 - A source that isn't listed in .claude/rules/sources.md, without a yes first.

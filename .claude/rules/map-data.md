@@ -14,6 +14,9 @@ paths:
 - Sources in data/sources/ are never edited. Corrections by hand go in data/facts/.
 - Winner per fact: our correction, then measured, photo, GovMap aerial, old data
   (such as OpenStreetMap), rule. Store the source with every fact. A guess is marked as a guess.
+- Every shop with a real name goes on the protected list, which gameplay checks so
+  that no crime, fight or mission targets it. A test proves it.
+- Each shop has a `major` flag. The map view shows only major shops.
 - Six build steps at most. If a result is wrong, fix the step that made it.
 - The build gives the same result every time, and names any missing input.
 - Order: outlines and roads first, then ground, buildings, kerbs and walls.
