@@ -1,0 +1,119 @@
+// Written by tools/schema.mjs from data/schema. Do not edit.
+export interface Landmark {
+  name: string;
+  at: number[];
+  ring: number[][];
+  pit: number[][];
+  pitFloor: number;
+  street: number;
+}
+/** What tiles exist and what stands out: public/world/index.json */
+export interface WorldIndex {
+  size: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  tiles: number[][];
+  treeKinds: string[];
+  /** x, y, heading */
+  spawn: number[];
+  landmarks: Landmark[];
+}
+export type Numbers = number[];
+export interface Heights {
+  step: number;
+  n: number;
+  cm: string;
+}
+/** One byte per cell with a border of one: 0 none, 1 lawn, 2 dry grass, 3 sand, 4 dark soil, 5 paving, 6 garden trees, 7 red soil */
+export interface Cover {
+  step: number;
+  n: number;
+  classes: string;
+}
+export interface Layer {
+  count: number;
+  pos: string;
+  nrm: string;
+  idx: string;
+  wide: boolean;
+  turn?: string;
+}
+export interface Building {
+  id: number;
+  kind: string;
+  floors: number;
+  ring: Numbers[];
+  low: number;
+  base: number;
+  top: number;
+  /** 0 flat, 1 hip, 4 rises from every edge, 5 made of wings */
+  roof: 0 | 1 | 4 | 5;
+  facade: string;
+  material: "plaster" | "stone" | "wood";
+  wall: string;
+  roofColor: string;
+  /** edge, metres along it, centre above the floor, width, height, kit name or shop, how far the shutter is down 0..1 */
+  openings: (number | string)[][];
+  posSource: string;
+  annex?: boolean;
+  door?: Numbers;
+  /** x, y, outward direction, ground height in front */
+  doorAt?: Numbers;
+  rect?: Numbers;
+  wings?: Numbers[];
+  pits?: Numbers[];
+}
+export interface Fence {
+  kind: "front" | "side" | "rear";
+  pick: number;
+  tint: number;
+  tint2: number;
+  pts: Numbers[];
+}
+export interface Gate {
+  at: Numbers;
+  angle: number;
+  pick: number;
+  tint: number;
+  tint2: number;
+}
+export interface Shop {
+  name: string;
+  sub: string;
+  category: string;
+  bg: string;
+  fg: string;
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  w: number;
+  /** height of the board, 0.82 when missing */
+  h?: number;
+  major: boolean;
+  source: string;
+}
+/** One 128 m square of the town, written by data/build/6_tiles.py. Metres, x east, y north, z up. Base64 fields hold little-endian numbers. */
+export interface Tile {
+  x0: number;
+  y0: number;
+  size: number;
+  heights: Heights;
+  cover: Cover;
+  layers: Record<string, Layer>;
+  /** ax ay az bx by bz, unit direction to the pavement, paint (0 plain, 1 red, 2 white, 3 yellow) */
+  kerbs: Numbers[];
+  buildings: Building[];
+  fences: Fence[];
+  gates: Gate[];
+  /** model name to [x, y, z, yaw, scale] */
+  props: Record<string, Numbers[]>;
+  /** x, y, z, kind, width scale, height scale, yaw */
+  trees: Numbers[];
+  /** ax ay az bx by bz of the two pole feet */
+  wires: Numbers[];
+  shops: Shop[];
+}

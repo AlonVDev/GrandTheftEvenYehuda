@@ -1,0 +1,41 @@
+// npm run perf -- [place ...] [--save]: draw calls, triangles, memory, script time and download on both devices, against the budget
+// and the numbers saved last time (data/report/perf.json). There is no graphics card here, so real frame times need a real device: open ?fps.
+import fs from 'node:fs';
+import { browser, open, pose, serve } from './lib/page.mjs';
+
+const places = JSON.parse(fs.readFileSync('data/config/places.json', 'utf8')), limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), FILE = 'data/report/perf.json';
+const all = Object.keys(places).filter((k) => k !== 'note'), args = process.argv.slice(2), names = args.filter((a) => all.includes(a)), used = names.length ? names : all;
+const old = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}, now = {}, bad = [];
+
+async function measure(b, url, size) {
+  const g = await open(b, url, size), out = { downloadMB: +(g.bytes() / 1e6).toFixed(2), places: {} };
+  for (const n of used) {
+    await pose(g.page, places[n]);
+    out.places[n] = await g.page.evaluate(() => {
+      const t = window.__test, r = t.renderer, i = r.info;
+      t.frame(1 / 60); const calls = i.render.calls, triangles = i.render.triangles, real = r.render;
+      // The game's own work per frame, without drawing.
+      r.render = () => {}; const t0 = performance.now(); for (let k = 0; k < 60; k++) t.frame(1 / 60); const ms = (performance.now() - t0) / 60; r.render = real;
+      return { calls, triangles, scriptMs: +ms.toFixed(2), textures: i.memory.textures, geometries: i.memory.geometries };
+    });
+  }
+  out.heapMB = await g.page.evaluate(() => Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1e6));
+  await g.close();
+  return out;
+}
+
+const server = await serve(true), b = await browser();
+try { for (const [s, r] of await Promise.all(['desktop', 'phone'].map(async (s) => [s, await measure(b, server.url, s)]))) now[s] = r; } finally { await b.close(); await server.close(); }
+for (const [s, r] of Object.entries(now)) {
+  const over = (what, v, max) => { if (v > max) bad.push(`${s} ${what}: ${v}, the limit is ${max}`); };
+  over('download MB', r.downloadMB, limit[s].downloadMB);
+  console.log(`${s}: download ${r.downloadMB} MB (before ${old[s]?.downloadMB ?? '-'}), script memory ${r.heapMB} MB`);
+  for (const [n, m] of Object.entries(r.places)) {
+    over(`${n} draw calls`, m.calls, limit[s].calls); over(`${n} triangles`, m.triangles, limit[s].triangles);
+    const o = old[s]?.places?.[n];
+    console.log(`  ${n}: ${m.calls} calls (${o?.calls ?? '-'}), ${Math.round(m.triangles / 1000)}k triangles (${o ? Math.round(o.triangles / 1000) + 'k' : '-'}), game code ${m.scriptMs} ms (${o?.scriptMs ?? '-'})`);
+  }
+}
+if (args.includes('--save')) { for (const s of Object.keys(now)) now[s].places = { ...old[s]?.places, ...now[s].places }; fs.writeFileSync(FILE, JSON.stringify(now, null, 1) + '\n'); }
+console.log(bad.length ? 'FAIL\n' + bad.join('\n') : 'PASS within the budget');
+process.exit(bad.length ? 1 : 0);

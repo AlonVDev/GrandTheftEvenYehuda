@@ -1,0 +1,128 @@
+// Trees: modelled ones near the camera, and beyond them flat pictures of the same trees, photographed here at the start
+// under the game's own sun.
+import * as THREE from 'three';
+import { type Assets, bake } from './assets.ts';
+import type { Level } from './propfield.ts';
+import type { Quality } from './quality.ts';
+import { LIGHT } from './sky.ts';
+
+/** Leaf colour per kind, measured against street photos for White City. */
+const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347' };
+const LEAF_GAIN = 3.9;
+export const VIEWS = 8;
+const CELL = 256;
+
+export interface TreeCards { material: THREE.ShaderMaterial; /** Per kind: half width and height of the picture in metres. */ size: Record<string, [number, number]>; row: Record<string, number> }
+
+export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map: a.tex.leaves, normalMap: a.q.phone ? null : a.tex.leaves_n, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.85 });
+  a.tex.leaves.wrapS = a.tex.leaves.wrapT = THREE.ClampToEdgeWrapping;
+  m.alphaToCoverage = !a.q.phone;
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader
+      // Mute the scanned green, then let the tree's own colour decide.
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.60,1.06,.80), .72)*.92; }`)
+      // A leaf is lit the same from both sides, because its normal stands for the whole clump.
+      .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .12;`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        { float back = max(dot(-normal, directionalLights[0].direction), 0.); reflectedLight.directDiffuse += back*.32*directionalLights[0].color*diffuseColor.rgb*vec3(1.1,1.15,.55)*RECIPROCAL_PI; }
+        #endif`);
+  };
+  m.customProgramCacheKey = () => 'leaf';
+  return m;
+}
+
+export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise<{ levels: Map<string, Level[][]>; leaf: THREE.MeshStandardMaterial }> {
+  const leaf = leafMaterial(a), bark = new THREE.MeshStandardMaterial({ map: a.tex.bark_c, color: 0xe6cdb4, normalMap: a.tex.bark_n, roughness: 0.95 });
+  const files = [['near', q.treeNear], ['mid', q.treeMid], ['far', q.treeFar]].filter(([, d]) => d) as [string, number][];
+  const loaded = await Promise.all(files.map(([f]) => a.model(`trees/${f}.glb`)));
+  const levels = new Map<string, Level[][]>();
+  for (const kind of kinds) {
+    const tint = new THREE.Color(LEAF[kind]).multiplyScalar(LEAF_GAIN), list: Level[][] = [];
+    loaded.forEach((g, i) => {
+      const parts: Level[] = [];
+      g.scene.getObjectByName(kind)?.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const isLeaf = (mesh.material as THREE.Material).name === 'leaf';
+        parts.push({ geometry: bake(mesh), material: isLeaf ? leaf : bark, to: files[i][1], shadow: true, tint: isLeaf ? tint : undefined });
+      });
+      if (parts.length) list.push(parts);
+    });
+    levels.set(kind, list);
+  }
+  return { levels, leaf };
+}
+
+/** Photograph the simplest model of every kind from eight sides into one picture. */
+export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>): TreeCards {
+  const kinds = [...levels.keys()], target = new THREE.WebGLRenderTarget(VIEWS * CELL, kinds.length * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
+  const studio = new THREE.Scene(), sun = new THREE.DirectionalLight(new THREE.Color(LIGHT.sun), LIGHT.sunPower * 0.92), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
+  studio.environment = scene.environment; studio.environmentIntensity = LIGHT.skyPower * 0.85;
+  sun.position.copy(LIGHT.toSun); studio.add(sun);
+  const size: TreeCards['size'] = {}, row: TreeCards['row'] = {}, old = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.enabled;
+  renderer.shadowMap.enabled = false;
+  renderer.setRenderTarget(target); renderer.setClearColor(0x4a5530, 0); renderer.clear(); renderer.autoClear = false;
+  kinds.forEach((kind, j) => {
+    const group = new THREE.Group(), box = new THREE.Box3(), last = levels.get(kind)!.at(-1)!;
+    for (const p of last) {
+      const m = (p.material as THREE.MeshStandardMaterial).clone(); m.alphaToCoverage = false;
+      m.onBeforeCompile = p.material.onBeforeCompile; m.customProgramCacheKey = p.material.customProgramCacheKey;
+      if (p.tint) m.color.copy(p.tint);
+      const mesh = new THREE.Mesh(p.geometry, m); group.add(mesh);
+      p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox!);
+    }
+    studio.add(group);
+    const half = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), h = box.max.y;
+    size[kind] = [half, h]; row[kind] = j;
+    camera.left = -half; camera.right = half; camera.top = h; camera.bottom = 0; camera.updateProjectionMatrix();
+    for (let i = 0; i < VIEWS; i++) {
+      const a = (i / VIEWS) * Math.PI * 2;
+      camera.position.set(Math.sin(a) * 30, 0, Math.cos(a) * 30); camera.lookAt(0, 0, 0);
+      target.viewport.set(i * CELL, j * CELL, CELL, CELL); target.scissor.copy(target.viewport); target.scissorTest = true;
+      renderer.setRenderTarget(target); renderer.render(studio, camera);
+    }
+    studio.remove(group);
+  });
+  renderer.setRenderTarget(old); renderer.autoClear = auto; renderer.shadowMap.enabled = shadows; renderer.setClearColor(0, 1);
+  target.texture.anisotropy = 4;
+  const fog = scene.fog as THREE.Fog;
+  const material = new THREE.ShaderMaterial({
+    uniforms: { map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
+    // Each instance is an upright card that turns to the camera and shows the photograph taken from that side.
+    vertexShader: /* glsl */ `
+      attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist; uniform float rows, from;
+      void main(){
+        vec2 to = cameraPosition.xz-place.xz; float a = atan(to.x,to.y); float v = mod(floor(a/6.2831853*${VIEWS}.+.5),${VIEWS}.);
+        vec2 side = normalize(vec2(to.y,-to.x)); vec3 p = place.xyz+vec3(side.x,0.,side.y)*position.x*look.x+vec3(0.,position.y*look.y,0.);
+        vUv = vec2((v+clamp(position.x*.5+.5,.01,.99))/${VIEWS}., (place.w+clamp(position.y,.004,.99))/rows); vTone = vec4(vec3(look.z),1.);
+        vec4 mv = viewMatrix*vec4(p,1.); vDist = -mv.z; gl_Position = projectionMatrix*mv;
+        if(distance(cameraPosition,place.xyz) < from) gl_Position = vec4(2.,2.,2.,1.); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist;
+      void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38) discard; c.rgb = c.rgb/max(c.a,.5)*vTone.rgb;
+        gl_FragColor = vec4(mix(c.rgb,fogColor,smoothstep(fogNear,fogFar,vDist)),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  return { material, size, row };
+}
+
+/** All tree pictures of an area in one draw call: x, y, z, kind row; half width, height, tone. Those nearer than `from` are left to the models. */
+export function cardMesh(cards: TreeCards, trees: { kind: string; x: number; y: number; z: number; w: number; h: number; tone: number }[]): THREE.InstancedMesh {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const place = new Float32Array(trees.length * 4), look = new Float32Array(trees.length * 4);
+  trees.forEach((t, i) => { const s = cards.size[t.kind]; place.set([t.x, t.y, t.z, cards.row[t.kind]], i * 4); look.set([s[0] * t.w, s[1] * t.h, t.tone, 0], i * 4); });
+  g.setAttribute('place', new THREE.InstancedBufferAttribute(place, 4));
+  g.setAttribute('look', new THREE.InstancedBufferAttribute(look, 4));
+  const m = new THREE.InstancedMesh(g, cards.material, trees.length);
+  m.frustumCulled = false;
+  return m;
+}

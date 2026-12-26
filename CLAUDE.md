@@ -37,7 +37,7 @@
   that part. Anything over 200 KB is read by a script only.
 - Do not write a script for a job that is quicker to do once.
 
-## Commands (none exist yet: create them with the first code, then drop this note)
+## Commands
 - `npm run dev`: play locally.
 - `npm run check`: types, lint, unit tests, data schema, budgets. Before every commit.
 - `npm run smoke`: browser test on desktop and phone sizes. Before every push.

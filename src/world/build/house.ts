@@ -1,0 +1,191 @@
+// One building: walls with real window and shop openings, glass, shutters, door, steps, balconies and what stands on the roof.
+import { type XY, hash, signedArea } from '../geom.ts';
+import type { Building } from '../schema.gen.ts';
+import { type Items, type Meshes, type RGB, type Solid, type V3, rgb, shade } from './mesh.ts';
+import { PARAPET, roof } from './roof.ts';
+
+const LOOK = {
+  glassDepth: 0.17, shutterDepth: 0.11, kitDepth: 0,
+  balconyDepth: 1.35, stepRise: 0.17, stepRun: 0.3,
+  shopRooms: 5 * 7, roomColumns: 5, roomRows: 7,
+};
+const TRIM = rgb('#efece5'), PLINTH = rgb('#b8b0a0'), STEP = rgb('#cfc8ba'), FRAME = rgb('#33373a'), METAL = rgb('#4a4f53');
+const CURTAINS = ['#39434a', '#2f383e', '#4b5256', '#8c8372', '#a39c8d', '#30383a'].map(rgb);
+const SHUTTERS = ['#f1efe8', '#e6e1d6', '#d3cec2', '#f1efe8', '#c9b391'].map(rgb);
+const DOORS = ['#6b4a31', '#8a5a36', '#3f4a52', '#e9e6df', '#40594a', '#7b3b2f'].map(rgb);
+const DOOR_MODELS = ['door_leaf', 'door_leaf_2', 'door_leaf_3', 'door_leaf_4'];
+
+interface Opening { edge: number; t: number; y: number; w: number; h: number; kit: string; shut: number }
+
+export interface Wall { a: XY; ux: number; uy: number; nx: number; ny: number; l: number }
+
+export function walls(ring: XY[]): Wall[] {
+  return ring.map((a, i) => {
+    const c = ring[(i + 1) % ring.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6;
+    const ux = (c[0] - a[0]) / l, uy = (c[1] - a[1]) / l;
+    return { a, ux, uy, nx: uy, ny: -ux, l };
+  });
+}
+
+/** Rotation about the vertical that turns a model's front (+z in Three.js) to look along a map direction. */
+export const facingYaw = (nx: number, ny: number) => Math.atan2(nx, -ny);
+
+export function house(b: Building, m: Meshes, items: Items, solid: Solid) {
+  const raw = b.ring.map((p) => [p[0], p[1]] as XY), ccw = signedArea(raw) > 0;
+  const ring = ccw ? raw : [...raw].reverse(), n = ring.length;
+  const edge = (e: number) => (ccw ? e : (n - 2 - e + n) % n);
+  const W = walls(ring), surface = b.material === 'stone' ? 'stone' : 'plaster', color = rgb(b.wall);
+  const openings: Opening[] = b.openings.map((o) => {
+    const [e, t, y, w, h, kit, shut] = o as [number, number, number, number, number, string, number], k = edge(e);
+    return { edge: k, t: ccw ? t : W[k].l - t, y: b.base + y, w, h, kit, shut };
+  });
+  m.foot = b.base - 0.15;
+  const seed = hash(ring[0][0], ring[0][1]);
+  const shutter = SHUTTERS[Math.floor(seed * SHUTTERS.length)];
+  W.forEach((w, i) => {
+    if (w.l < 0.03) return;
+    const mine = openings.filter((o) => o.edge === i && o.t - o.w / 2 > 0.02 && o.t + o.w / 2 < w.l - 0.02 && o.y + o.h / 2 < b.top - 0.05);
+    wallWithHoles(m, b.material === 'wood' ? 'wood' : surface, w, b.low, b.top, mine, color);
+    for (const o of mine) opening(b, m, items, w, o, color, surface, shutter);
+    solid.quad([w.a[0], w.a[1], b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.top + PARAPET], [w.a[0], w.a[1], b.top + PARAPET]);
+    // The base course that takes the splashes, a little proud of the wall.
+    if (!b.annex && w.l > 0.5) strip(m, 'paint', w, 0, w.l, b.low, b.base + 0.12, 0.025, PLINTH);
+    if (b.floors > 1 && b.material === 'stone' && w.l > 1) for (let f = 1; f < b.floors; f++) {
+      const z = b.base + ((b.top - b.base) * f) / b.floors;
+      if (!mine.some((o) => Math.abs(o.y - z) < o.h / 2 + 0.12)) strip(m, 'paint', w, 0, w.l, z - 0.09, z + 0.09, 0.05, TRIM);
+    }
+  });
+  const spots = roof(m, b, ring, b.top, color, surface);
+  if (b.doorAt && b.door) door(b, m, items, solid, seed);
+  if (!b.annex) onRoof(b, items, spots, seed);
+  if (b.kind === 'house' || b.kind === 'apartments') balconies(b, m, items, W, openings, color, seed);
+}
+
+/** A thin band standing `out` metres off a wall. */
+function strip(m: Meshes, s: 'paint' | 'plaster' | 'stone', w: Wall, t0: number, t1: number, z0: number, z1: number, out: number, c: RGB) {
+  const at = (t: number, d: number, z: number): V3 => [w.a[0] + w.ux * t + w.nx * d, w.a[1] + w.uy * t + w.ny * d, z];
+  m.face(s, [at(t0, out, z0), at(t1, out, z0), at(t1, out, z1), at(t0, out, z1)], c, [w.nx, w.ny, 0]);
+  m.face(s, [at(t0, 0, z1), at(t0, out, z1), at(t1, out, z1), at(t1, 0, z1)], c, [0, 0, 1]);
+}
+
+/** The wall in upright strips, leaving a hole for every opening. */
+function wallWithHoles(m: Meshes, s: 'plaster' | 'stone' | 'wood', w: Wall, z0: number, z1: number, holes: Opening[], c: RGB) {
+  const cuts = [0, w.l];
+  for (const o of holes) cuts.push(o.t - o.w / 2, o.t + o.w / 2);
+  cuts.sort((p, q) => p - q);
+  const n: V3 = [w.nx, w.ny, 0], at = (t: number, z: number): V3 => [w.a[0] + w.ux * t, w.a[1] + w.uy * t, z];
+  let start = 0, prev = '';
+  const flush = (t0: number, t1: number, gaps: [number, number][]) => {
+    let z = z0;
+    for (const [lo, hi] of [...gaps, [z1, z1] as [number, number]]) {
+      if (lo - z > 0.01) m.face(s, [at(t0, z), at(t1, z), at(t1, lo), at(t0, lo)], c, n);
+      z = Math.max(z, hi);
+    }
+  };
+  let gaps: [number, number][] = [];
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const mid = (cuts[i] + cuts[i + 1]) / 2;
+    if (cuts[i + 1] - cuts[i] < 0.002) continue;
+    const here = holes.filter((o) => Math.abs(o.t - mid) < o.w / 2).map((o) => [Math.max(z0, o.y - o.h / 2), o.y + o.h / 2] as [number, number]).sort((p, q) => p[0] - q[0]);
+    const key = here.join('|');
+    if (key !== prev || i === 0) {
+      if (i > 0 && cuts[i] > start) flush(start, cuts[i], gaps);
+      start = cuts[i]; gaps = here; prev = key;
+    }
+  }
+  flush(start, w.l, gaps);
+}
+
+function opening(b: Building, m: Meshes, items: Items, w: Wall, o: Opening, wall: RGB, s: 'plaster' | 'stone', shutter: RGB) {
+  const t0 = o.t - o.w / 2, t1 = o.t + o.w / 2, z0 = o.y - o.h / 2, z1 = o.y + o.h / 2, n: V3 = [w.nx, w.ny, 0];
+  const at = (t: number, d: number, z: number): V3 => [w.a[0] + w.ux * t - w.nx * d, w.a[1] + w.uy * t - w.ny * d, z];
+  const depth = LOOK.glassDepth, r = hash(w.a[0] + o.t * 3.1, o.y + w.a[1]), lining = shade(wall, 0.93);
+  m.face(s, [at(t0, 0, z0), at(t0, depth, z0), at(t0, depth, z1), at(t0, 0, z1)], lining, [w.ux, w.uy, 0]);
+  m.face(s, [at(t1, depth, z0), at(t1, 0, z0), at(t1, 0, z1), at(t1, depth, z1)], lining, [-w.ux, -w.uy, 0]);
+  m.face(s, [at(t0, depth, z1), at(t1, depth, z1), at(t1, 0, z1), at(t0, 0, z1)], lining, [0, 0, -1]);
+  m.face('paint', [at(t0, 0, z0), at(t1, 0, z0), at(t1, depth, z0), at(t0, depth, z0)], TRIM, [0, 0, 1]);
+  const pane: V3[] = [at(t0, depth, z0), at(t1, depth, z0), at(t1, depth, z1), at(t0, depth, z1)];
+  if (o.kit === 'shop') { shopFront(m, w, o, pane, r); return; }
+  m.face('glass', pane, CURTAINS[Math.floor(r * CURTAINS.length)], n);
+  if (o.shut > 0.03) {
+    const z = z1 - o.h * o.shut, d = LOOK.shutterDepth;
+    m.face('shutter', [at(t0, d, z), at(t1, d, z), at(t1, d, z1), at(t0, d, z1)], shutter, n);
+  }
+  if (o.kit) {
+    const p = at(o.t, LOOK.kitDepth, o.y);
+    items.put('kit_' + o.kit, p[0], p[1], p[2], facingYaw(w.nx, w.ny));
+  } else frame(m, at, t0, t1, z0, z1, n);
+  if (b.kind === 'apartments' && r > 0.72 && z0 > b.base + 2) {
+    const p = at(o.t + o.w / 2 + 0.75, -0.2, o.y - 0.5);
+    if (o.t + o.w / 2 + 1.3 < w.l) items.put('ac_unit', p[0], p[1], p[2], facingYaw(w.nx, w.ny));
+  }
+}
+
+/** A plain frame for openings of an unusual size. */
+function frame(m: Meshes, at: (t: number, d: number, z: number) => V3, t0: number, t1: number, z0: number, z1: number, n: V3) {
+  const f = 0.06, d = 0.13;
+  for (const [a, b, c, e] of [[t0, t0 + f, z0, z1], [t1 - f, t1, z0, z1], [t0, t1, z0, z0 + f], [t0, t1, z1 - f, z1]]) m.face('paint', [at(a, d, c), at(b, d, c), at(b, d, e), at(a, d, e)], FRAME, n);
+}
+
+/** A shop window: a picture of a shop inside, behind glass, with posts and a kick plate. */
+function shopFront(m: Meshes, w: Wall, o: Opening, pane: V3[], r: number) {
+  const part = m.part('shop'), room = Math.floor(r * 31), col = room % LOOK.roomColumns, row = Math.floor(room / LOOK.roomColumns);
+  // The top third of each picture holds that shop's own name board, so only the shelves below it are shown.
+  const u0 = (col + 0.02) / LOOK.roomColumns, u1 = (col + 0.98) / LOOK.roomColumns, v1 = 1 - (row + 0.36) / LOOK.roomRows, v0 = 1 - (row + 0.98) / LOOK.roomRows;
+  const first = part.pos.length / 3;
+  pane.forEach((p, i) => { part.vertex(p, [w.nx, w.ny, 0], [1, 1, 1], 1); part.uv.push(i === 0 || i === 3 ? u0 : u1, i < 2 ? v0 : v1); });
+  part.idx.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  const z0 = o.y - o.h / 2, z1 = o.y + o.h / 2, count = Math.max(1, Math.round(o.w / 1.7));
+  const box = (t: number, half: number, lo: number, hi: number) => m.box('paint', w.a[0] + w.ux * t - w.nx * 0.12, w.a[1] + w.uy * t - w.ny * 0.12, lo, hi, half, 0.035, w.ux, w.uy, FRAME, true);
+  for (let k = 0; k <= count; k++) box(o.t - o.w / 2 + 0.03 + ((o.w - 0.06) * k) / count, 0.03, z0, z1);
+  box(o.t, o.w / 2, z0, z0 + 0.28);
+  box(o.t, o.w / 2, z1 - 0.07, z1);
+  if (o.h > 2.4) box(o.t, o.w / 2, z0 + 2.1, z0 + 2.16);
+}
+
+function door(b: Building, m: Meshes, items: Items, solid: Solid, seed: number) {
+  const [x, y, nx, ny, ground] = b.doorAt!, yaw = facingYaw(nx, ny), ux = -ny, uy = nx;
+  if (b.kind === 'apartments') items.put('door_apt', x, y, b.base, yaw);
+  else {
+    items.put('door_frame', x, y, b.base, yaw);
+    items.put(DOOR_MODELS[Math.floor(seed * 37) % 4], x, y, b.base, yaw, 1, 1, 1, 0, DOORS[Math.floor(seed * 91) % DOORS.length]);
+  }
+  const rise = b.base - ground, count = Math.min(9, Math.ceil(rise / LOOK.stepRise - 0.3));
+  const step = (d0: number, d1: number, z: number, half: number) => {
+    const d = (d0 + d1) / 2;
+    m.box('paint', x + nx * d, y + ny * d, b.low, z, half, (d1 - d0) / 2, ux, uy, STEP);
+    solid.wall(x + nx * d - ux * half, y + ny * d - uy * half, x + nx * d + ux * half, y + ny * d + uy * half, (d1 - d0) / 2, b.low, z, z);
+  };
+  if (count > 0) {
+    step(0, 1.15, b.base - 0.02, 1.05);
+    for (let k = 1; k <= count; k++) step(1.15 + (k - 1) * LOOK.stepRun, 1.15 + k * LOOK.stepRun, b.base - k * (rise / (count + 1)), 0.95);
+  }
+  if (b.kind === 'house' && b.top - b.base > 2.95 && seed > 0.25) {
+    m.box('paint', x + nx * 0.6, y + ny * 0.6, b.base + 2.62, b.base + 2.78, 1.05, 0.6, ux, uy, TRIM, true);
+    if (seed > 0.7) for (const e of [-0.98, 0.98]) m.box('paint', x + nx * 1.1 + ux * e, y + ny * 1.1 + uy * e, b.low, b.base + 2.62, 0.045, 0.045, ux, uy, METAL);
+  }
+}
+
+function onRoof(b: Building, items: Items, spots: V3[], seed: number) {
+  if (b.kind !== 'house' && b.kind !== 'apartments') return;
+  // Collectors look south.
+  spots.slice(0, b.kind === 'house' ? 1 + (seed > 0.6 ? 1 : 0) : 4).forEach((p) => items.put('solar_heater', p[0], p[1], p[2], (seed - 0.5) * 0.5));
+}
+
+/** Slabs with a railing in front of the tall windows above the ground floor. */
+function balconies(b: Building, m: Meshes, items: Items, W: Wall[], openings: Opening[], wall: RGB, seed: number) {
+  const d = LOOK.balconyDepth, solidFront = seed > 0.55, rail = seed > 0.3 ? rgb('#e7e7e2') : rgb('#3a3e41');
+  for (const o of openings) {
+    if (o.h < 2 || o.kit === 'shop' || o.y - o.h / 2 < b.base + 1.8) continue;
+    const w = W[o.edge], half = Math.min(o.w / 2 + 0.55, o.t - 0.05, w.l - o.t - 0.05), z = o.y - o.h / 2 - 0.02;
+    if (half < 0.8) continue;
+    const cx = w.a[0] + w.ux * o.t, cy = w.a[1] + w.uy * o.t;
+    m.box('paint', cx + w.nx * d / 2, cy + w.ny * d / 2, z - 0.18, z, half, d / 2, w.ux, w.uy, TRIM, true);
+    const sides: [number, number, number, number, number, number][] = [[-half, d, half, d, w.ux, w.uy], [half, d, half, 0, -w.nx, -w.ny], [-half, 0, -half, d, w.nx, w.ny]];
+    for (const [t0, d0, t1, d1, dx, dy] of sides) {
+      const x = cx + w.ux * t0 + w.nx * d0, y = cy + w.uy * t0 + w.ny * d0, l = Math.hypot(t1 - t0, d1 - d0);
+      if (solidFront) m.box('plaster', x + (dx * l) / 2, y + (dy * l) / 2, z, z + 0.95, l / 2, 0.06, dx, dy, wall);
+      else { const k = Math.max(1, Math.round(l / 1.2)); for (let i = 0; i < k; i++) items.put('ey_fen3_rail', x + (dx * l * i) / k, y + (dy * l * i) / k, z, Math.atan2(dy, dx), l / k / 1.2, 1, 1, 0, rail); }
+    }
+  }
+}

@@ -18,3 +18,24 @@ Tests: `.venv/bin/pytest tools`.
 - Tiles go to `data/raw/govmap/`, which is not in git. Always give `--backup` on a cloud
   machine, whose disk is deleted. Tiles from the backup are used first.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
+
+## The game's commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | play on this computer, reloads on every save |
+| `npm run check` | types, unit tests, map data against its schema, lint, download size |
+| `npm run smoke` | starts the game on a desktop and a phone size, walks, drives, both languages |
+| `npm run shot -- street` | the game beside White City's picture, in out/. Places: data/config/places.json. The White City pictures are in out/reference/, not in git |
+| `npm run perf -- street` | draw calls, triangles, download and frame time beside the saved numbers; `--save` keeps the new ones |
+| `npm run map` | the whole map build, from data/in/ to public/map/ |
+
+## export/: files taken from the old games
+
+Run once each; the results are in git. Only needed again to change a model.
+
+- `old_data.mjs`: map data of both old games into data/in/.
+- `wc_page.js`: runs inside White City's page and returns its finished houses and objects.
+- `models.py`, `karaso.py`: raw models to GLB files. They read out/export/*.json, which is
+  not in git; a copy is in the project's files (gtey-export/white_city_raw.tgz).
+- `person.py`, `textures.py`: the person and the surface pictures.

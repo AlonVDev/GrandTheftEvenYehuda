@@ -1,0 +1,27 @@
+{
+  "name": "grand-theft-even-yehuda",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node tools/check.mjs --types && vite build",
+    "check": "node tools/check.mjs",
+    "test": "node --test 'src/**/*.test.ts'",
+    "smoke": "node tools/smoke.mjs",
+    "shot": "node tools/shot.mjs",
+    "perf": "node tools/perf.mjs",
+    "map": "python3 data/build/run.py && node tools/schema.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-wasm": "^3.6.0"
+  }
+}

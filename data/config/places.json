@@ -1,0 +1,7 @@
+{
+  "note": "Camera places for npm run shot and npm run perf. from and to are x, y (metres, x east, y north) and height above the sea. reference is a White City picture of the same view, kept out of git in out/reference/.",
+  "street": { "from": [822, 271.5, 1.7], "to": [752, 296, 2], "onGround": true, "fov": 55 },
+  "above": { "from": [745, 150, 42], "to": [830, 235, 0], "onGround": true, "fov": 50 },
+  "karaso": { "from": [826, 196, 1.7], "to": [848, 222, 3], "onGround": true, "fov": 65 },
+  "strip": { "from": [872, 180, 1.7], "to": [893, 200, 2], "onGround": true, "fov": 60 }
+}

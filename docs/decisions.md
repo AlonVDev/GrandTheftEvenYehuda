@@ -17,6 +17,16 @@ One line each. Replace a line when it changes; git keeps the history.
   2026-12-26). No logos: our reading, since Alon mentioned names only.
 - OpenStreetMap data already in the old maps stays, with credit, until GovMap data
   replaces it. Nothing new is fetched from it (Alon, 2026-12-25).
-
-Recommended, not yet confirmed by Alon:
-- Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite.
+- Phases 0 and 1 of the combined plan are approved: setup, then one street by the
+  Karaso centre (Alon, 2026-12-26).
+- Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite (Alon, 2026-12-26,
+  with the plan).
+- White City is copied only at commit dca614b and GEY only at acd86b3 (Alon, 2026-12-26,
+  with the plan).
+- The map's edge follows GEY's play area. The mini-map and big map follow White City's
+  style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
+- Private interiors are not in the first version (Alon, 2026-12-26).
+- Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
+- Phones get their own smaller files (`_s`) and settings in src/render/quality.ts
+  (session, 2026-12-26).
+- GitHub Pages publishes every push to main after `npm run check` (session, 2026-12-26).

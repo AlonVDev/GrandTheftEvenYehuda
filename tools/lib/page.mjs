@@ -1,0 +1,51 @@
+// Shared by smoke, shot and perf: serves the game and opens it in the preinstalled Chromium.
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { build, createServer, preview } from 'vite';
+
+const require = createRequire(import.meta.url);
+function playwright() {
+  try { return require('playwright'); } catch { return require(path.join(execSync('npm root -g').toString().trim(), 'playwright')); }
+}
+
+/** built: test the files that would be published instead of the development server. */
+export async function serve(built) {
+  if (built) {
+    await build({ logLevel: 'warn' });
+    const s = await preview({ preview: { port: 0 }, logLevel: 'warn' });
+    return { url: s.resolvedUrls.local[0], close: () => s.close() };
+  }
+  const s = await createServer({ server: { port: 0, hmr: false, watch: null }, logLevel: 'warn' });
+  await s.listen();
+  return { url: s.resolvedUrls.local[0], close: () => s.close() };
+}
+
+export const SIZES = {
+  desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  phone: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
+};
+
+export async function browser() {
+  return playwright().chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+}
+
+/** Open the game and wait until it can be played. Errors of the page are collected in `errors`. */
+export async function open(b, url, size, { query = '', scale } = {}) {
+  const ctx = await b.newContext({ ...SIZES[size], ...(scale ? { deviceScaleFactor: scale } : {}) }), page = await ctx.newPage(), errors = [];
+  let bytes = 0;
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('response', async (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
+  await page.goto(`${url}?test&quality=${size}${query}`);
+  await page.waitForFunction(() => window.__test?.ready, null, { timeout: 150000 }).catch(() => { throw new Error('the game did not become ready: ' + errors.slice(0, 5).join(' | ')); });
+  await page.evaluate(() => { window.__test.paused = true; });
+  return { page, errors, bytes: () => bytes, close: () => ctx.close() };
+}
+
+/** Put the camera at a place of data/config/places.json. */
+export const pose = (page, place) => page.evaluate((p) => {
+  const t = window.__test, h = (a) => (p.onGround ? t.world.ground(a[0], 200, -a[1], 300) ?? 45 : 0);
+  t.shot = { from: [p.from[0], h(p.from) + p.from[2], -p.from[1]], to: [p.to[0], h(p.to) + p.to[2], -p.to[1]], fov: p.fov };
+  for (let i = 0; i < 3; i++) t.frame(1 / 60);
+}, place);

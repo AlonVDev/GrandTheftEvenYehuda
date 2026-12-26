@@ -1,0 +1,180 @@
+// The materials of the town. Walls, roofs and ground are laid out in metres on the surface itself, so nothing
+// stretches and nothing visibly repeats: every stone block and paving brick has its own tone.
+import * as THREE from 'three';
+import type { Surface } from '../world/build/mesh.ts';
+import type { Assets } from './assets.ts';
+
+type Uniforms = Record<string, THREE.IUniform>;
+
+export const COVER_CELL = 2;
+
+// Joint colour, then the brick colours, per laying style in the order of PAVING_STYLES. `cross` styles are laid in a herringbone.
+const PAVING: { cross: boolean; joint: string; bricks: string[] }[] = [
+  { cross: true, joint: '#a08a78', bricks: ['#96665d', '#a07066', '#8a5e56', '#a97b71', '#7f5851'] },
+  { cross: true, joint: '#93877a', bricks: ['#94675a', '#7b4f47', '#a27a69', '#8f8a84', '#79756f', '#b39a8b', '#654540'] },
+  { cross: false, joint: '#b5a28f', bricks: ['#8f7065', '#987a6e', '#86685f', '#a08478', '#7d655d'] },
+  { cross: false, joint: '#b59a88', bricks: ['#b0816f', '#ba8c79', '#a67866', '#c19a88'] },
+  { cross: false, joint: '#8d8672', bricks: ['#a39d86', '#aea78f', '#98927c', '#b5ae98', '#8f8a78'] },
+  { cross: false, joint: '#9a8d78', bricks: ['#aea088', '#b8aa91', '#a1947f', '#c2b59c', '#978b78', '#ac967c'] },
+  { cross: true, joint: '#6f5a4e', bricks: ['#80544f', '#8a5d57', '#764c47', '#92645d', '#6c4743', '#9d746c'] },
+];
+
+const HEAD = /* glsl */ `
+varying vec3 vPlace; varying vec3 vFace;
+uniform sampler2D tPlaster, tStone, tWear, tColor, tBump;
+vec3 bumpA, bumpB; vec2 bump = vec2(0.); float rough = 0.;
+float rnd(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
+float joint(float i, float r){ return i*.46+(rnd(vec2(i,r))-.5)*.25; }
+`;
+// q: metres on the surface (along it and up it). tp: 1 on flat faces, 0 on walls.
+const PLACE = /* glsl */ `
+vec3 N = normalize(vFace); float tp = step(.72, abs(N.y));
+vec2 tn = normalize(vec2(-N.z,N.x)+vec2(1e-5,0.));
+bumpA = mix(vec3(tn.x,0.,tn.y), vec3(1.,0.,0.), tp); bumpB = mix(vec3(0.,1.,0.), vec3(0.,0.,1.), tp);
+vec2 q = mix(vec2(dot(vPlace.xz,tn), vPlace.y), vPlace.xz, tp);
+vec3 col = diffuseColor.rgb*vColor.rgb; float px = max(fwidth(q.x),fwidth(q.y)); float above = vColor.a*4.;
+vec3 we = texture2D(tWear, q*.16+vec2(0.,.13)).rgb; float big = texture2D(tWear, q.yx*.043+.31).r-.5;
+`;
+/** Earth splashed up by rain and a damp line where a wall meets the ground. */
+const FOOT = /* glsl */ `
+{ float sp = exp(-max(above+(we.r-.5)*.5,0.)*3.2); col *= mix(vec3(1.), vec3(.82,.73,.62), sp*.7*(1.-tp)); }
+`;
+
+const BODY: Partial<Record<Surface, string>> = {
+  plaster: /* glsl */ `
+vec3 a = texture2D(tPlaster,q*.8).rgb; vec3 c = texture2D(tPlaster,q.yx*.21+.37).rgb;
+col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .3)*1.05; col *= 1.+(a.b-.5)*.4+(c.b-.5)*.24; col *= 1.+(we.r-.5)*.2+big*.22;
+col *= mix(vec3(1.), vec3(.74,.71,.66), we.b*.6*(1.-tp));
+bump = (a.rg-.5)*.8+(c.rg-.5)*.4;
+${FOOT}`,
+  stone: /* glsl */ `
+const float RH = .25; float row = floor(q.y/RH), fy = q.y-row*RH, x = q.x+rnd(vec2(row,3.))*9., i = floor(x/.46);
+if(x<joint(i,row)) i -= 1.; else if(x>joint(i+1.,row)) i += 1.;
+float l = joint(i,row), r = joint(i+1.,row), h1 = rnd(vec2(i,row)+.5), h2 = rnd(vec2(row,i)+7.7);
+vec4 ed = vec4(x-l,r-x,fy,RH-fy); vec3 f = texture2D(tStone, q*vec2(h1>.5?.9:-.9,.9)+vec2(h1*7.,h2*5.)).rgb;
+float ro = mix(.35,1.3,step(.5,h2)); float e = min(min(ed.x,ed.y),min(ed.z,ed.w))+(f.b-.5)*.006;
+float jt = (1.-smoothstep(.0036-px,.0036+px,e))*min(1.,.0094/max(px,1e-4)), nk = 1.-smoothstep(.004,.02,px);
+col *= mix(.88,1.08,h1)*mix(vec3(1.05,.98,.86),vec3(1.01,.995,.95),h2);
+float t = (f.b-.5)*.5*ro; col *= (1.+t)*mix(vec3(1.),vec3(1.06,.97,.84),clamp(-t*2.6,0.,1.));
+col *= 1.-.13*(1.-smoothstep(.003,.02,e))*nk; col = mix(col, diffuseColor.rgb*vColor.rgb*vec3(.3,.27,.22), jt*.8);
+vec4 b = 1.-smoothstep(vec4(0.),vec4(.03),ed); bump = (vec2(b.y-b.x,b.w-b.z)*.7*nk+(f.rg-.5)*1.2*ro)*(1.-jt); rough = -(f.b-.5)*.2;
+col *= 1.+(we.r-.5)*.22+big*.2;
+${FOOT}`,
+  paint: /* glsl */ `
+vec3 a = texture2D(tPlaster, q*1.25+vPlace.y*.37).rgb; col *= 1.+(a.b-.5)*.36+(we.r-.5)*.26+big*.12; col *= 1.-we.b*.2*(1.-tp); bump = (a.rg-.5)*.8;`,
+  roof: /* glsl */ `
+bumpB = normalize(cross(vec3(bumpA.x,0.,bumpA.z),N)); if(bumpB.y<0.) bumpB = -bumpB;
+bumpA = vec3(tn.x,0.,tn.y); vec2 u = vec2(dot(vPlace.xz,tn), vPlace.y/max(sqrt(1.-N.y*N.y),.2))*.4;
+vec3 g = texture2D(tColor,u).rgb; vec3 n1 = texture2D(tBump,u).rgb; float lv = dot(col,vec3(.333));
+col = mix(g*1.05*mix(1.,lv*3.2,.7), col*dot(g,vec3(3.2)), .45)*(1.+(we.r-.5)*.5+big*.5)*vec3(.66,.56,.58); bump = (n1.xy-.5)*2.4;`,
+  wood: /* glsl */ `
+float board = floor(q.y/.12); vec3 g = texture2D(tColor, vec2(q.x*.5+rnd(vec2(board,2.))*7., q.y)).rgb; float jy = fract(q.y/.12);
+col *= g/vec3(.17,.079,.04)*mix(.85,1.1,rnd(vec2(board,5.)))*.8; col *= 1.-.55*smoothstep(.08,.02,jy); bump = vec2(0., (smoothstep(.0,.1,jy)-1.)*.8);`,
+  shutter: /* glsl */ `
+float s = fract(q.y/.045); col *= mix(.72,1.03,smoothstep(.0,.35,s))*(1.+(we.r-.5)*.2); bump = vec2(0.,(.5-s)*.9*(1.-smoothstep(.01,.04,px)));`,
+  hedge: /* glsl */ `
+vec3 l1 = texture2D(tColor,q*1.1).rgb; vec3 l2 = texture2D(tColor,q.yx*.47+.3).rgb; float lf = dot(l1,vec3(.4,.5,.1))*4.5, lg = dot(l2,vec3(.4,.5,.1))*4.;
+col *= mix(.35,1.5,clamp(lf*.6+lg*.4,0.,1.2))*(1.+big*.5); bump = (texture2D(tBump,q*1.1).rg-.5)*2.6;`,
+  asphalt: /* glsl */ `
+q = vPlace.xz; vec2 u = q*.3333, u2 = mat2(.8,-.6,.6,.8)*u*.83+vec2(.37,.71); float bl = smoothstep(.38,.62,texture2D(tWear,q*.037).r);
+vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = texture2D(tBump,u).rgb;
+col = g*vec3(.98,1.,1.06)*(1.+(we.r-.5)*.3+big*.5); col *= 1.-.28*smoothstep(.62,.8,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
+bump = (n1.xy-.5)*1.5;`,
+  mark: /* glsl */ `
+float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); col = mix(col*(1.+(we.r-.5)*.3), vec3(.09), worn*.65);`,
+  path: /* glsl */ `
+vec2 p = q/.4, c = floor(p), f = fract(p); float h = rnd(c), e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); vec3 a = texture2D(tPlaster,q*1.6+h).rgb;
+col *= mix(vec3(.50,.45,.37),vec3(.40,.37,.32),h)*(1.+(a.b-.5)*.5+(we.r-.5)*.3); col *= mix(.55,1.,smoothstep(.008,.02+px*2.,e)); bump = (a.rg-.5)*.6;`,
+  paving: /* glsl */ `
+int st = int(vColor.r*7.); float ang = vColor.a*3.14159265; vec2 m = vec2(vPlace.x,-vPlace.z), d = vec2(cos(ang),sin(ang));
+vec2 p = vec2(dot(m,d),dot(m,vec2(-d.y,d.x)))*10., o, sz = vec2(2.,1.); float pw = max(fwidth(p.x),fwidth(p.y)), near = 1.-smoothstep(.45,1.5,pw);
+vec4 jo = texelFetch(tPalette, ivec2(0,st), 0);
+if(jo.a>.5){ vec2 c = floor(p); float k = mod(c.x-c.y,4.); o = c; if(k<.5){} else if(k<1.5) o.x -= 1.; else if(k<2.5){ o.y -= 1.; sz = vec2(1.,2.); } else sz = vec2(1.,2.); }
+else { float r = floor(p.y); o = vec2(floor((p.x+mod(r,2.))*.5)*2.-mod(r,2.), r); }
+vec2 lo = p-o, id = o+sz*.37; float h = rnd(id), h2 = rnd(id+17.3);
+vec3 avg = texelFetch(tPalette, ivec2(8,st), 0).rgb, c0 = mix(avg, texelFetch(tPalette, ivec2(1+int(h*6.99),st), 0).rgb, .62)*(.93+.14*h2);
+vec2 e2 = min(lo,sz-lo); float e = min(e2.x,e2.y), jn = 1.-smoothstep(.02,.02+max(pw,.02)*1.4,e); vec3 fc = texture2D(tBrick,(h2>.5?p.yx:p)*.1667+vec2(h,h2)*3.).rgb;
+c0 *= 1.+(fc.b-.5)*1.1; c0 = mix(c0, jo.rgb*.42, jn*.8);
+col = mix(avg*.95, c0, near)*(1.+(we.r-.5)*.36+big*.5);
+if(tp < .5) col = vec3(.42,.39,.35)*(1.+(we.r-.5)*.4);
+bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;`,
+  ground: /* glsl */ `
+q = vPlace.xz; vec2 cu = (vec2(vPlace.x,-vPlace.z)-uCover.xy)/uCover.zw; vec4 w = texture2D(tCover, cu); float pave = clamp(1.-w.x-w.y-w.z-w.w,0.,1.);
+vec2 wob = (we.rg-.5)*.0; float n0 = texture2D(tWear,q*.31).r-.5, n2 = texture2D(tWear,q*.11+.2).r-.5;
+w = max(w+vec4(n0+n2,-n0,n2-n0,-n2)*.45*step(.02,w),0.); pave = max(pave+(n0)*.3*step(.02,pave),0.); float s = w.x+w.y+w.z+w.w+pave; w /= s; pave /= s;
+vec4 wp = pow(w,vec4(2.2)); float pp = pow(pave,2.2); s = dot(wp,vec4(1.))+pp; wp /= s; pp /= s;
+vec2 u2 = mat2(.8,-.6,.6,.8)*q; float bl = smoothstep(.4,.6,texture2D(tWear,q*.037).r);
+vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.62,.80,.50),vec3(1.02,.98,.62),smoothstep(-.12,.32,big+n0*.4));
+vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.95,.94,.90), g3 = texture2D(tSoil,q*.3333).rgb*vec3(.86,.80,.74), g4 = texture2D(tSand,q*.55).rgb;
+vec3 g5 = vec3(.36,.335,.29)*(1.+(texture2D(tPlaster,q*.9).b-.5)*.5); { vec2 f = fract(q/.4); float e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); g5 *= mix(.6,1.,smoothstep(.008,.02+px*2.,e)); }
+col = g1*wp.x+g2*wp.y+g3*wp.z+g4*wp.w+g5*pp; col *= 1.+(we.r-.5)*.3+big*.34;
+bump = (texture2D(tBump,q*.4).rg-.5)*(1.1*wp.x+.7*wp.y+.5*wp.z)*(1.-smoothstep(.01,.08,px)); rough = .06*wp.x;`,
+};
+
+const ROUGHNESS: Partial<Record<Surface, number>> = { plaster: 0.92, stone: 0.86, paint: 0.78, roof: 0.82, wood: 0.7, shutter: 0.55, hedge: 0.85, asphalt: 0.88, mark: 0.7, path: 0.9, paving: 0.9, ground: 0.96 };
+
+export class Surfaces {
+  readonly material = {} as Record<Surface, THREE.MeshStandardMaterial>;
+  /** Ground kinds of the loaded area, one texel per 2 m cell. */
+  readonly cover: THREE.DataTexture;
+  private readonly area: THREE.Vector4;
+
+  constructor(assets: Assets, x0: number, y0: number, x1: number, y1: number) {
+    const t = assets.tex, w = (x1 - x0) / COVER_CELL, h = (y1 - y0) / COVER_CELL;
+    this.cover = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h, THREE.RGBAFormat);
+    this.cover.magFilter = this.cover.minFilter = THREE.LinearFilter;
+    this.area = new THREE.Vector4(x0, y0, x1 - x0, y1 - y0);
+    const shared: Uniforms = { tPlaster: { value: t.plaster }, tStone: { value: t.stone }, tWear: { value: t.wear } };
+    const more: Partial<Record<Surface, Uniforms>> = {
+      roof: { tColor: { value: t.roof_c }, tBump: { value: t.roof_n } }, wood: { tColor: { value: t.wood_c } }, hedge: { tColor: { value: t.lawn_c }, tBump: { value: t.lawn_n } },
+      asphalt: { tColor: { value: t.asphalt_c }, tBump: { value: t.asphalt_n } },
+      paving: { tPalette: { value: palette() }, tBrick: { value: t.brick } },
+      ground: { tCover: { value: this.cover }, uCover: { value: this.area }, tLawn: { value: t.lawn_c }, tDry: { value: t.dry_c }, tSoil: { value: t.soil_c }, tSand: { value: t.sand_c }, tBump: { value: t.lawn_n } },
+    };
+    for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, { ...shared, ...more[name] });
+    for (const k of ['mark', 'path', 'paving'] as const) { const m = this.material[k]; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
+    this.material.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.25, envMapIntensity: 1.25 });
+    this.material.shop = new THREE.MeshStandardMaterial({ map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.08, envMapIntensity: 0.8 });
+  }
+
+  /** Copy one tile's ground kinds (which carry a border of one cell) into the shared picture. */
+  setCover(x0: number, y0: number, n: number, rgba: Uint8Array) {
+    const { width: W, height: H, data } = this.cover.image as unknown as { width: number; height: number; data: Uint8Array }, i0 = (x0 - this.area.x) / COVER_CELL, j0 = (y0 - this.area.y) / COVER_CELL;
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const x = i0 + i - 1, y = j0 + j - 1;
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      for (let k = 0; k < 4; k++) data[(y * W + x) * 4 + k] = rgba[(j * n + i) * 4 + k];
+    }
+    this.cover.needsUpdate = true;
+  }
+}
+
+function palette(): THREE.DataTexture {
+  const data = new Float32Array(9 * PAVING.length * 4), c = new THREE.Color();
+  PAVING.forEach((s, j) => {
+    const put = (i: number, css: string, a: number) => { c.set(css); data.set([c.r, c.g, c.b, a], (j * 9 + i) * 4); };
+    put(0, s.joint, s.cross ? 1 : 0);
+    const mean = [0, 0, 0];
+    for (let i = 0; i < 7; i++) { put(1 + i, s.bricks[i % s.bricks.length], 1); mean[0] += c.r / 7; mean[1] += c.g / 7; mean[2] += c.b / 7; }
+    data.set([...mean, 1], (j * 9 + 8) * 4);
+  });
+  const t = new THREE.DataTexture(data, 9, PAVING.length, THREE.RGBAFormat, THREE.FloatType);
+  t.needsUpdate = true;
+  return t;
+}
+
+function surface(name: string, body: string, roughness: number, uniforms: Uniforms): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
+  const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => (k === 'uCover' ? 'uniform vec4 uCover;' : `uniform sampler2D ${k};`)).join('\n');
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = 'varying vec3 vPlace; varying vec3 vFace;\n' + s.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+      vPlace = (modelMatrix*vec4(transformed,1.)).xyz; vFace = normalize(mat3(modelMatrix)*objectNormal);`);
+    s.fragmentShader = HEAD + extra + '\n' + s.fragmentShader
+      .replace('#include <color_fragment>', `{ ${PLACE} ${body} diffuseColor = vec4(max(col,0.),1.); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor+rough,.05,1.);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal+(viewMatrix*vec4(bumpA*bump.x+bumpB*bump.y,0.)).xyz);');
+  };
+  m.customProgramCacheKey = () => 'surface-' + name;
+  return m;
+}

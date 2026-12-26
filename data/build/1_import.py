@@ -1,0 +1,48 @@
+"""Step 1: read both old maps and keep what lies in the area plus a margin."""
+from common import read, step_out
+from shapely.geometry import box
+
+MARGIN = 60
+
+
+def shops():
+    """Shop list with the corrections of data/fixes/shops.json on top."""
+    out = read("data/in/shops.json")["shops"]
+    for fix in read("data/fixes/shops.json")["shops"]:
+        hits = [s for s in out if fix["match"] in s["name"]]
+        if not hits:
+            raise SystemExit(f"data/fixes/shops.json: nothing is called {fix['match']}")
+        for s in hits:
+            s.update(fix["set"])
+    return out
+
+
+def main():
+    a = read("data/config/area.json")
+    area = box(a["x0"] - MARGIN, a["y0"] - MARGIN, a["x1"] + MARGIN, a["y1"] + MARGIN)
+    x0, y0, x1, y1 = area.bounds
+    inside = lambda x, y: x0 <= x <= x1 and y0 <= y <= y1
+    mid = lambda ring: (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
+    touches = lambda pts: any(inside(*p[:2]) for p in pts) or (min(p[0] for p in pts) < x1 and max(p[0] for p in pts) > x0 and min(p[1] for p in pts) < y1 and max(p[1] for p in pts) > y0)
+    st, places, trees = read("data/in/wc/streets.json"), read("data/in/wc/places.json"), read("data/in/wc/trees.json")
+    out = {
+        "area": a,
+        "wc": {
+            "buildings": [b for b in read("data/in/wc/buildings.json")["buildings"] if inside(*mid(b["ring"]))],
+            "roads": [r for r in st["roads"] if touches(r["pts"])],
+            "asphalt": [p for p in st["asphalt"] if touches(p[0])],
+            "sidewalk": [p for p in st["sidewalk"] if touches(p[0])],
+            "paths": [p for p in st["paths"] if touches(p[0])],
+            "crossings": [c for c in read("data/in/wc/marks.json")["crossings"] if inside(c[0], c[1])],
+            "places": {k: [p for p in v if inside(p[0], p[1])] for k, v in places.items()},
+            "trees": [t for t in trees["trees"] if inside(t[0], t[1])],
+            "treeKinds": trees["kinds"],
+        },
+        "gey": {
+            "buildings": [b for b in read("data/in/gey/buildings.json") if inside(*mid(b["ring"]))],
+            "plots": [p for p in read("data/in/gey/plots.json") if inside(*mid(p["ring"]))],
+        },
+        "shops": shops(),
+    }
+    step_out("1_import", out)
+    return f"{len(out['wc']['buildings'])} buildings, {len(out['wc']['roads'])} roads, {len(out['gey']['plots'])} plots"

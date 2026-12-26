@@ -1,0 +1,7 @@
+{
+  "note": "Corrections by hand to data/in/shops.json. match: part of the name. set: fields that replace the old ones.",
+  "shops": [
+    { "match": "הספרייה הציבורית", "set": { "name": "הספרייה הציבורית אבן יהודה" }, "why": "no private person's name in the game" },
+    { "match": "המרכז של קרסו", "set": { "bg": "#a01236", "fg": "#ffffff", "w": 10.1, "h": 2.9, "z": 58.15 }, "why": "the big red board on the roof, as in White City v174" }
+  ]
+}

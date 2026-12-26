@@ -1,0 +1,44 @@
+"""Step 3: ground heights and what covers the ground, one grid for the whole area."""
+import numpy as np
+from common import Ground, read, step_in, step_out
+
+STEP = 4     # metres between heights
+COVER = 2    # metres per cover cell
+RUN = "ABCDEFGH"
+
+
+def cover_grid(src):
+    """The old run-length rows as one array of classes (0 none, 1 lawn, 2 dry grass, 3 sand, 4 dark soil, 5 paving, 6 garden trees, 7 red soil)."""
+    out = np.zeros((src["h"], src["w"]), np.uint8)
+    for j, row in enumerate(src["rows"].split("|")[: src["h"]]):
+        i = 0
+        k = 0
+        while k < len(row) and i < src["w"]:
+            cls = RUN.index(row[k])
+            k += 1
+            n = ""
+            while k < len(row) and row[k] not in RUN:
+                n += row[k]
+                k += 1
+            run = int(n, 36) if n else 1
+            out[j, i : i + run] = cls
+            i += run
+    return out
+
+
+def main():
+    a = read("data/config/area.json")
+    g = Ground(read("data/in/wc/ground.json"))
+    nx, ny = (a["x1"] - a["x0"]) // STEP + 1, (a["y1"] - a["y0"]) // STEP + 1
+    cm = [[round(g.at(a["x0"] + i * STEP, a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)]
+    src = read("data/in/wc/ground_classes.json")
+    C, (ox, oy), s = cover_grid(src), src["origin"], src["cell"]
+    cw, ch = (a["x1"] - a["x0"]) // COVER, (a["y1"] - a["y0"]) // COVER
+    cover = []
+    for j in range(ch):
+        y = a["y0"] + (j + 0.5) * COVER
+        r = min(max(int((oy - y) / s), 0), src["h"] - 1)
+        cover.append([int(C[r, min(max(int((a["x0"] + (i + 0.5) * COVER - ox) / s), 0), src["w"] - 1)]) for i in range(cw)])
+    step_out("3_ground", {"step": STEP, "nx": nx, "ny": ny, "cm": cm, "coverStep": COVER, "cover": cover, "houses": len(step_in("2_layout")["buildings"])})
+    lo, hi = min(map(min, cm)) / 100, max(map(max, cm)) / 100
+    return f"{nx}x{ny} heights, {lo:.1f} to {hi:.1f} m"

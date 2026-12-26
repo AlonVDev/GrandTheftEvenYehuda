@@ -1,0 +1,22 @@
+{
+  "title": "WorldIndex",
+  "description": "What tiles exist and what stands out: public/world/index.json",
+  "type": "object",
+  "required": ["size", "x0", "y0", "x1", "y1", "tiles", "treeKinds", "spawn", "landmarks"],
+  "properties": {
+    "size": { "type": "number" }, "x0": { "type": "number" }, "y0": { "type": "number" }, "x1": { "type": "number" }, "y1": { "type": "number" },
+    "tiles": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+    "treeKinds": { "type": "array", "items": { "type": "string" } },
+    "spawn": { "description": "x, y, heading", "type": "array", "items": { "type": "number" } },
+    "landmarks": { "type": "array", "items": { "$ref": "#/$defs/Landmark" } }
+  },
+  "$defs": {
+    "Landmark": {
+      "type": "object", "required": ["name", "at", "ring", "pit", "pitFloor", "street"],
+      "properties": {
+        "name": { "type": "string" }, "at": { "type": "array", "items": { "type": "number" } }, "ring": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+        "pit": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } }, "pitFloor": { "type": "number" }, "street": { "type": "number" }
+      }
+    }
+  }
+}
