@@ -31,7 +31,10 @@ a link to the license and a note that we changed the models. Remove or cover mak
 - GovMap wins wherever it has better data. Replace the old data piece by piece.
 - Map data that still comes from OpenStreetMap keeps its credit and its open licence
   (ODbL). A corrected outline still counts.
-- Leave behind: GlobalBuildingAtlas heights and Overture business listings.
+- Shop names: use the ones White City already has (from Overture and Amit's list), with
+  credit. Drop any that is a person's name or a business run from a home. Check new or
+  changed names with Amit.
+- Leave behind: GlobalBuildingAtlas heights.
 
 ## Google Street View
 - For looking around only (Alon, 2026-12-25). Alon and Amit may browse it to get to
