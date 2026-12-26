@@ -1,0 +1,4 @@
+playwright>=1.63
+pyproj>=3.7
+Pillow>=11
+pytest>=8
