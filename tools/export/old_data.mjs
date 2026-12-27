@@ -1,6 +1,6 @@
 // Dated copies of the old maps' data, in our frame. Reads two reference checkouts, never changes them:
 //   node tools/export/old_data.mjs <white-city at dca614b> <GrandEvenYehuda at acd86b3>
-// Writes data/in/wc/{streets,plots,marks,ground_classes}.json and data/in/gey/*.json.
+// Writes data/in/wc/{streets,landuse,marks,ground_classes}.json and data/in/gey/*.json.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const [wc, gey] = process.argv.slice(2);
@@ -20,6 +20,8 @@ save('data/in/wc/streets.json', {
   roads: D.R.map((r, i) => ({ id: i, class: D.RC[r[0]], name: r[1] >= 0 ? D.N[r[1]] : null, w: r[3] ? r[3] / 10 : D.RW[r[0]], asphalt: EYSTR[i]?.[1] ?? 0, paving: STYLE[EYSTR[i]?.[2] ?? 0], pts: dec(r[2]) })),
   asphalt: polys(D.RA), sidewalk: polys(D.SW), paths: polys(D.RP), dirt: polys(D.RD),
 });
+const GREEN = new Set(['park', 'playground', 'pitch', 'school', 'meadow', 'farmland', 'forest', 'cemetery', 'grass', 'garden', 'wood', 'orchard']);
+save('data/in/wc/landuse.json', { areas: D.L.filter((l) => GREEN.has(D.LC[l[0]])).map((l) => ({ kind: D.LC[l[0]], name: l[1] >= 0 ? D.N[l[1]] : null, shapes: polys(l[2]) })), water: D.W.map((w) => polys(w[2])) });
 const M = load('eymarks.js', 'EYMK');
 save('data/in/wc/marks.json', { crossings: M.X.map((q) => { const p = pt(bx + q[0] / 10, bz + q[1] / 10); return [p[0], p[1], q[2] / 1000, -q[3] / 1000]; }) });
 const g = load('eyground.js', 'EYGND');

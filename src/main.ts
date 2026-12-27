@@ -17,11 +17,13 @@ import { Town } from './render/town.ts';
 import type { XY } from './world/geom.ts';
 import { Tiles } from './world/load.ts';
 import { Physics, STEP } from './world/physics.ts';
+import { loadPlan } from './world/plan.ts';
 import { PlayArea } from './world/playarea.ts';
 import { World } from './world/query.ts';
 import type { WorldIndex } from './world/schema.gen.ts';
 import { installTest } from './test.ts';
 import { Hud } from './ui/hud.ts';
+import type { Player } from './ui/minimap.ts';
 import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading. */
@@ -75,7 +77,15 @@ async function start() {
   addEventListener('resize', resize); resize();
   input.onDevice = (d) => hud.setDevice(d); hud.setDevice(input.device);
   canvas.addEventListener('click', () => { if (playing) input.lock(); });
-  hud.onPlay = () => { playing = true; hud.start(); input.lock(); };
+  hud.onPlay = () => { playing = true; hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p), (e) => console.error(e)); };
+  const player: Player = { x: 0, y: 0, heading: 0, yaw: 0, driving: false, car: [0, 0] };
+  const where = () => {
+    const at = ride.driven ? ride.position : me.position;
+    player.x = at.x; player.y = at.z; player.heading = ride.driven ? ride.heading : me.heading; player.yaw = view.yaw; player.driving = ride.driven; player.car[0] = ride.position.x; player.car[1] = ride.position.z;
+    return player;
+  };
+  hud.onMap = () => { document.exitPointerLock?.(); hud.map.show(where()); };
+  hud.map.onClose = () => input.lock();
 
   const swap = () => {
     if (ride.driven) {
@@ -88,6 +98,7 @@ async function start() {
     const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
     jump ||= a.jump;
     if (a.use) swap();
+    if (a.map) hud.onMap();
     left = Math.min(left + dt, 0.1);
     while (left >= STEP) {
       left -= STEP;
@@ -114,6 +125,7 @@ async function start() {
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
     if (post) post.render(scene, camera); else renderer.render(scene, camera);
+    hud.where(where());
     hud.update(ride.driven, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
   };
   const test = installTest({ renderer, scene, camera, me, ride, view, world, town, tiles, frame, play: () => hud.onPlay() });
@@ -121,6 +133,11 @@ async function start() {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
     if (test.paused) return;
+    if (hud.map.open) {
+      const a = input.read(ms / 1000, false);
+      if (a.map) hud.map.close(); else hud.map.steer(Math.min(ms / 1000, 0.1), a.moveX, a.moveY, -Math.sign(a.lookY));
+      return;
+    }
     if (playing) { hud.frame(ms); governor.frame(ms); }
     frame(Math.min(ms / 1000, 0.1));
   });

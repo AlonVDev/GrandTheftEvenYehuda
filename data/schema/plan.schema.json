@@ -1,0 +1,136 @@
+{
+  "title": "TownPlan",
+  "description": "The town as a drawn map: public/world/plan.json, written by data/build/plan.py. Points are x, y in `unit` metres, the first from zero, every other one from the point before it.",
+  "type": "object",
+  "required": [
+    "unit",
+    "border",
+    "areas",
+    "roads",
+    "houses",
+    "marks"
+  ],
+  "properties": {
+    "unit": {
+      "type": "number"
+    },
+    "border": {
+      "$ref": "#/$defs/Numbers"
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PlanArea"
+      }
+    },
+    "roads": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PlanRoad"
+      }
+    },
+    "houses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Numbers"
+      }
+    },
+    "marks": {
+      "description": "the few places that are named on the map",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PlanMark"
+      }
+    }
+  },
+  "$defs": {
+    "Numbers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "PlanArea": {
+      "type": "object",
+      "required": [
+        "kind",
+        "shapes"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "field",
+            "grass",
+            "school",
+            "park",
+            "wood",
+            "cemetery",
+            "play",
+            "pitch",
+            "water"
+          ]
+        },
+        "shapes": {
+          "description": "per shape its outline and then its holes",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/Numbers"
+            }
+          }
+        }
+      }
+    },
+    "PlanRoad": {
+      "type": "object",
+      "required": [
+        "kind",
+        "w",
+        "line"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "foot",
+            "street",
+            "main",
+            "highway"
+          ]
+        },
+        "w": {
+          "type": "number"
+        },
+        "line": {
+          "$ref": "#/$defs/Numbers"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "PlanMark": {
+      "type": "object",
+      "required": [
+        "name",
+        "kind",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

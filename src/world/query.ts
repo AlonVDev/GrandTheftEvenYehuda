@@ -2,6 +2,8 @@
 import type { Physics } from './physics.ts';
 import type { PlayArea } from './playarea.ts';
 
+export type { Plan } from './plan.ts';
+
 export class World {
   constructor(private readonly physics: Physics, private readonly area: PlayArea) {}
 

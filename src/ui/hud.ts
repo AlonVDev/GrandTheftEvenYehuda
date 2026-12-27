@@ -1,6 +1,10 @@
 // Start screen, hints, touch buttons and the frame counter (?fps). Plain HTML over the canvas.
 import type { Device } from '../input/input.ts';
 import type { TouchParts } from '../input/touch.ts';
+import type { Plan } from '../world/query.ts';
+import { BigMap } from './bigmap.ts';
+import { MiniMap, type Player } from './minimap.ts';
+import { PlanDrawing } from './plandraw.ts';
 import { CREDITS, Text, type TextKey } from './text.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -8,7 +12,11 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 export class Hud {
   readonly text = new Text();
   readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use') };
+  /** The two maps; their pictures come once the town is standing. */
+  readonly map = new BigMap(el('map'), el('map').querySelector('canvas')!, this.text);
   onPlay: () => void = () => {};
+  onMap: () => void = () => {};
+  private mini: MiniMap | null = null;
   private device: Device = 'keyboard';
   private driving = false;
   private near = false;
@@ -24,16 +32,19 @@ export class Hud {
     el('credits-open').onclick = () => (el('credits').hidden = false);
     el('credits-close').onclick = () => (el('credits').hidden = true);
     el('play').onclick = () => this.onPlay();
+    el('mini').onclick = () => { el('mini').blur(); this.onMap(); };
     this.text.onChange = () => this.refresh();
     el('fps').hidden = !this.counter;
   }
 
+  town(plan: Plan) { const d = new PlanDrawing(plan); this.map.drawing = d; this.mini = new MiniMap(el('mini').querySelector('canvas')!, d); }
+  where(p: Player) { this.mini?.update(p); }
   progress(share: number) { el('bar').style.scale = `${share} 1`; }
   ready() { el('loading').hidden = true; el<HTMLButtonElement>('play').disabled = false; el('play').hidden = false; }
   fail(key: TextKey) { el('loading').hidden = false; el('loading-text').dataset.text = key; el('loading-text').textContent = this.text.get(key); }
   start() { el('start').hidden = true; el('hud').hidden = false; this.helpUntil = performance.now() + 14000; this.refresh(); }
 
-  setDevice(d: Device) { this.device = d; el('touch').hidden = d !== 'touch'; this.refresh(); }
+  setDevice(d: Device) { this.device = d; el('touch').hidden = d !== 'touch'; el('hud').classList.toggle('touch', d === 'touch'); this.refresh(); }
 
   /** Called every frame; touches the page only when something changed. */
   update(driving: boolean, nearCar: boolean, speed: number, atEdge: boolean) {

@@ -1,7 +1,7 @@
 // Map files against data/schema: writes the TypeScript types and checks every tile. --check: only checks.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-const schemas = ['world', 'tile', 'far'].map((n) => JSON.parse(readFileSync(`data/schema/${n}.schema.json`, 'utf8')));
+const schemas = ['world', 'tile', 'far', 'plan'].map((n) => JSON.parse(readFileSync(`data/schema/${n}.schema.json`, 'utf8')));
 const OUT = 'src/world/schema.gen.ts';
 
 function type(s) {
@@ -53,7 +53,7 @@ export function checkWorld() {
   if (readFileSync(OUT, 'utf8') !== typesText()) out.push(`${OUT} is out of date: run npm run map`);
   for (const f of readdirSync('public/world')) {
     if (!f.endsWith('.json')) continue;
-    const s = schemas[f === 'index.json' ? 0 : f === 'far.json' ? 2 : 1];
+    const s = schemas[{ 'index.json': 0, 'far.json': 2, 'plan.json': 3 }[f] ?? 1];
     out.push(...problems(JSON.parse(readFileSync(`public/world/${f}`, 'utf8')), s, s, f).slice(0, 5));
   }
   return out;

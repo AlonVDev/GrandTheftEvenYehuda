@@ -16,12 +16,24 @@
       <button id="use" hidden></button>
       <button id="jump"></button>
     </div>
+    <button id="mini" data-label="map"><canvas></canvas></button>
     <p id="help"></p>
     <p id="hint" hidden></p>
     <p id="edge" data-text="edge" hidden></p>
     <p id="speed" hidden><b id="speed-value">0</b> <span data-text="speed"></span></p>
     <p id="fps" hidden></p>
   </div>
+  <section id="map" hidden>
+    <canvas></canvas>
+    <div class="tools">
+      <button data-do="close" data-label="close">✕</button>
+      <button data-do="in" data-label="zoom_in">+</button>
+      <button data-do="out" data-label="zoom_out">−</button>
+      <button data-do="me" data-text="map_me"></button>
+      <button data-do="all" data-text="map_all"></button>
+    </div>
+    <small>© OpenStreetMap · Overture · GovMap</small>
+  </section>
   <main id="start">
     <div class="card">
       <h1 data-text="title"></h1>

@@ -9,6 +9,7 @@ from multiprocessing import get_context
 
 import far
 import numpy as np
+import plan
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
 from drape import Mesh, Terrain
 from shapely import prepare
@@ -159,4 +160,5 @@ def main():
                                       "spawn": [819, 270.5, -1.91], "landmarks": [{"name": "karaso", "at": karaso["origin"], "ring": karaso["ring"], "pit": karaso["pit"], "pitFloor": karaso["pitFloor"], "street": karaso["street"]}]})
     write("data/report/moves.json", {"note": "Houses that were not moved to GEY's position. Look at these by eye; put decisions in data/fixes/buildings.json.", "houses": step_in("2_layout")["report"]})
     distant = far.make(TOWN, b64)
-    return f"{len(todo)} tiles, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB, distant copy {distant / 1e6:.1f} MB"
+    drawn = plan.make(TOWN)
+    return f"{len(todo)} tiles, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB, distant copy {distant / 1e6:.1f} MB, drawn map {drawn / 1e3:.0f} KB"

@@ -7,11 +7,12 @@ Updated 2026-12-27.
 - Works now: the whole town inside GEY's border, from both maps: houses, garden walls,
   fences, streets, trees, shop signs, the Karaso centre with furniture. You walk and drive
   through all of it; squares of the map load on the way and the rest stands in the distance.
-  One person, one car, on keyboard, touch and gamepad.
+  One person, one car, on keyboard, touch and gamepad. A mini-map in the corner and a big
+  map (M, a tap on the mini-map, or Back on a gamepad) in White City's style.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, map data). New photos are added after each night's download. Alon will make the
   repository private once the running work is finished.
-- Next: the mini-map and big map in White City's style, then the move to White City v191
+- Next: the move to White City v191
   (house 92, power poles, garden plants, new player and textures), then the other menus.
 - To look at by eye: 251 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).

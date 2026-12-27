@@ -154,3 +154,30 @@ export interface FarTown {
   walls: Record<string, string>;
   wallColors: string[];
 }
+export interface PlanArea {
+  kind: "field" | "grass" | "school" | "park" | "wood" | "cemetery" | "play" | "pitch" | "water";
+  /** per shape its outline and then its holes */
+  shapes: Numbers[][];
+}
+export interface PlanRoad {
+  kind: "foot" | "street" | "main" | "highway";
+  w: number;
+  line: Numbers;
+  name?: string;
+}
+export interface PlanMark {
+  name: string;
+  kind: string;
+  x: number;
+  y: number;
+}
+/** The town as a drawn map: public/world/plan.json, written by data/build/plan.py. Points are x, y in `unit` metres, the first from zero, every other one from the point before it. */
+export interface TownPlan {
+  unit: number;
+  border: Numbers;
+  areas: PlanArea[];
+  roads: PlanRoad[];
+  houses: Numbers[];
+  /** the few places that are named on the map */
+  marks: PlanMark[];
+}
