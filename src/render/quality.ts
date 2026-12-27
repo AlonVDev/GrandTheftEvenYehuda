@@ -11,8 +11,10 @@ export interface Quality {
   /** Sharpness: the game starts at the highest and goes down in steps, never below the lowest, when the device is slow. */
   maxPixelRatio: number;
   minPixelRatio: number;
-  /** Shadows near the camera, and one map of the whole area for everything beyond. */
-  shadow: { size: number; radius: number; far: number };
+  /** Shadows near the camera, and one still map of the houses and trees within `reach` metres for everything beyond. */
+  shadow: { size: number; radius: number; far: number; reach: number };
+  /** The detailed town is loaded this many metres round the player; beyond it stands the distant copy, with ground heights every `land` metres and its windows and garden walls up to the given distances. */
+  town: { reach: number; land: number; windows: number; walls: number };
   /** Metres to which things are drawn: window frames and fences, street objects, tree models. */
   kits: number;
   props: number;
@@ -31,17 +33,17 @@ export interface Quality {
 }
 
 const DESKTOP: Quality = {
-  tier: 'desktop', phone: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1, shadow: { size: 4096, radius: 62, far: 4096 },
+  tier: 'desktop', phone: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1, shadow: { size: 4096, radius: 62, far: 4096, reach: 420 }, town: { reach: 250, land: 16, windows: 900, walls: 600 },
   kits: 160, props: 220, furniture: 260, treeNear: 18, treeMid: 55, treeFar: 150, treePicture: 512, anisotropy: 16, shading: 14, grass: { reach: 32, tufts: 40, dense: { reach: 9, tufts: 150 } },
 };
 /** Recent phones and tablets: the desktop's files and effects with shorter reaches. */
 const STRONG: Quality = {
-  tier: 'strong', phone: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048 },
+  tier: 'strong', phone: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048, reach: 320 }, town: { reach: 190, land: 16, windows: 700, walls: 450 },
   kits: 100, props: 150, furniture: 160, treeNear: 9, treeMid: 28, treeFar: 80, treePicture: 384, anisotropy: 8, shading: 8, grass: { reach: 18, tufts: 30, dense: { reach: 6, tufts: 100 } },
 };
 const PHONE: Quality = {
-  tier: 'phone', phone: true, suffix: '_s', maxPixelRatio: 1.5, minPixelRatio: 1, shadow: { size: 1536, radius: 32, far: 1024 },
-  kits: 40, props: 70, furniture: 60, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 256, anisotropy: 4, shading: 0, grass: { reach: 0, tufts: 0, dense: { reach: 0, tufts: 0 } },
+  tier: 'phone', phone: true, suffix: '_s', maxPixelRatio: 1.5, minPixelRatio: 1, shadow: { size: 1536, radius: 32, far: 1024, reach: 220 }, town: { reach: 65, land: 32, windows: 300, walls: 220 },
+  kits: 60, props: 70, furniture: 60, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 256, anisotropy: 4, shading: 0, grass: { reach: 0, tufts: 0, dense: { reach: 0, tufts: 0 } },
 };
 const ALL: Record<Tier, Quality> = { desktop: DESKTOP, strong: STRONG, phone: PHONE };
 

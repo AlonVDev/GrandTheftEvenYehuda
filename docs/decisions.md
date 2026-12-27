@@ -32,3 +32,11 @@ One line each. Replace a line when it changes; git keeps the history.
   frame rate stays low (session, 2026-12-26).
 - Looks come first: a saving that a player can see is not a saving (Alon, 2026-12-26).
 - GitHub Pages publishes every push to main after `npm run check` (session, 2026-12-26).
+- The whole town is built from both maps: White City's streets, houses, trees and street
+  objects, moved and trimmed with GEY's houses and plots (Alon, 2026-12-27).
+- Beyond the border there are only land and roads, no houses, and the player stops at the
+  border, as in GEY (Alon, 2026-12-27).
+- The built map (public/world, 55 MB) is not in git: `npm run map` makes it from data/in, here
+  and in the publish action (session, 2026-12-27).
+- The simple phone may draw 450,000 triangles and 200 calls: the old limits were set for one
+  street, and the town in the distance needs the rest (session, 2026-12-27).

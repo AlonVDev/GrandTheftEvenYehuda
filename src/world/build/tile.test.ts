@@ -10,9 +10,9 @@ const index: WorldIndex = JSON.parse(readFileSync(new URL('index.json', dir), 'u
 const tiles = readdirSync(dir).filter((f) => f.startsWith('t_')).map((f) => ({ f, t: JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as Tile }));
 
 test('every tile builds: finite numbers, valid triangles, no surprise size', () => {
-  let triangles = 0;
+  let triangles = 0, most = 0;
   for (const { f, t } of tiles) {
-    const b = buildTile(f, t, index.treeKinds);
+    const b = buildTile(f, t, index.treeKinds), before = triangles;
     for (const [s, p] of b.meshes) {
       const n = p.pos.length / 3;
       assert.ok(p.pos.every(Number.isFinite), `${f} ${s}`);
@@ -21,9 +21,11 @@ test('every tile builds: finite numbers, valid triangles, no surprise size', () 
       triangles += p.idx.length / 3;
     }
     for (const [name, l] of b.items) { assert.equal(l.length % ITEM, 0, name); assert.ok(l.every(Number.isFinite), `${f} ${name}`); }
+    most = Math.max(most, triangles - before);
     assert.ok(b.solid.pos.every(Number.isFinite), f);
   }
-  assert.ok(triangles > 50_000 && triangles < 400_000, `${triangles} triangles`);
+  assert.ok(most < 70_000, `${most} triangles in one tile`);
+  assert.ok(triangles > 3_000_000 && triangles < 12_000_000, `${triangles} triangles`);
 });
 
 test('walls face outward: the front of a house wall points away from its middle', () => {

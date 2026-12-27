@@ -1,16 +1,8 @@
-// Sky, sun, soft light from the sky and the one moving shadow map.
+// Sky, sun, soft light from the sky and the two shadow maps.
 import * as THREE from 'three';
+import { type FarTown, SHADOW_LAYER } from './far.ts';
+import { LIGHT } from './light.ts';
 import type { Quality } from './quality.ts';
-
-export const LIGHT = {
-  top: '#7fadde', horizon: '#dfe9f0', ground: '#a89f92', sun: '#fffcf8',
-  /** Late morning sun from the south, a little east: direction to the sun, Three.js frame. */
-  toSun: new THREE.Vector3(0.3, 0.7, 0.66).normalize(),
-  sunPower: 3.4, skyPower: 1.25, exposure: 1.0,
-  /** The light of the sky is greyer than the sky looks: haze and clouds mix it. */
-  fillTop: '#a9bfdc', fillHorizon: '#e2e7ea', fillGround: '#aba79e',
-  hazeFrom: 220, hazeTo: 1500, clouds: 0.62,
-};
 
 const SKY = /* glsl */ `
 varying vec3 vDir; uniform vec3 top, horizon, ground, toSun, sun; uniform float clouds, disc;
@@ -30,7 +22,7 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-// Two shadow maps for one sun: a sharp one round the camera and a still one of the whole area, blended at the sharp one's edge.
+// Two shadow maps for one sun: a sharp one round the camera and a still one of the wider surroundings, blended at the sharp one's edge.
 const SUN_LOOP = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
 export function patchSunShadows() {
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(SUN_LOOP, (loop) => `
@@ -50,18 +42,20 @@ ${loop}
 }
 
 export class Sky {
-  /** Holds what only the still map of the area needs, such as the shapes of all trees. */
-  readonly farOnly = new THREE.Group();
   private readonly far: THREE.DirectionalLight;
   readonly sun: THREE.DirectionalLight;
   private readonly dome: THREE.Mesh;
+  private readonly reach: number;
+  private readonly from = new THREE.Vector3(Infinity, 0, 0);
+  private readonly tiny = new THREE.WebGLRenderTarget(1, 1);
+  private readonly nowhere = new THREE.OrthographicCamera(-0.01, 0.01, 0.01, -0.01, 0.01, 0.02);
   private readonly radius: number;
   private readonly texel: number;
   private readonly centre = new THREE.Vector3();
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, q: Quality, area: { x0: number; y0: number; x1: number; y1: number; street: number }) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, q: Quality) {
     const color = (s: string) => ({ value: new THREE.Color(s) });
     const uniforms = { top: color(LIGHT.top), horizon: color(LIGHT.horizon), ground: color(LIGHT.ground), sun: color(LIGHT.sun), toSun: { value: LIGHT.toSun }, clouds: { value: LIGHT.clouds }, disc: { value: 0 } };
     const material = new THREE.ShaderMaterial({
@@ -94,24 +88,24 @@ export class Sky {
     s.mapSize.set(q.shadow.size, q.shadow.size);
     c.left = c.bottom = -this.radius; c.right = c.top = this.radius; c.near = 1; c.far = 260;
     s.bias = -0.0004; s.normalBias = this.texel * 1.6; s.radius = q.phone ? 1.5 : 2.2;
-    const f = (this.far = new THREE.DirectionalLight(0xffffff, 0)), fs = f.shadow, reach = Math.hypot(area.x1 - area.x0, area.y1 - area.y0) / 2;
+    const f = (this.far = new THREE.DirectionalLight(0xffffff, 0)), fs = f.shadow, reach = (this.reach = q.shadow.reach);
     f.castShadow = true; fs.autoUpdate = false; fs.mapSize.set(q.shadow.far, q.shadow.far);
     fs.camera.left = fs.camera.bottom = -reach; fs.camera.right = fs.camera.top = reach; fs.camera.near = 1; fs.camera.far = 900;
     fs.bias = -0.0006; fs.normalBias = ((reach * 2) / q.shadow.far) * 1.5; fs.radius = 1.6;
-    f.target.position.set((area.x0 + area.x1) / 2, area.street, -(area.y0 + area.y1) / 2); f.position.copy(f.target.position).addScaledVector(LIGHT.toSun, 450);
-    this.farOnly.visible = false;
-    scene.add(this.sun, this.sun.target, f, f.target, this.farOnly);
+    f.layers.enable(SHADOW_LAYER); this.nowhere.layers.set(SHADOW_LAYER); this.nowhere.position.y = 5000; this.nowhere.updateMatrixWorld();
+    scene.add(this.sun, this.sun.target, f, f.target);
     this.right.set(LIGHT.toSun.z, 0, -LIGHT.toSun.x).normalize();
     this.up.crossVectors(LIGHT.toSun, this.right);
   }
 
-  /** Draw the still shadow map again, after the town changed. */
-  drawFar(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
-    const tiny = new THREE.WebGLRenderTarget(1, 1), nowhere = new THREE.OrthographicCamera(-0.01, 0.01, 0.01, -0.01, 0.01, 0.02);
-    nowhere.position.y = 5000; nowhere.updateMatrixWorld();
-    this.far.shadow.needsUpdate = true; this.farOnly.visible = true;
-    renderer.setRenderTarget(tiny); renderer.render(scene, nowhere); renderer.setRenderTarget(null);
-    this.farOnly.visible = false; tiny.dispose();
+  /** Draw the still shadow map again when the player has come a good part of the way to its edge. */
+  updateFar(renderer: THREE.WebGLRenderer, scene: THREE.Scene, at: THREE.Vector3, town: FarTown) {
+    if (at.distanceTo(this.from) < this.reach * 0.3) return;
+    this.from.copy(at);
+    town.castFrom(at.x, at.z, this.reach * 1.3);
+    this.far.target.position.copy(at); this.far.position.copy(at).addScaledVector(LIGHT.toSun, 450);
+    this.far.shadow.needsUpdate = true;
+    renderer.setRenderTarget(this.tiny); renderer.render(scene, this.nowhere); renderer.setRenderTarget(null);
   }
 
   /** Keep the shadow map around the view, moved in whole texels so edges don't crawl. */

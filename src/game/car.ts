@@ -69,7 +69,7 @@ export class Car {
       v.setWheelFrictionSlip(i, !front && hand ? CAR.grip * 0.45 : CAR.grip);
     }
     v.updateVehicle(dt, this.physics.R.QueryFilterFlags.EXCLUDE_KINEMATIC, undefined, (c) => c.parent()?.handle !== this.body.handle);
-    const l = this.body.linvel(), p = this.body.translation(), [mx, my] = this.world.allowed(p.x, -p.z, l.x * dt, -l.z * dt, dt);
+    const l = this.body.linvel(), p = this.body.translation(), [mx, my] = this.world.allowed(p.x, -p.z, l.x * dt, -l.z * dt);
     const drag = 1 - Math.min(0.2, (CAR.drag * abs * dt) / CAR.mass * 1.0);
     this.body.setLinvel({ x: (mx / dt) * drag, y: l.y, z: (-my / dt) * drag }, true);
     this.speed = speed;

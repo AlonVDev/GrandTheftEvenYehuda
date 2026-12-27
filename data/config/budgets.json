@@ -1,6 +1,6 @@
 {
   "note": "Limits per device. calls and triangles: one picture, shadows included. downloadMB: everything loaded before Play.",
-  "phone": { "calls": 180, "triangles": 350000, "downloadMB": 6 },
+  "phone": { "calls": 200, "triangles": 450000, "downloadMB": 6 },
   "strong": { "calls": 320, "triangles": 1700000, "downloadMB": 25 },
   "desktop": { "calls": 600, "triangles": 3000000, "downloadMB": 25 }
 }

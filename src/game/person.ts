@@ -71,7 +71,7 @@ export class Person {
     this.v.x += ((-s * a.moveY + c * a.moveX) * speed - this.v.x) * k;
     this.v.z += ((-c * a.moveY - s * a.moveX) * speed - this.v.z) * k;
     this.v.y = this.grounded ? (a.jump ? WALK.jump : -0.5) : this.v.y - WALK.gravity * dt;
-    const t = this.body.translation(), [mx, my] = this.world.allowed(t.x, -t.z, this.v.x * dt, -this.v.z * dt, dt);
+    const t = this.body.translation(), [mx, my] = this.world.allowed(t.x, -t.z, this.v.x * dt, -this.v.z * dt);
     if (this.v.y > 0) this.control.disableSnapToGround(); else this.control.enableSnapToGround(WALK.snap);
     this.control.computeColliderMovement(this.collider, { x: mx, y: this.v.y * dt, z: -my });
     const m = this.control.computedMovement();

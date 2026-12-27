@@ -1,1 +1,1 @@
-{"note":"Corrections by hand. move: building id -> [x, y] metres. remove: ids that are not there any more (1103 and 1114 are part of the Karaso centre).","move":{},"remove":[1103,1114]}
+{"note":"Corrections by hand. move: building id -> [x, y] metres. remove: ids that are not there any more (1103 and 1114 are part of the Karaso centre).","move":{"1186":[0.89,-4.11]},"remove":[1103,1114]}

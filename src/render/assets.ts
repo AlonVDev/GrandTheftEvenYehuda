@@ -23,7 +23,8 @@ export class Assets {
 
   async textures() {
     const loader = new THREE.TextureLoader();
-    await Promise.all(TEXTURES.map(async (name) => {
+    // Phones light their leaves without a relief picture.
+    await Promise.all(TEXTURES.filter((n) => n !== 'leaves_n' || !this.q.phone).map(async (name) => {
       const t = await this.track(loader.loadAsync(`${this.base}tex/${name}${this.q.suffix}.webp`));
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = this.q.anisotropy;
@@ -31,6 +32,15 @@ export class Assets {
       if (name.startsWith('bark')) t.repeat.set(1, 0.14);
       this.tex[name] = t;
     }));
+  }
+
+  /** The picture of the ground as seen from far away. */
+  async land() {
+    const t = await this.track(new THREE.TextureLoader().loadAsync(`${this.base}world/land${this.q.suffix}.webp`));
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.q.anisotropy;
+    // Beyond the map the land goes on as its mirror image.
+    t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+    return t;
   }
 
   model(path: string): Promise<GLTF> { return this.track(this.gltf.loadAsync(this.base + path)); }

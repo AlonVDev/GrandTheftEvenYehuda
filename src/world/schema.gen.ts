@@ -125,3 +125,32 @@ export interface Tile {
   wires: Numbers[];
   shops: Shop[];
 }
+export interface FarHouse {
+  ring: Numbers[];
+  low: number;
+  top: number;
+  roof: 0 | 1 | 4 | 5;
+  wall: string;
+  roofColor: string;
+  stone?: boolean;
+  rect?: Numbers;
+  wings?: Numbers[];
+  pits?: Numbers[];
+  /** windows and doors, five numbers each: edge, then in 0.1 m the distance along it, the centre above `low`, width and height */
+  holes: number[];
+}
+/** The whole town as seen from far away: public/world/far.json, written by data/build/far.py */
+export interface FarTown {
+  step: number;
+  nx: number;
+  ny: number;
+  /** ground heights in cm, signed 16 bit, row by row from the south west */
+  cm: string;
+  /** unsigned 16 bit: x and y in 0.1 m from the south west corner, height in cm above -100 m, kind, width and height scale in 1/1000 */
+  trees: string;
+  /** houses by tile: "ix,iy" */
+  tiles: Record<string, FarHouse[]>;
+  /** garden walls and hedges by tile, unsigned 16 bit, eight per band: x y of both ends in 0.1 m from the south west corner, foot at both ends in 5 cm steps above -500 m, height in 5 cm steps, colour */
+  walls: Record<string, string>;
+  wallColors: string[];
+}

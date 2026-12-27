@@ -2,35 +2,45 @@
 // every blade on the ground with a height map taken from the finished tiles, and hides those that don't stand on a lawn.
 import * as THREE from 'three';
 import type { Quality } from './quality.ts';
-import type { Surfaces } from './surfaces.ts';
+import { COVER_SIZE, type Surfaces } from './surfaces.ts';
 
 const BLADES = 3, HEIGHT = 0.14;
 
-/** Seen from above: height over `base` and whether the ground lies open to the sky there. */
+/** Metres the map of the ground covers, and how far the player may move before it is drawn again. */
+const MAP = 160, MOVE = 32;
+
+/** The ground round the player seen from above: height over `base` and whether it lies open to the sky. */
 export class GroundMap {
   readonly target: THREE.WebGLRenderTarget;
-  readonly area: THREE.Vector4;
+  readonly area = new THREE.Vector4(Infinity, 0, MAP, MAP);
   private readonly open: THREE.ShaderMaterial;
   private readonly shut: THREE.ShaderMaterial;
+  private readonly camera = new THREE.OrthographicCamera(-MAP / 2, MAP / 2, MAP / 2, -MAP / 2, 1, 600);
+  private readonly scene = new THREE.Scene();
+  /** Set when a tile came or went. */
+  stale = true;
 
-  constructor(x0: number, y0: number, x1: number, y1: number, private readonly base: number, width: number) {
-    this.area = new THREE.Vector4(x0, y0, x1 - x0, y1 - y0);
-    this.target = new THREE.WebGLRenderTarget(width, Math.round((width * (y1 - y0)) / (x1 - x0)), { type: THREE.HalfFloatType, format: THREE.RGFormat });
+  constructor(private readonly base: number, width: number) {
+    this.target = new THREE.WebGLRenderTarget(width, width, { type: THREE.HalfFloatType, format: THREE.RGFormat });
     const make = (free: number) => new THREE.ShaderMaterial({
       side: THREE.DoubleSide, uniforms: { base: { value: base } }, vertexShader: 'varying float h; uniform float base; void main(){ vec4 w = modelMatrix*vec4(position,1.); h = w.y-base; gl_Position = projectionMatrix*viewMatrix*w; }',
       fragmentShader: `varying float h; void main(){ gl_FragColor = vec4(h,${free}.,0.,1.); }`,
     });
-    this.open = make(1); this.shut = make(0);
+    this.open = make(1); this.shut = make(0); this.camera.up.set(0, 0, -1);
   }
 
-  draw(renderer: THREE.WebGLRenderer, meshes: THREE.Mesh[]) {
-    const { x: x0, y: y0, z: w, w: d } = this.area, camera = new THREE.OrthographicCamera(-w / 2, w / 2, d / 2, -d / 2, 1, 400), scene = new THREE.Scene();
-    camera.position.set(x0 + w / 2, this.base + 200, -(y0 + d / 2)); camera.up.set(0, 0, -1); camera.lookAt(x0 + w / 2, this.base, -(y0 + d / 2));
-    for (const m of meshes) {
+  /** Draw the map again when the player (Three.js frame) left its middle or the tiles changed. */
+  update(renderer: THREE.WebGLRenderer, x: number, z: number, meshes: () => THREE.Mesh[]) {
+    if (!this.stale && Math.hypot(x - this.camera.position.x, z - this.camera.position.z) < MOVE) return;
+    this.stale = false;
+    this.area.x = x - MAP / 2; this.area.y = -z - MAP / 2;
+    this.camera.position.set(x, this.base + 300, z); this.camera.lookAt(x, this.base, z);
+    this.scene.clear();
+    for (const m of meshes()) {
       const copy = new THREE.Mesh(m.geometry, m.name === 'ground' ? this.open : this.shut);
-      copy.matrixAutoUpdate = false; copy.matrix.copy(m.matrixWorld); scene.add(copy);
+      copy.matrixAutoUpdate = false; copy.matrix.copy(m.matrixWorld); this.scene.add(copy);
     }
-    renderer.setRenderTarget(this.target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, camera);
+    renderer.setRenderTarget(this.target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(this.scene, this.camera);
     renderer.setRenderTarget(null); renderer.setClearColor(0, 1);
   }
 }
@@ -56,7 +66,7 @@ export class Grass {
         vec2 root = cell+M*blade.xy, uvm = (vec2(root.x,-root.y)-uArea.xy)/uArea.zw; float h1 = rn(root*7.3), far = distance(root,cameraPosition.xz);
         vec4 e = vec4(.22,-.22,0.,0.)/uArea.z; vec2 g = textureLod(tMap,uvm,0.).rg;
         float clear = min(g.g,min(min(textureLod(tMap,uvm+e.xz,0.).g,textureLod(tMap,uvm+e.yz,0.).g),min(textureLod(tMap,uvm+e.zx*1.5,0.).g,textureLod(tMap,uvm+e.zy*1.5,0.).g)));
-        vec4 cover = textureLod(tCover,uvm,0.); float on = step(.5,clear)*step(.35+h1*.35,cover.x+cover.y*.35)*step(far,uReach*(.55+.45*h1));
+        vec4 cover = textureLod(tCover,vec2(root.x,-root.y)/${COVER_SIZE}.,0.); float on = step(.5,clear)*step(.35+h1*.35,cover.x+cover.y*.35)*step(far,uReach*(.55+.45*h1));
         float tall = ${HEIGHT}*(.55+.75*rn(root*3.1))*(1.-.35*cover.y)*on; vec2 bend = M*blade.zw;
         float gust = sin(uTime*1.7+root.x*.6+root.y*.4)*.5+sin(uTime*3.1+root.x*1.7)*.25;
         vec3 transformed = vec3(root.x,uBase+g.r-.012,root.y)+vec3(0.,position.y*tall,0.); vec2 side = M*vec2(position.x,position.z);

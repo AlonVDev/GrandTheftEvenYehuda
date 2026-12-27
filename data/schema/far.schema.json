@@ -1,0 +1,130 @@
+{
+  "title": "FarTown",
+  "description": "The whole town as seen from far away: public/world/far.json, written by data/build/far.py",
+  "type": "object",
+  "required": [
+    "step",
+    "nx",
+    "ny",
+    "cm",
+    "trees",
+    "tiles",
+    "walls",
+    "wallColors"
+  ],
+  "properties": {
+    "step": {
+      "type": "number"
+    },
+    "nx": {
+      "type": "number"
+    },
+    "ny": {
+      "type": "number"
+    },
+    "cm": {
+      "description": "ground heights in cm, signed 16 bit, row by row from the south west",
+      "type": "string"
+    },
+    "trees": {
+      "description": "unsigned 16 bit: x and y in 0.1 m from the south west corner, height in cm above -100 m, kind, width and height scale in 1/1000",
+      "type": "string"
+    },
+    "tiles": {
+      "description": "houses by tile: \"ix,iy\"",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/FarHouse"
+        }
+      }
+    },
+    "walls": {
+      "description": "garden walls and hedges by tile, unsigned 16 bit, eight per band: x y of both ends in 0.1 m from the south west corner, foot at both ends in 5 cm steps above -500 m, height in 5 cm steps, colour",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "wallColors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "Numbers": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "FarHouse": {
+      "type": "object",
+      "required": [
+        "ring",
+        "low",
+        "top",
+        "roof",
+        "wall",
+        "roofColor",
+        "holes"
+      ],
+      "properties": {
+        "ring": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Numbers"
+          }
+        },
+        "low": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "roof": {
+          "enum": [
+            0,
+            1,
+            4,
+            5
+          ]
+        },
+        "wall": {
+          "type": "string"
+        },
+        "roofColor": {
+          "type": "string"
+        },
+        "stone": {
+          "type": "boolean"
+        },
+        "rect": {
+          "$ref": "#/$defs/Numbers"
+        },
+        "wings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Numbers"
+          }
+        },
+        "pits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Numbers"
+          }
+        },
+        "holes": {
+          "description": "windows and doors, five numbers each: edge, then in 0.1 m the distance along it, the centre above `low`, width and height",
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}

@@ -28,7 +28,7 @@ Tests: `.venv/bin/pytest tools`.
 | `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages |
 | `npm run shot -- street` | the game beside White City's picture, in out/. Places: data/config/places.json. The White City pictures are in out/reference/, not in git |
 | `npm run perf -- street` | draw calls, triangles, download and frame time beside the saved numbers; `--save` keeps the new ones |
-| `npm run map` | the whole map build, from data/in/ to public/map/ |
+| `npm run map` | the whole map build, from data/in/ to public/world/, in about two minutes. The result is not in git: run it once after cloning and whenever data/ changed |
 
 ## export/: files taken from the old games
 
@@ -39,4 +39,5 @@ Run once each; the results are in git. Only needed again to change a model.
 - `walls.py`: White City's garden wall bays to data/in/wc/walls.json.
 - `models.py`, `karaso.py`, `furniture.py`: raw models to GLB files. They read out/export/*.json, which is
   not in git; a copy is in the project's files (gtey-export/white_city_raw.tgz).
+- `cars.py`: the cars. Phones get theirs without the parts they never draw.
 - `person.py`, `textures.py`: the person and the surface pictures.

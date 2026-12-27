@@ -67,12 +67,14 @@ def prepare(part, g, small, near, large=1e9, tops=False):
     g = weld_soup(g)
     tri, lo, hi = parts_of(g)
     size = np.linalg.norm(hi - lo, axis=1)
-    keep = ((size > small) & (size <= large) & np.array([near(m) for m in (lo + hi) / 2]))[tri]
+    d = hi - lo
+    # stairs are many small blocks: their steps always stay
+    thin, wide = np.minimum(d[:, 0], d[:, 2]), np.maximum(d[:, 0], d[:, 2])
+    step = (thin > 0.25) & (thin < 0.45) & (wide > 1.4) & (wide < 3.2) & (d[:, 1] > 0.1) & (d[:, 1] < 4)
+    keep = (((size > small) | step) & (size <= large) & np.array([near(m) for m in (lo + hi) / 2]))[tri]
     if tops:
         keep &= np.asarray(g["n"]).reshape(-1, 3)[np.asarray(g["i"]).reshape(-1, 3)[:, 0], 1] > 0.5
     q = pick(g, keep)
-    if q.get("u"):
-        q["u"] = [1 - v if k % 2 else v for k, v in enumerate(q["u"])]
     if MATERIAL[part] in ("paint", "slab", "metal", "wood"):
         q.pop("u", None)
     return q
@@ -139,11 +141,25 @@ def pillars(g, near):
     return q
 
 
+def ramps(facts, ox, oh, oy):
+    """Slopes that are walked on but not drawn, where White City's stairs stop short of the pavement."""
+    out = {"p": [], "n": [], "c": [], "i": []}
+    for r in facts["ramps"]:
+        base = len(out["p"]) // 3
+        for (x, y), h in ((r["from"][0], r["low"]), (r["from"][1], r["low"]), (r["to"][1], r["high"]), (r["to"][0], r["high"])):
+            out["p"] += [x - ox, h - oh, -(y - oy)]
+            out["n"] += [0, 1, 0]
+            out["c"] += [1, 1, 1]
+        out["i"] += [base, base + 1, base + 2, base, base + 2, base + 3]
+    return out
+
+
 def main():
     raw, row = (json.load(open(f"{RAW}/{n}_raw.json")) for n in ("karaso", "strip"))
     ox, oh, oy = raw["origin"]
+    facts = json.load(open("data/facts/karaso.json"))
     # the courtyard is a bite out of the outline, closed here so the railing along the street comes too
-    ring = Polygon(raw["ring"]).buffer(3.2).union(Polygon(json.load(open("data/facts/karaso.json"))["pit"]).buffer(3.2))
+    ring = Polygon(raw["ring"]).buffer(3.2).union(Polygon(facts["pit"]).buffer(3.2))
     # the row of shops, moved to the centre's origin so both share their meshes
     dx, dh, dy = row["origin"][0] - ox, row["origin"][1] - oh, -(row["origin"][2] - oy)
     for g in row["parts"].values():
@@ -169,6 +185,7 @@ def main():
         glb = Glb()
         for mat, list_ in out.items():
             glb.mesh(f"{mat}~0", [(joined(list_), mat)])
+        glb.mesh("ramp~0", [(ramps(facts, ox, oh, oy), "paint")])
         mb = glb.write(f"public/landmarks/{name}.glb") / 1e6
         good = mb <= LIMIT[name]
         ok &= good

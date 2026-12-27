@@ -1,10 +1,17 @@
 """Step 2: where things stand. Streets from White City, houses moved to where GEY measured them, plots trimmed to the pavement."""
-from common import pieces, poly, read, rings, step_in, step_out, union
+import math
+
+from common import NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
 from shapely import affinity
-from shapely.geometry import box
+from shapely.geometry import Point, box
+from shapely.geometry.polygon import orient
+from shapely.ops import nearest_points
 from shapely.strtree import STRtree
 
 MOVE_MAX = 4.0  # a longer move needs a look by eye: the house stays and is listed in the report
+GAP = 3.0  # metres between a plot and the pavement that are only a difference between the two maps
+SEEN = {"aerial", "photo", "measured"}
+HUT = 36  # square metres; anything smaller has one floor
 HOME = {"house", "apartments", "kindergarten"}
 
 
@@ -30,11 +37,39 @@ def shifts(wc, gey, asphalt, fixes):
         d = (dx * dx + dy * dy) ** 0.5
         if d > MOVE_MAX:
             report.append({"id": b["id"], "why": f"GEY has it {d:.1f} m away: look by eye", "to": [round(dx, 2), round(dy, 2)]})
-        elif affinity.translate(p, dx, dy).intersection(asphalt).area > 0.3:
+        elif affinity.translate(p, dx, dy).intersection(asphalt.near(p, MOVE_MAX)).area > 0.3:
             report.append({"id": b["id"], "why": "GEY's place is on the road"})
         else:
             move[b["id"]] = (round(dx, 2), round(dy, 2), "gey")
     return move, report
+
+
+def extra(d, wc, asphalt):
+    """Houses GEY saw on the 2026 aerial that White City doesn't have, as plain houses with a flat roof."""
+    shapes, out = [poly([b["ring"]]) for b in wc], []
+    tree = STRtree(shapes)
+    ground = Ground(read("data/in/wc/ground.json"))
+    for n, b in enumerate(d["gey"]["buildings"]):
+        p = poly([b["ring"]])
+        if b["heightSource"] not in SEEN or p.area < 30 or p.intersection(asphalt.near(p)).area > 0.3:
+            continue
+        if any(shapes[k].distance(p) < 0.5 for k in tree.query(p.buffer(0.5))):
+            continue
+        base = round(max(ground.at(x, y) for x, y in b["ring"]) + 0.15, 2)
+        floors = b.get("floors") or 1
+        out.append({"id": NEW_ID + n, "kind": "house", "floors": floors, "ring": b["ring"], "base": base, "top": round(base + 3.1 * floors + 0.3, 2), "roof": 0, "facade": "house", "posSource": "gey"})
+    return out
+
+
+def straight_out(plot):
+    """The land up to GAP metres in front of every side of a plot, without reaching past its corners."""
+    out, R = [], list(orient(max(pieces(plot, 0), key=lambda p: p.area)).exterior.coords)
+    for (ax, ay), (bx, by) in zip(R, R[1:]):
+        L = math.dist((ax, ay), (bx, by))
+        if L > 0.3:
+            nx, ny = (by - ay) / L * GAP, -(bx - ax) / L * GAP
+            out.append(poly([[(ax, ay), (bx, by), (bx + nx, by + ny), (ax + nx, ay + ny)]]))
+    return union(out)
 
 
 def move_building(b, dx, dy):
@@ -51,6 +86,44 @@ def move_building(b, dx, dy):
     return out
 
 
+def off_the_road(out, asphalt):
+    """A house that covers asphalt goes to the nearest free place, or out when there is none."""
+    shapes = [poly([b["ring"]]) for b in out]
+    tree, gone = STRtree(shapes), set()
+    for k, b in enumerate(out):
+        if b.get("custom") or shapes[k].intersection(asphalt.near(shapes[k])).area < 1:
+            continue
+        own = b.get("annexOf", b["id"])
+        if "annexOf" in b:
+            gone.add(b["id"])
+            continue
+        others = union([shapes[i] for i in tree.query(shapes[k].buffer(10)) if out[i].get("annexOf", out[i]["id"]) != own])
+        for r, w in ((r / 2, w) for r in range(2, 17) for w in range(24)):
+            dx, dy = round(r * math.cos(w * math.pi / 12), 2), round(r * math.sin(w * math.pi / 12), 2)
+            p = affinity.translate(shapes[k], dx, dy)
+            if p.intersection(asphalt.near(p)).area < 0.1 and p.distance(others) > 0.5:
+                out[k] = {**move_building(b, dx, dy), "posSource": "off the road"}
+                break
+        else:
+            gone.add(b["id"])
+    return [b for b in out if b["id"] not in gone and b.get("annexOf") not in gone], len(gone)
+
+
+def beside_houses(things, shapes, asphalt, gap):
+    """Poles, lamps and trees that ended up in or against a house stand beside it, or go when there is no room."""
+    tree, out = STRtree(shapes), []
+    for q in things:
+        p = Point(q[:2])
+        hit = [shapes[k] for k in tree.query(p.buffer(gap)) if shapes[k].distance(p) < gap]
+        if hit:
+            edge = nearest_points(union(hit).buffer(gap + 0.05).boundary, p)[0]
+            if edge.distance(p) > 3 or asphalt.has(edge.x, edge.y) or any(shapes[k].distance(edge) < gap for k in tree.query(edge.buffer(gap))):
+                continue
+            q = [round(edge.x, 2), round(edge.y, 2), *q[2:]]
+        out.append(q)
+    return out
+
+
 def main():
     d = step_in("1_import")
     a = d["area"]
@@ -60,26 +133,37 @@ def main():
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
     wc = [b for b in d["wc"]["buildings"] if b["id"] not in skip and not (b.get("custom") and b["top"] - b["base"] < 1)]
-    move, report = shifts(wc, d["gey"]["buildings"], asphalt, fixes["move"])
-    out = []
+    move, report = shifts(wc, d["gey"]["buildings"], Cells(asphalt), fixes["move"])
+    out = extra(d, wc, Cells(asphalt))
     for b in wc:
         m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
         q = move_building(b, m[0], m[1])
         q["posSource"] = m[2]
+        if "annexOf" not in b and q["floors"] > 1 and poly([b["ring"]]).area < HUT:
+            q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
         out.append(q)
-    paving = asphalt.union(sidewalk)
+    out, gone = off_the_road(out, Cells(asphalt))
+    paving = Cells(asphalt.union(sidewalk).buffer(0.14, join_style=2))
     body = union([poly([b["ring"]]) for b in out])
     # pavement never runs under a house
     sidewalk = sidewalk.difference(body.buffer(0.05, join_style=2))
     shapes, homes = [poly([b["ring"]]) for b in out], []
     tree = STRtree(shapes)
-    for p in d["gey"]["plots"]:
-        whole = poly([p["ring"]] + (p.get("holes") or []))
+    wholes = [poly([p["ring"]] + (p.get("holes") or [])) for p in d["gey"]["plots"]]
+    near_plots, road = STRtree(wholes), Cells(asphalt.union(sidewalk).buffer(GAP, join_style=2))
+    for i, p in enumerate(d["gey"]["plots"]):
+        whole = wholes[i]
         inside = [k for k in tree.query(whole) if shapes[k].intersection(whole).area > 0.5 * shapes[k].area and "annexOf" not in out[k]]
-        for part in pieces(whole.difference(paving.buffer(0.14, join_style=2)), 40):
+        # a strip left between the plot and the pavement belongs to the plot, so its wall stands along the pavement
+        others = union([wholes[k] for k in near_plots.query(whole.buffer(2 * GAP)) if k != i])
+        corners = whole.buffer(GAP, join_style=2).difference(others.buffer(GAP + 0.2))
+        strip = union([straight_out(whole), corners]).intersection(road.near(whole, GAP)).difference(others.buffer(0.02))
+        whole = whole.union(strip).difference(paving.near(whole, GAP)).buffer(-0.5, join_style=2).buffer(0.5, join_style=2)
+        for part in pieces(whole, 40):
             own = [out[k]["id"] for k in inside if shapes[k].intersects(part)]
             kinds = {out[k]["kind"] for k in inside if shapes[k].intersects(part)}
             homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": bool(kinds) and kinds <= HOME})
-    step_out("2_layout", {"buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report})
+    step_out("2_layout", {"buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
+                            "places": {k: beside_houses(v, shapes, Cells(asphalt), 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, Cells(asphalt), 0.6)})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
-    return f"{len(moved)} houses moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {len(homes)} plots"
+    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {len(homes)} plots"

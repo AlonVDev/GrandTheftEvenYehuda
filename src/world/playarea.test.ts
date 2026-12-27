@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { GIVE, PlayArea } from './playarea.ts';
+import { EDGE, PlayArea } from './playarea.ts';
 import type { XY } from './geom.ts';
 
 const border: { ring: XY[] } = JSON.parse(readFileSync(new URL('../../data/in/gey/playarea.json', import.meta.url), 'utf8'));
@@ -26,29 +26,21 @@ test('signed distance and outward normal', () => {
   assert.equal(Math.abs(c.d), 0); assert.ok(Math.abs(c.nx + 1) < 1e-9);
 });
 
-test('soft edge: inside moves untouched', () => {
-  assert.deepEqual(notched.soft(50, 20, 1, 0.5, 0.016), [1, 0.5]);
+test('border: moves inside stay as they are', () => {
+  assert.deepEqual(notched.stop(50, 20, 1, 0.5), [1, 0.5]);
 });
 
-test('soft edge: walking straight out slows and never passes GIVE', () => {
-  let x = 5, y = 20, maxD = -Infinity;
-  for (let i = 0; i < 2000; i++) { // 32 s of running west at 8.5 m/s
-    const [dx, dy] = notched.soft(x, y, -8.5 * 0.016, 0, 0.016);
-    x += dx; y += dy; maxD = Math.max(maxD, notched.signed(x, y).d);
+test('border: nobody gets past it, in any direction, into corners and the notch', () => {
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, v: XY = [Math.cos(a) * 0.6, Math.sin(a) * 0.6];
+    let x = 30, y = 50;
+    for (let i = 0; i < 600; i++) { const [dx, dy] = notched.stop(x, y, v[0], v[1]); x += dx; y += dy; assert.ok(notched.contains(x, y), `direction ${k}: ${x}, ${y}`); }
   }
-  assert.ok(maxD <= GIVE + 1e-6, `got ${maxD}`);
-  assert.ok(maxD > 3, 'some give past the edge');
 });
 
-test('soft edge: sliding along keeps the sideways part', () => {
-  const [dx, dy] = notched.soft(-GIVE, 50, -1, 0.5, 0.016);
-  assert.ok(Math.abs(dx) < 1e-6 && Math.abs(dy - 0.5) < 1e-6, `got ${dx}, ${dy}`);
-});
-
-test('soft edge: letting go eases back in', () => {
-  let x = -12, y = 50;
-  for (let i = 0; i < 1000; i++) { const [dx, dy] = notched.soft(x, y, 0, 0, 0.016); x += dx; y += dy; }
-  assert.ok(notched.signed(x, y).d <= 0.05, `still ${notched.signed(x, y).d} m out`);
+test('border: walking at it at an angle slides along', () => {
+  const [dx, dy] = notched.stop(EDGE, 50, -1, 0.5);
+  assert.ok(Math.abs(dx) < 1e-5 && Math.abs(dy - 0.5) < 1e-5, `got ${dx}, ${dy}`);
 });
 
 test('snapInside: inside unchanged, outside and the notch land inside', () => {

@@ -43,7 +43,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
         items.put(p.name, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, za + (zb - za) * t + q.h + 0.065, yaw, w, (q.ph - 0.065) / p.h, 1, ((zb - za) / l) * w, tint);
       }
     }
-    if (q.hedge) hedge(m, a, b, q.hedge, LEAF, q.wall ? (f.kind === 'front' ? 0.45 : 0) : 0);
+    if (q.hedge) hedge(m, items, a, b, q.hedge, LEAF, q.wall ? (f.kind === 'front' ? 0.45 : 0) : 0, i === 0, i === n - 2);
   }
   if (!q.wall) return;
   for (let i = 0; i < n; i++) {
@@ -55,7 +55,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
 function pillar(m: Meshes, q: Kind, p: number[], d: XY, c: RGB) {
   const h = q.panel === 'mesh' ? q.h + 0.06 : q.h + (q.ph ?? 0) + 0.12;
   m.box(q.wall!, p[0], p[1], p[2] - 0.35, p[2] + h, PILLAR, PILLAR, d[0], d[1], c);
-  m.box('paint', p[0], p[1], p[2] + h, p[2] + h + 0.07, PILLAR + 0.04, PILLAR + 0.04, d[0], d[1], COPING, true);
+  m.box('paint', p[0], p[1], p[2] + h, p[2] + h + 0.07, PILLAR + 0.04, PILLAR + 0.04, d[0], d[1], COPING);
 }
 
 export function gate(g: Gate, m: Meshes, items: Items) {
@@ -76,17 +76,14 @@ function slab(m: Meshes, s: 'plaster' | 'stone' | 'paint', at: (i: number, k: nu
   m.face(s, [at(i, half, a0), at(i + 1, half, b0), at(i + 1, half, b1), at(i, half, a1)], c);
   m.face(s, [at(i + 1, -half, b0), at(i, -half, a0), at(i, -half, a1), at(i + 1, -half, b1)], c);
   m.face(s, [at(i, half, a1), at(i + 1, half, b1), at(i + 1, -half, b1), at(i, -half, a1)], c);
-  if (s === 'paint') {
-    m.face(s, [at(i + 1, half, b0), at(i, half, a0), at(i, -half, a0), at(i + 1, -half, b0)], c);
-    m.face(s, [at(i, -half, a0), at(i, half, a0), at(i, half, a1), at(i, -half, a1)], c);
-    m.face(s, [at(i + 1, half, b0), at(i + 1, -half, b0), at(i + 1, -half, b1), at(i + 1, half, b1)], c);
-  }
 }
 
+/** Metres of hedge per repeated piece of leaves. */
+export const HEDGE_BAY = 0.9;
 const PROFILE: XY[] = [[0.3, 0], [0.42, 0.3], [0.44, 0.62], [0.36, 0.88], [0.16, 1], [-0.16, 1], [-0.36, 0.88], [-0.44, 0.62], [-0.42, 0.3], [-0.3, 0]];
-/** A clipped hedge: a rounded body, uneven the way leaves are. */
-function hedge(m: Meshes, a: number[], b: number[], h: number, c: RGB, behind: number) {
-  const part = m.part('hedge'), d = dir(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.45)), rows = PROFILE.length, first = part.pos.length / 3;
+/** A clipped hedge: a rounded body, uneven the way leaves are, closed at the ends of a run, and the places of the leaves on it. */
+function hedge(m: Meshes, items: Items, a: number[], b: number[], h: number, c: RGB, behind: number, starts: boolean, stops: boolean) {
+  const part = m.part('hedge'), d = dir(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.6)), rows = PROFILE.length, first = part.pos.length / 3;
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = a[0] + (b[0] - a[0]) * t - d[1] * behind, y = a[1] + (b[1] - a[1]) * t + d[0] * behind, z = a[2] + (b[2] - a[2]) * t;
     PROFILE.forEach(([u, v], k) => {
@@ -94,5 +91,14 @@ function hedge(m: Meshes, a: number[], b: number[], h: number, c: RGB, behind: n
       part.vertex([x + d[1] * u * w, y - d[0] * u * w, z - 0.05 + v * h * (0.96 + (w - 1) * 0.7)], [(d[1] * u * 2) / l2, (-d[0] * u * 2) / l2, nz / l2], shade(c, 0.55 + v * 0.55), v);
       if (i < n && k < rows - 1) { const p = first + i * rows + k; part.idx.push(p, p + rows, p + 1, p + 1, p + rows, p + rows + 1); }
     });
+  }
+  for (let k = 1; k < rows - 1; k++) {
+    if (starts) part.idx.push(first, first + k, first + k + 1);
+    if (stops) { const p = first + n * rows; part.idx.push(p, p + k + 1, p + k); }
+  }
+  const bays = Math.max(1, Math.round(l / HEDGE_BAY)), yaw = Math.atan2(d[1], d[0]);
+  for (let i = 0; i < bays; i++) {
+    const t = i / bays;
+    items.put('hedge_leaves', a[0] + (b[0] - a[0]) * t - d[1] * behind, a[1] + (b[1] - a[1]) * t + d[0] * behind, a[2] + (b[2] - a[2]) * t, yaw, l / bays / HEDGE_BAY, h, 1, (b[2] - a[2]) / bays / HEDGE_BAY);
   }
 }

@@ -1,7 +1,8 @@
 """Step 4: one compact record per building: floor heights, window kits, shutters, shop fronts, steps."""
 import math
 
-from common import Ground, noise, poly, read, step_in, step_out
+from common import NEW_ID, Cells, Ground, noise, poly, read, step_in, step_out, union
+from scipy.spatial import cKDTree
 
 # width, height of an opening -> the window kit drawn for it (kits come from White City's own models)
 KITS = [
@@ -53,15 +54,66 @@ def shop_row(b, shops):
     return out
 
 
+# Facade -> width, height of its window and metres from one to the next. Used only where White City painted its windows on.
+PLAIN = {"ind": (2.7, 1.6, 4.4), "sch2": (1.7, 1.9, 2.7), "ais": (2.2, 2.0, 3.4), "kg": (1.7, 1.9, 2.8), "sch": (1.7, 1.9, 2.8), "pub": (1.7, 2.0, 3.0), "modp": (2.2, 1.5, 3.4), "house": (1.3, 1.35, 3.2), "res": (1.3, 1.35, 3.2)}
+
+
+def rows(b, free):
+    """Evenly spaced windows per floor on every wall with open air in front of it."""
+    if b["facade"] not in PLAIN or b["kind"] in ("shed", "greenhouse", "sports"):
+        return []
+    w, h, every = PLAIN[b["facade"]]
+    out, R, storey = [], b["ring"], (b["top"] - b["base"]) / max(1, b["floors"])
+    sign = 1 if poly([R]).exterior.is_ccw else -1
+    door = b.get("door")
+    for e, a in enumerate(R):
+        c = R[(e + 1) % len(R)]
+        L = math.dist(a, c)
+        n = int((L - 0.9) // every) or int(L > w + 0.9)
+        for k in range(n):
+            t = L * (k + 0.5) / n
+            x, y = a[0] + (c[0] - a[0]) * t / L, a[1] + (c[1] - a[1]) * t / L
+            if not free(x + (c[1] - a[1]) / L * 0.6 * sign, y - (c[0] - a[0]) / L * 0.6 * sign):
+                continue
+            for f in range(b["floors"]):
+                if f == 0 and door and math.dist(door[:2], (x, y)) < w / 2 + 0.9:
+                    continue
+                z = f * storey + min(storey - h / 2 - 0.35, 0.95 + h / 2)
+                out.append([e, t, z, w, h, 0])
+    return out
+
+
+def street_door(b, roads):
+    """A front door in the middle of the wall that faces the closest street."""
+    best = None
+    for e, a in enumerate(b["ring"]):
+        c = b["ring"][(e + 1) % len(b["ring"])]
+        if math.dist(a, c) < 2:
+            continue
+        m = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
+        d = roads.query(m)[0]
+        if best is None or d < best[0]:
+            best = (d, e, m)
+    if best:
+        b["door"], b["doorEdge"] = [round(v, 2) for v in best[2]], best[1]
+
+
 def main():
     d = step_in("2_layout")
     g = Ground(read("data/in/wc/ground.json"))
     shops = step_in("1_import")["shops"]
     out, kits = [], {}
+    whole = Cells(union([poly([b["ring"]]) for b in d["buildings"]]))
+    free = lambda x, y: not whole.has(x, y)
+    roads = cKDTree([p for r in step_in("1_import")["wc"]["roads"] for p in r["pts"]])
     for b in d["buildings"]:
         if b["id"] in (1115,):
             continue
         p = poly([b["ring"]])
+        if b["id"] >= NEW_ID:
+            street_door(b, roads)
+        if not b.get("openings") and "annexOf" not in b:
+            b["openings"] = rows(b, free)
         lo = min(g.at(x, y) for x, y in b["ring"])
         o = openings(b, p.centroid.x, p.centroid.y) or shop_row(b, [s for s in shops if p.distance(poly([[[s["x"], s["y"]], [s["x"] + 0.1, s["y"]], [s["x"], s["y"] + 0.1]]])) < 1])
         for q in o:

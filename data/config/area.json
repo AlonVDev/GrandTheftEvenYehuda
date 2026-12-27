@@ -1,5 +1,5 @@
 {
-  "note": "The part of the town the build makes now. Phase 2 widens it to the play area.",
-  "x0": 640, "y0": 128, "x1": 1024, "y1": 384,
-  "tile": 128
+  "note": "The land the map build covers: a rectangle round GEY's play area. Full tiles are made only where they lie within `edge` metres of the play area; beyond that the distant copy of the town is enough.",
+  "x0": -768, "y0": -1792, "x1": 1920, "y1": 2944,
+  "tile": 128, "edge": 130
 }

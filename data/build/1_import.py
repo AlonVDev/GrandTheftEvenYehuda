@@ -1,6 +1,7 @@
-"""Step 1: read both old maps and keep what lies in the area plus a margin."""
-from common import read, step_out
-from shapely.geometry import box
+"""Step 1: read both old maps. Houses and plots only inside the border; streets, trees and land also around it."""
+from common import border, read, step_out
+from shapely import prepare
+from shapely.geometry import Point, box
 
 MARGIN = 60
 
@@ -25,10 +26,13 @@ def main():
     mid = lambda ring: (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
     touches = lambda pts: any(inside(*p[:2]) for p in pts) or (min(p[0] for p in pts) < x1 and max(p[0] for p in pts) > x0 and min(p[1] for p in pts) < y1 and max(p[1] for p in pts) > y0)
     st, places, trees = read("data/in/wc/streets.json"), read("data/in/wc/places.json"), read("data/in/wc/trees.json")
+    town = border()
+    prepare(town)
+    here = lambda ring: town.contains(Point(mid(ring)))
     out = {
         "area": a,
         "wc": {
-            "buildings": [b for b in read("data/in/wc/buildings.json")["buildings"] if inside(*mid(b["ring"]))],
+            "buildings": [b for b in read("data/in/wc/buildings.json")["buildings"] if here(b["ring"])],
             "roads": [r for r in st["roads"] if touches(r["pts"])],
             "asphalt": [p for p in st["asphalt"] if touches(p[0])],
             "sidewalk": [p for p in st["sidewalk"] if touches(p[0])],
@@ -39,8 +43,8 @@ def main():
             "treeKinds": trees["kinds"],
         },
         "gey": {
-            "buildings": [b for b in read("data/in/gey/buildings.json") if inside(*mid(b["ring"]))],
-            "plots": [p for p in read("data/in/gey/plots.json") if inside(*mid(p["ring"]))],
+            "buildings": [b for b in read("data/in/gey/buildings.json") if here(b["ring"])],
+            "plots": [p for p in read("data/in/gey/plots.json") if here(p["ring"])],
         },
         "shops": shops(),
     }

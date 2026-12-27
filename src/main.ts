@@ -11,7 +11,8 @@ import { CarModel } from './render/carmodel.ts';
 import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
-import { LIGHT, Sky, patchSunShadows } from './render/sky.ts';
+import { LIGHT } from './render/light.ts';
+import { Sky, patchSunShadows } from './render/sky.ts';
 import { Town } from './render/town.ts';
 import type { XY } from './world/geom.ts';
 import { Tiles } from './world/load.ts';
@@ -25,6 +26,8 @@ import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading. */
 const PARKED = [810.7, 277.8, -1.91] as const;
+/** Tiles per side of a block of the distant town. */
+const BLOCK = 4;
 const TEST = new URLSearchParams(location.search).has('test');
 const BASE = import.meta.env.BASE_URL;
 
@@ -43,25 +46,20 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.foot.fov, 1, VIEW.near, VIEW.far), assets = new Assets(q, BASE);
   assets.onProgress = (s) => hud.progress(s);
   const index = await assets.json<WorldIndex>('world/index.json');
-  const sky = new Sky(renderer, scene, q, { ...index, street: index.landmarks[0].street });
+  const sky = new Sky(renderer, scene, q);
   const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/hatch${q.suffix}.glb`), assets.textures()]);
-  const town = new Town(scene, assets, q, index), tiles = new Tiles(index, BASE), world = new World(physics, new PlayArea(playArea.ring as XY[]), index);
-  tiles.onTile = (t) => { town.add(t); physics.addTile(t); };
+  const town = new Town(scene, assets, q, index), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, new PlayArea(playArea.ring as XY[]));
+  const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
+  tiles.onTile = (t) => { town.add(t); physics.addTile(t); if (map) map.stale = true; };
   tiles.onDrop = (k) => { town.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
-  const [, solid] = await Promise.all([town.models(renderer), town.landmark()]);
+  const distant = tiles.far(BLOCK, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
+  const far = town.far(await distant, picture);
   physics.mesh(solid.pos, solid.idx);
   while (!tiles.complete) { tiles.step(); await new Promise((r) => setTimeout(r, 0)); }
   physics.world.step();
-  town.treeShapes(sky.farOnly);
-  sky.drawFar(renderer, scene);
-  let grass: Grass | null = null;
-  if (q.grass.reach) {
-    const base = index.landmarks[0].street, map = new GroundMap(index.x0, index.y0, index.x1, index.y1, base, q.tier === 'desktop' ? 3072 : 2048);
-    map.draw(renderer, town.grounds());
-    grass = new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, base);
-  }
+  const grass = map && new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, index.landmarks[0].street);
 
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
@@ -110,6 +108,9 @@ async function start() {
     camera.updateMatrixWorld();
     sky.follow(camera, view.look);
     town.update(camera, view.look, dt);
+    far.update(camera, view.look);
+    sky.updateFar(renderer, scene, at, far);
+    map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
     if (post) post.render(scene, camera); else renderer.render(scene, camera);

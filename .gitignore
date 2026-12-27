@@ -2,6 +2,7 @@ node_modules/
 dist/
 out/
 data/raw/
+public/world/
 .env*
 __pycache__/
 target/

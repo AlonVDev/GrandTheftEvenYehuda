@@ -1,8 +1,8 @@
-// Play area (the border Alon drew, data/in/gey/playarea.json): inside tests and the soft edge on foot. Pure math, no colliders. Data frame: x east, y north, meters.
+// Play area (the border Alon drew, data/in/gey/playarea.json): inside tests and the stop at the edge. Pure math, no colliders. Data frame: x east, y north, meters.
 import { type XY, closestOnSegment, pointInRing } from './geom.ts';
 
-/** How far past the edge the player can push before a firm stop. */
-export const GIVE = 15;
+/** The player stops this many metres before the border. */
+export const EDGE = 0.5;
 
 export class PlayArea {
   readonly poly: XY[];
@@ -42,18 +42,15 @@ export class PlayArea {
     return this.centroidInside();
   }
 
-  /** Adjust one frame of ground movement (dx, dy in meters) for the soft edge: past the edge, the outward part
-   * slows to zero at GIVE, letting go eases back in, and the firm stop at GIVE slides along the outline. */
-  soft(x: number, y: number, dx: number, dy: number, dt: number): [number, number] {
-    const s = this.signed(x, y);
-    if (s.d > 0) {
-      const out = dx * s.nx + dy * s.ny;
-      if (out > 0) { const cut = out * Math.min(1, s.d / GIVE); dx -= cut * s.nx; dy -= cut * s.ny; }
-      else { const back = (1.5 + s.d * 0.25) * dt; dx -= s.nx * back; dy -= s.ny * back; }
+  /** Cut a step (dx, dy in metres) so that it ends inside the border; what is left slides along it. */
+  stop(x: number, y: number, dx: number, dy: number): [number, number] {
+    for (let i = 0; i < 3; i++) {
+      const q = this.signed(x + dx, y + dy);
+      if (q.d <= -EDGE) return [dx, dy];
+      dx = q.x - q.nx * (EDGE + 1e-6) - x; dy = q.y - q.ny * (EDGE + 1e-6) - y;
     }
-    const q = this.signed(x + dx, y + dy);
-    if (q.d > GIVE) return [q.x + q.nx * GIVE - x, q.y + q.ny * GIVE - y];
-    return [dx, dy];
+    // In a sharp corner of the border: stay.
+    return this.signed(x, y).d <= 0 ? [0, 0] : [dx, dy];
   }
 
   private get clockwise() {

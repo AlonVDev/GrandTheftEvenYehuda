@@ -6,10 +6,14 @@ import os
 import sys
 
 import numpy as np
-from shapely.geometry import MultiPolygon, Polygon
+from shapely.geometry import MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
+# Shapely divides by zero inside when it widens an empty shape; the answer is still right.
+np.seterr(divide="ignore", invalid="ignore")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+NEW_ID = 200000  # building ids from here on are houses only GEY has
 WORK = os.path.join(ROOT, "out", "map")
 
 
@@ -37,6 +41,11 @@ def step_out(name, data):
 
 def step_in(name):
     return read(f"out/map/{name}.json")
+
+
+def border():
+    """The play area Alon drew for GEY. Houses and garden walls exist only inside it."""
+    return Polygon(read("data/in/gey/playarea.json")["ring"])
 
 
 def poly(rings):
@@ -74,6 +83,36 @@ def noise(a, b):
     """The same repeatable 0..1 number White City used to choose styles, so houses keep their look."""
     h = math.sin(a * 12.9898 + b * 78.233) * 43758.5453
     return h - math.floor(h)
+
+
+class Cells:
+    """A shape that covers the whole town, cut into squares so that a small place can be looked at quickly."""
+
+    def __init__(self, shape, size=64):
+        self.shape, self.parts = shape, []
+        todo = pieces(shape, 0)
+        while todo:
+            p = todo.pop()
+            x0, y0, x1, y1 = p.bounds
+            w, h = x1 - x0, y1 - y0
+            if max(w, h) <= size:
+                self.parts.append(p)
+                continue
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+            halves = (box(x0, y0, mx, y1), box(mx, y0, x1, y1)) if w >= h else (box(x0, y0, x1, my), box(x0, my, x1, y1))
+            for q in halves:
+                todo += pieces(p.intersection(q), 0)
+        self.tree = STRtree(self.parts)
+
+    def near(self, shape, margin=0.0):
+        """The part of the big shape inside the bounds of a small one."""
+        x0, y0, x1, y1 = shape.bounds
+        b = box(x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+        return union([self.parts[k].intersection(b) for k in self.tree.query(b)])
+
+    def has(self, x, y):
+        p = Point(x, y)
+        return any(self.parts[k].covers(p) for k in self.tree.query(p))
 
 
 class Ground:

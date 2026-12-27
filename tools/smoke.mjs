@@ -5,7 +5,7 @@ const wanted = (list) => list.filter(([, ok]) => !ok).map(([what, , got]) => `${
 
 /** Walks and turns in small steps; every tree on the screen must be there as a model or as its picture in every frame. */
 const vanished = () => {
-  const t = window.__test, lost = new Set(), trees = [...t.town.tiles.values()].flatMap((v) => v.trees.flatMap(({ list: l }) => Array.from({ length: l.length / 11 }, (_, i) => [l[i * 11], l[i * 11 + 1], l[i * 11 + 2]])));
+  const t = window.__test, lost = new Set(), trees = [...t.town.field.models].filter(([k]) => k.startsWith('tree_')).flatMap(([, m]) => [...m.lists.values()].flatMap((l) => Array.from({ length: l.length / 11 }, (_, i) => [l[i * 11], l[i * 11 + 1], l[i * 11 + 2]])));
   const key = (x, z) => x.toFixed(1) + ',' + z.toFixed(1), v = t.camera.position.clone(), c0 = t.camera.position.clone(), reach = t.town.q.treeFar;
   for (let i = 0; i < 240; i++) {
     const a = i * 0.045, go = i * 0.12, from = [c0.x - Math.sin(1.2) * go, c0.y, c0.z - Math.cos(1.2) * go];
@@ -21,6 +21,19 @@ const vanished = () => {
   }
   t.shot = null;
   return { lost: lost.size, trees: trees.length };
+};
+
+/** Goes to the far end of the town, where new tiles must load and the old ones go, and runs against the border there. */
+const border = async ([x, y, dx, dy]) => {
+  const t = window.__test, before = [...t.town.tiles.keys()];
+  t.tiles.around(x, y);
+  for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
+  const loaded = t.tiles.complete;
+  t.me.place(x, t.world.ground(x, 300, -y, 400) + 0.1, -y);
+  t.view.yaw = Math.atan2(-dx, dy);
+  let least = Infinity;
+  for (let i = 0; i < 300; i++) { t.frame(1 / 60, { moveY: 1, run: true }); least = Math.min(least, t.world.toEdge(t.me.position.x, -t.me.position.z)); }
+  return { loaded, kept: before.filter((k) => t.town.tiles.has(k)).length, least, stands: t.me.position.y > 0 };
 };
 
 async function play(b, url, size) {
@@ -47,12 +60,13 @@ async function play(b, url, size) {
       draws = false; const seen = (0, eval)('(' + check + ')')(); draws = true; go(1, {}); const calls = t.renderer.info.render.calls;
       return { walk: far(a, b), run: far(b, c), gap: ground === null ? 99 : Math.abs(c[1] - ground), inside, drive: far(d, e), speed, drop: Math.abs(e[1] - y0), out: !t.ride.driven, calls, ...seen };
     }, vanished.toString());
+    const edge = await page.evaluate(border, [401, 2816, 7, 9]);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['gets in the car', r.inside, r.inside], ['drives 4 s', r.drive > 10, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
-      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
+      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h`);
     for (const l of bad) console.log('  ' + l);

@@ -8,9 +8,11 @@ corrections of [Grand Even Yehuda](https://github.com/AlonVDev/GrandEvenYehuda),
 new, faster game.
 
     npm install
+    pip install -r tools/requirements.txt
+    npm run map     # builds the town once, about two minutes
     npm run dev
 
 What works now: [STATUS.md](STATUS.md). Commands and tools: [tools/README.md](tools/README.md).
 Sources, licences and credits: [docs/sources.md](docs/sources.md).
-The map tiles in public/map/ contain OpenStreetMap data and are available under the
+The map tiles in public/world/ contain OpenStreetMap data and are available under the
 [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).

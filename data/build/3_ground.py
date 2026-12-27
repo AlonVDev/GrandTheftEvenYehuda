@@ -5,6 +5,7 @@ from common import Ground, read, step_in, step_out
 STEP = 4     # metres between heights
 COVER = 2    # metres per cover cell
 RUN = "ABCDEFGH"
+LAND_END = 1856  # east of this White City has sea; the land goes on as a mirror image instead
 
 
 def cover_grid(src):
@@ -30,7 +31,8 @@ def main():
     a = read("data/config/area.json")
     g = Ground(read("data/in/wc/ground.json"))
     nx, ny = (a["x1"] - a["x0"]) // STEP + 1, (a["y1"] - a["y0"]) // STEP + 1
-    cm = [[round(g.at(a["x0"] + i * STEP, a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)]
+    east = lambda x: min(x, 2 * LAND_END - x)
+    cm = [[round(g.at(east(a["x0"] + i * STEP), a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)]
     src = read("data/in/wc/ground_classes.json")
     C, (ox, oy), s = cover_grid(src), src["origin"], src["cell"]
     cw, ch = (a["x1"] - a["x0"]) // COVER, (a["y1"] - a["y0"]) // COVER

@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Assets, bake } from './assets.ts';
+import type { Loaded } from './far.ts';
 import type { Level } from './propfield.ts';
 import type { Quality } from './quality.ts';
-import { LIGHT } from './sky.ts';
+import { LIGHT } from './light.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
 const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347' };
@@ -55,7 +56,7 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
         parts.push({ geometry: bake(mesh), material: isLeaf ? leaf : bark, to: files[i][1], shadow: true, tint: isLeaf ? tint : undefined });
       });
       const leaves = parts.find((p) => p.material === leaf);
-      if (kind === 'citrus' && leaves) parts.push({ geometry: oranges(leaves.geometry, a.q.phone ? 8 : 46), material: orange, to: files[i][1], shadow: false });
+      if (kind === 'citrus' && leaves) parts.push({ geometry: oranges(leaves.geometry, a.q.phone ? 8 : [46, 36, 22][i], !a.q.phone && i === 0), material: orange, to: files[i][1], shadow: false });
       if (parts.length) list.push(parts);
     });
     levels.set(kind, list);
@@ -64,15 +65,15 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
 }
 
 /** Fruit spread over the outside of a crown: at leaf corners, a little inward. */
-function oranges(leaves: THREE.BufferGeometry, count: number): THREE.BufferGeometry {
+function oranges(leaves: THREE.BufferGeometry, count: number, round: boolean): THREE.BufferGeometry {
   const p = leaves.getAttribute('position'), step = Math.floor(p.count / count), mid = new THREE.Vector3(), at = new THREE.Vector3(), parts: THREE.BufferGeometry[] = [];
   leaves.computeBoundingBox(); leaves.boundingBox!.getCenter(mid);
-  for (let i = 0; i < count; i++) { at.fromBufferAttribute(p, i * step + (i * 7) % step).lerp(mid, 0.06); parts.push(new THREE.IcosahedronGeometry(0.055, count > 20 ? 1 : 0).translate(at.x, at.y, at.z)); }
+  for (let i = 0; i < count; i++) { at.fromBufferAttribute(p, i * step + (i * 7) % step).lerp(mid, 0.06); parts.push(new THREE.IcosahedronGeometry(0.055, round ? 1 : 0).translate(at.x, at.y, at.z)); }
   return mergeVertices(mergeGeometries(parts));
 }
 
 /** Photograph the simplest model of every kind from eight sides into one picture. */
-export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>, CELL: number): TreeCards {
+export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>, CELL: number, loaded: Loaded): TreeCards {
   const kinds = [...levels.keys()], target = new THREE.WebGLRenderTarget(VIEWS * CELL, kinds.length * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
   const studio = new THREE.Scene(), sun = new THREE.DirectionalLight(new THREE.Color(LIGHT.sun), LIGHT.sunPower * 0.72), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
   studio.environment = scene.environment; studio.environmentIntensity = LIGHT.skyPower * 0.85;
@@ -85,8 +86,8 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     for (const p of last) {
       const m = (p.material as THREE.MeshStandardMaterial).clone(); m.alphaToCoverage = false;
       m.onBeforeCompile = p.material.onBeforeCompile; m.customProgramCacheKey = p.material.customProgramCacheKey;
-      if (p.tint) m.color.copy(p.tint);
-      const mesh = new THREE.Mesh(p.geometry, m); group.add(mesh);
+      // The kind's colour goes in as it does in the town, per placed object: the leaf shader mutes the picture before it.
+      const mesh = new THREE.InstancedMesh(p.geometry, m, 1); mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.setColorAt(0, p.tint ?? new THREE.Color(1, 1, 1)); group.add(mesh);
       p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox!);
     }
     studio.add(group);
@@ -105,16 +106,17 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   target.texture.anisotropy = 4;
   const fog = scene.fog as THREE.Fog;
   const material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
+    uniforms: { map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
     // Each instance is an upright card that turns to the camera and shows the photograph taken from that side.
     vertexShader: /* glsl */ `
-      attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from;
+      attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from; uniform sampler2D tLoaded; uniform vec4 uArea;
       void main(){
         vec2 to = cameraPosition.xz-place.xz; float a = atan(to.x,to.y); float v = mod(floor(a/6.2831853*${VIEWS}.+.5),${VIEWS}.);
         vec2 side = normalize(vec2(to.y,-to.x)); vec3 p = place.xyz+vec3(side.x,0.,side.y)*position.x*look.x+vec3(0.,position.y*look.y,0.);
         vUv = vec2((v+clamp(position.x*.5+.5,.01,.99))/${VIEWS}., (place.w+clamp(position.y,.004,.99))/rows); vTone = vec4(vec3(look.z),1.);
         vec4 mv = viewMatrix*vec4(p,1.); vDist = -mv.z; gl_Position = projectionMatrix*mv;
-        vIn = (distance(cameraPosition,place.xyz)-from+${FADE + 2}.)/${FADE}.; if(vIn <= 0.) gl_Position = vec4(2.,2.,2.,1.); }`,
+        bool model = textureLod(tLoaded,(vec2(place.x,-place.z)-uArea.xy)*uArea.zw,0.).r > .5;
+        vIn = model ? (distance(cameraPosition,place.xyz)-from+${FADE + 2}.)/${FADE}. : 1.; if(vIn <= 0.) gl_Position = vec4(2.,2.,2.,1.); }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn;
       void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38 || vIn < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; c.rgb = c.rgb/c.a*vTone.rgb;
@@ -126,7 +128,7 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   return { material, size, row };
 }
 
-/** All tree pictures of an area in one draw call: x, y, z, kind row; half width, height, tone. Those nearer than `from` are left to the models. */
+/** The tree pictures of one block in one draw call: x, y, z, kind row; half width, height, tone. Those nearer than `from` in a loaded tile are left to the models. */
 export function cardMesh(cards: TreeCards, trees: { kind: string; x: number; y: number; z: number; w: number; h: number; tone: number }[]): THREE.InstancedMesh {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -136,6 +138,8 @@ export function cardMesh(cards: TreeCards, trees: { kind: string; x: number; y: 
   g.setAttribute('place', new THREE.InstancedBufferAttribute(place, 4));
   g.setAttribute('look', new THREE.InstancedBufferAttribute(look, 4));
   const m = new THREE.InstancedMesh(g, cards.material, trees.length);
-  m.frustumCulled = false;
+  const box = new THREE.Box3();
+  for (const t of trees) { box.expandByPoint(new THREE.Vector3(t.x - 6, t.y, t.z - 6)); box.expandByPoint(new THREE.Vector3(t.x + 6, t.y + 24, t.z + 6)); }
+  m.boundingBox = box; m.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
   return m;
 }

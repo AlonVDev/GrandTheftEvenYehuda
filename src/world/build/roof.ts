@@ -36,9 +36,15 @@ export function cap(m: Meshes, s: 'paint' | 'roof', ring: readonly number[][], z
 /** The wall top that stands above a flat roof, with its painted cap, along part of an edge. */
 export function parapet(m: Meshes, a: XY, c: XY, t0: number, t1: number, z: number, wall: RGB, surface: 'plaster' | 'stone') {
   const l = Math.hypot(c[0] - a[0], c[1] - a[1]), ux = (c[0] - a[0]) / l, uy = (c[1] - a[1]) / l, mid = (t0 + t1) / 2;
-  const x = a[0] + ux * mid - uy * 0.09, y = a[1] + uy * mid + ux * 0.09, half = (t1 - t0) / 2;
-  m.box(surface, x, y, z, z + PARAPET, half, 0.09, ux, uy, wall);
-  m.box('paint', x, y, z + PARAPET, z + PARAPET + 0.06, half + 0.04, 0.14, ux, uy, TRIM, true);
+  const x = a[0] + ux * mid - uy * 0.09, y = a[1] + uy * mid + ux * 0.09, half = (t1 - t0) / 2 + 0.04;
+  const at = (t: number, v: number, h: number): V3 => [x + ux * t - uy * v, y + uy * t + ux * v, z + h], lo = PARAPET, hi = PARAPET + 0.06, out: V3 = [uy, -ux, 0], back: V3 = [-uy, ux, 0];
+  m.face(surface, [at(-half, -0.09, 0), at(half, -0.09, 0), at(half, -0.09, lo), at(-half, -0.09, lo)], wall, out);
+  m.face(surface, [at(half, 0.09, 0), at(-half, 0.09, 0), at(-half, 0.09, lo), at(half, 0.09, lo)], wall, back);
+  // The cap: its ends are inside the next one.
+  m.face('paint', [at(half, -0.14, lo), at(-half, -0.14, lo), at(-half, 0.14, lo), at(half, 0.14, lo)], TRIM, [0, 0, -1]);
+  m.face('paint', [at(-half, -0.14, lo), at(half, -0.14, lo), at(half, -0.14, hi), at(-half, -0.14, hi)], TRIM, out);
+  m.face('paint', [at(half, 0.14, lo), at(-half, 0.14, lo), at(-half, 0.14, hi), at(half, 0.14, hi)], TRIM, back);
+  m.face('paint', [at(-half, -0.14, hi), at(half, -0.14, hi), at(half, 0.14, hi), at(-half, 0.14, hi)], TRIM, [0, 0, 1]);
 }
 
 function cutPits(face: V3[], pits: Wing[]): V3[][] {
@@ -75,7 +81,7 @@ function facing(q: V3[], n: V3): V3[] {
   return cx * n[0] + cy * n[1] + cz * n[2] < 0 ? [...q].reverse() : q;
 }
 
-function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wing[]) {
+function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wing[], plain = false) {
   const lu = alongW(r), W = (lu ? r.w : r.d) / 2 + EAVES, D = (lu ? r.d : r.w) / 2 + EAVES;
   const rise = Math.min(MAX_RISE, D * r.pitch), k = rise / r.pitch, c = lu ? r.c : r.s, s = lu ? r.s : -r.c;
   const at = (u: number, h: number, v: number): V3 => [r.x + u * c - v * s, r.y + u * s + v * c, z + h];
@@ -96,6 +102,7 @@ function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wi
     const u = e * (W - EAVES), h = rise - EAVES * r.pitch, n: V3 = [e * c, e * s, 0];
     m.face('plaster', facing([at(u, 0, -D + EAVES), at(u, 0, D - EAVES), at(u, h, mid), at(u, h, -mid)], n), wall, n);
   }
+  if (plain) return;
   // Boxed eaves: the underside and the white board at its edge.
   const e: V3[] = [at(-W, -0.02, -D), at(W, -0.02, -D), at(W, -0.02, D), at(-W, -0.02, D)];
   m.face('paint', facing(e, [0, 0, -1]), SOFFIT, [0, 0, -1]);
@@ -130,16 +137,16 @@ const inset = (ring: XY[], by: number): XY[] => ring.map((p, i) => {
   return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
 });
 
-/** Builds the roof of a house whose ring runs counter-clockwise. Returns spots for a water heater: x, y, z. */
-export function roof(m: Meshes, b: Building, ring: XY[], z: number, wall: RGB, surface: 'plaster' | 'stone'): V3[] {
+/** Builds the roof of a house whose ring runs counter-clockwise; `plain` leaves out parapets and boards for the distant copy. Returns spots for a water heater: x, y, z. */
+export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' | 'wings' | 'pits'>, ring: XY[], z: number, wall: RGB, surface: 'plaster' | 'stone', plain = false): V3[] {
   const color = rgb(b.roofColor), n = ring.length, spots: V3[] = [];
   const cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n;
   if (b.roof === 5 && b.wings) {
     const wings = b.wings.map(wing), pits = (b.pits ?? []).map(wing);
     cap(m, 'paint', ring, z + 0.02, rgb('#b9b4a8'));
-    for (const r of wings) wingRoof(m, r, z, color, wall, pits);
+    for (const r of wings) wingRoof(m, r, z, color, wall, pits, plain);
     for (const f of pits) spots.push([f.x, f.y, pit(m, f, wings, z, rgb('#bdb7ab'), wall)]);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n && !plain; i++) {
       const a = ring[i], c = ring[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]), N = Math.max(1, Math.round(l / 1.2));
       if (l < 0.6) continue;
       let from = -1;
@@ -152,7 +159,7 @@ export function roof(m: Meshes, b: Building, ring: XY[], z: number, wall: RGB, s
     }
     return spots;
   }
-  if (b.roof === 1 && b.rect) { wingRoof(m, wing([...b.rect.slice(0, 5), 0, 0.62]), z, color, wall, []); return spots; }
+  if (b.roof === 1 && b.rect) { wingRoof(m, wing([...b.rect.slice(0, 5), 0, 0.62]), z, color, wall, [], plain); return spots; }
   if (b.roof === 4) {
     const outer = inset(ring, -EAVES);
     let d = 2.4, inner = inset(ring, d);
@@ -163,6 +170,7 @@ export function roof(m: Meshes, b: Building, ring: XY[], z: number, wall: RGB, s
     return spots;
   }
   cap(m, 'paint', ring, z + 0.02, color);
+  if (plain) return spots;
   for (let i = 0; i < n; i++) {
     const a = ring[i], c = ring[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
     if (l > 0.05) parapet(m, a, c, 0, l, z, wall, surface);

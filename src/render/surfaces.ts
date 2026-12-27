@@ -7,6 +7,8 @@ import type { Assets } from './assets.ts';
 type Uniforms = Record<string, THREE.IUniform>;
 
 export const COVER_CELL = 2;
+/** Wider than the loaded part of the town ever is. */
+export const COVER_SIZE = 1024;
 
 // Joint colour, then the brick colours, per laying style in the order of PAVING_STYLES. `cross` styles are laid in a herringbone.
 const PAVING: { cross: boolean; joint: string; bricks: string[] }[] = [
@@ -99,7 +101,7 @@ col = mix(avg*.95, c0, near)*1.22*(1.+(we.r-.5)*.36+big*.5);
 if(tp < .5) col = vec3(.42,.39,.35)*(1.+(we.r-.5)*.4);
 bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;`,
   ground: /* glsl */ `
-q = vPlace.xz; vec2 cu = (vec2(vPlace.x,-vPlace.z)-uCover.xy)/uCover.zw; vec4 w = texture2D(tCover, cu); float pave = clamp(1.-w.x-w.y-w.z-w.w,0.,1.);
+q = vPlace.xz; vec2 cu = vec2(vPlace.x,-vPlace.z)/${COVER_SIZE}.; vec4 w = texture2D(tCover, cu); float pave = clamp(1.-w.x-w.y-w.z-w.w,0.,1.);
 vec2 wob = (we.rg-.5)*.0; float n0 = texture2D(tWear,q*.31).r-.5, n2 = texture2D(tWear,q*.11+.2).r-.5;
 w = max(w+vec4(n0+n2,-n0,n2-n0,-n2)*.45*step(.02,w),0.); pave = max(pave+(n0)*.3*step(.02,pave),0.); float s = w.x+w.y+w.z+w.w+pave; w /= s; pave /= s;
 vec4 wp = pow(w,vec4(2.2)); float pp = pow(pave,2.2); s = dot(wp,vec4(1.))+pp; wp /= s; pp /= s;
@@ -115,21 +117,20 @@ const ROUGHNESS: Partial<Record<Surface, number>> = { plaster: 0.92, stone: 0.86
 
 export class Surfaces {
   readonly material = {} as Record<Surface, THREE.MeshStandardMaterial>;
-  /** Ground kinds of the loaded area, one texel per 2 m cell. */
+  /** Ground kinds round the player, one texel per 2 m cell. It repeats every COVER_SIZE metres, and each tile writes over the one that lay there before. */
   readonly cover: THREE.DataTexture;
-  private readonly area: THREE.Vector4;
 
-  constructor(assets: Assets, x0: number, y0: number, x1: number, y1: number) {
-    const t = assets.tex, w = (x1 - x0) / COVER_CELL, h = (y1 - y0) / COVER_CELL;
-    this.cover = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h, THREE.RGBAFormat);
+  constructor(assets: Assets) {
+    const t = assets.tex, w = COVER_SIZE / COVER_CELL;
+    this.cover = new THREE.DataTexture(new Uint8Array(w * w * 4), w, w, THREE.RGBAFormat);
+    this.cover.wrapS = this.cover.wrapT = THREE.RepeatWrapping;
     this.cover.magFilter = this.cover.minFilter = THREE.LinearFilter;
-    this.area = new THREE.Vector4(x0, y0, x1 - x0, y1 - y0);
     const shared: Uniforms = { tPlaster: { value: t.plaster }, tStone: { value: t.stone }, tWear: { value: t.wear } };
     const more: Partial<Record<Surface, Uniforms>> = {
       roof: { tColor: { value: t.roof_c }, tBump: { value: t.roof_n } }, wood: { tColor: { value: t.wood_c } }, hedge: { tColor: { value: t.lawn_c }, tBump: { value: t.lawn_n } },
       asphalt: { tColor: { value: t.asphalt_c }, tBump: { value: t.asphalt_n } },
       paving: { tPalette: { value: palette() }, tBrick: { value: t.brick } },
-      ground: { tCover: { value: this.cover }, uCover: { value: this.area }, tLawn: { value: t.lawn_c }, tDry: { value: t.dry_c }, tSoil: { value: t.soil_c }, tSand: { value: t.sand_c }, tBump: { value: t.lawn_n } },
+      ground: { tCover: { value: this.cover }, tLawn: { value: t.lawn_c }, tDry: { value: t.dry_c }, tSoil: { value: t.soil_c }, tSand: { value: t.sand_c }, tBump: { value: t.lawn_n } },
     };
     for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, { ...shared, ...more[name] });
     for (const k of ['mark', 'path', 'paving'] as const) { const m = this.material[k]; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
@@ -139,10 +140,9 @@ export class Surfaces {
 
   /** Copy one tile's ground kinds (which carry a border of one cell) into the shared picture. */
   setCover(x0: number, y0: number, n: number, rgba: Uint8Array) {
-    const { width: W, height: H, data } = this.cover.image as unknown as { width: number; height: number; data: Uint8Array }, i0 = (x0 - this.area.x) / COVER_CELL, j0 = (y0 - this.area.y) / COVER_CELL;
+    const W = COVER_SIZE / COVER_CELL, data = this.cover.image.data as Uint8Array, i0 = x0 / COVER_CELL, j0 = y0 / COVER_CELL;
     for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
-      const x = i0 + i - 1, y = j0 + j - 1;
-      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const x = (((i0 + i - 1) % W) + W) % W, y = (((j0 + j - 1) % W) + W) % W;
       for (let k = 0; k < 4; k++) data[(y * W + x) * 4 + k] = rgba[(j * n + i) * 4 + k];
     }
     this.cover.needsUpdate = true;
@@ -165,7 +165,7 @@ function palette(): THREE.DataTexture {
 
 function surface(name: string, body: string, roughness: number, uniforms: Uniforms): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
-  const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => (k === 'uCover' ? 'uniform vec4 uCover;' : `uniform sampler2D ${k};`)).join('\n');
+  const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => `uniform sampler2D ${k};`).join('\n');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = 'varying vec3 vPlace; varying vec3 vFace;\n' + s.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>

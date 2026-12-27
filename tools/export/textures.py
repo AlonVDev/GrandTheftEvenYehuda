@@ -8,7 +8,7 @@ from PIL import Image
 WC = sys.argv[1]
 EY, EXT = f"{WC}/www/tex/ey", f"{WC}/src/ext/tex"
 LIST = {  # name: (file, desktop size, quality)
-    "asphalt_c": (f"{EY}/asph4_c.jpg", 1024, 80), "asphalt_n": (f"{EY}/asph4_n.jpg", 1024, 80), "curb_c": (f"{EY}/curb4_c.jpg", 512, 80),
+    "asphalt_c": (f"{EY}/asph4_c.jpg", 1024, 80), "asphalt_n": (f"{EY}/asph4_n.jpg", 1024, 80),
     "roof_c": (f"{EY}/roof3_diff.jpg", 1024, 80), "roof_n": (f"{EY}/roof3_nor.jpg", 1024, 80), "shutter_c": (f"{EY}/shut3_diff.jpg", 512, 80),
     "plaster": (f"{EY}/wx_pl.jpg", 1024, 75), "stone": (f"{EY}/wx_st.jpg", 1024, 75), "wear": (f"{EY}/wx_we.jpg", 1024, 75), "wood_c": (f"{EY}/slat3_diff.jpg", 512, 80),
     "brick": (f"{EY}/pv_face.jpg", 512, 80), "lawn_c": (f"{EY}/hd/lawn_c.jpg", 1024, 78), "lawn_n": (f"{EY}/hd/lawn_n.jpg", 1024, 72), "dry_c": (f"{EY}/hd/dry_c.jpg", 1024, 78),

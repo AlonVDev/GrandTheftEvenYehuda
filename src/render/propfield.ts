@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ITEM } from '../world/build/mesh.ts';
 
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
-interface Model { name: string; levels: Level[][]; meshes: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[] }
+interface Model { name: string; levels: Level[][]; meshes: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
 
 const STEP = 1, TURN = 0.05, NEAR = 28;
 
@@ -16,14 +16,19 @@ export class PropField {
   private readonly lastAt = new THREE.Vector3(Infinity, 0, 0);
   private readonly lastLook = new THREE.Vector3();
   private dirty = true;
+  /** Distance of the object looked at last. */
+  private d = 0;
+  private readonly front: number[] = [];
+  private readonly back: number[] = [];
 
-  constructor(private readonly scene: THREE.Scene) {}
+  /** Objects farther than `shade` metres are outside the near shadow map and are not drawn into it. */
+  constructor(private readonly scene: THREE.Scene, private readonly shade: number) {}
 
   /** `levels[i]` lists the parts drawn together at level i, nearest level first. */
   define(name: string, levels: Level[][]) {
     let size = 1;
     for (const l of levels) for (const p of l) { p.geometry.computeBoundingSphere(); const s = p.geometry.boundingSphere!; size = Math.max(size, s.center.length() + s.radius); }
-    this.models.set(name, { name, levels, meshes: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: new Map(), count: levels.map(() => 0) });
+    this.models.set(name, { name, levels, meshes: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: new Map(), count: levels.map(() => 0), near: levels.map(() => 0) });
   }
 
   has(name: string) { return this.models.has(name); }
@@ -41,14 +46,14 @@ export class PropField {
   }
 
   private pick(m: Model, p: THREE.Vector3) {
-    m.count.fill(0);
-    for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) if (this.level(m, l, i, p) >= 0) m.count[this.level(m, l, i, p)]++;
+    m.count.fill(0); m.near.fill(0);
+    for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) { const k = this.level(m, l, i, p); if (k >= 0) { m.count[k]++; if (this.d < this.shade) m.near[k]++; } }
     m.levels.forEach((parts, k) => { if (m.count[k] > (m.meshes[k][0]?.instanceMatrix.count ?? 0)) this.grow(m, k, parts, m.count[k]); });
-    m.count.fill(0);
+    const front = this.front, back = this.back; m.levels.forEach((_, k) => { front[k] = 0; back[k] = m.near[k]; });
     for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) {
       const k = this.level(m, l, i, p);
       if (k < 0) continue;
-      const n = m.count[k]++;
+      const n = this.d < this.shade ? front[k]++ : back[k]++;
       for (const mesh of m.meshes[k]) this.write(mesh, n, l, i);
     }
     m.meshes.forEach((list, k) => {
@@ -62,7 +67,7 @@ export class PropField {
   }
 
   private level(m: Model, l: Float32Array, i: number, p: THREE.Vector3): number {
-    const dx = l[i] - p.x, dy = l[i + 1] - p.y, dz = l[i + 2] - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const dx = l[i] - p.x, dy = l[i + 1] - p.y, dz = l[i + 2] - p.z, d = (this.d = Math.sqrt(dx * dx + dy * dy + dz * dz));
     if (d > m.reach) return -1;
     if (d > NEAR + m.size) {
       this.sphere.center.set(l[i], l[i + 1], l[i + 2]); this.sphere.radius = m.size * Math.max(l[i + 4], l[i + 5]) + STEP + d * TURN * 1.3;
@@ -90,6 +95,7 @@ export class PropField {
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
       mesh.name = m.name; mesh.frustumCulled = false; mesh.castShadow = p.shadow; mesh.receiveShadow = true; mesh.userData.tint = p.tint;
+      if (p.shadow) { mesh.onBeforeShadow = () => { mesh.count = m.near[k]; }; mesh.onAfterShadow = () => { mesh.count = m.count[k]; }; }
       this.scene.add(mesh);
       return mesh;
     });
