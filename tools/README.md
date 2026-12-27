@@ -19,13 +19,24 @@ Tests: `.venv/bin/pytest tools`.
   machine, whose disk is deleted. Tiles from the backup are used first.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
 
+## map_page.py: data of the /map page
+
+    python3 tools/map_page.py photos <folder with ortho/>   after each day's download
+    python3 tools/map_page.py town                          after a change in data/in/
+
+- `photos` writes which tiles are saved (src/map/data/photos.json, in git) and copies the
+  photos, with smaller joined ones for zooming out, to public/map/photos/ (not in git).
+  A build on a machine that has that folder includes the photos: publish it to a private
+  site only. Without the folder the page shows blue squares instead.
+- `town` packs the border, buildings, streets, plots, walls and trees into town.json.
+
 ## The game's commands
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | play on this computer, reloads on every save |
 | `npm run check` | types, unit tests, map data against its schema, lint, download size |
-| `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages |
+| `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages, and the /map page (`-- map`) |
 | `npm run shot -- street` | the game beside White City's picture, in out/. Places: data/config/places.json. The White City pictures are in out/reference/, not in git |
 | `npm run perf -- street` | draw calls, triangles, download and frame time beside the saved numbers; `--save` keeps the new ones |
 | `npm run map` | the whole map build, from data/in/ to public/map/ |

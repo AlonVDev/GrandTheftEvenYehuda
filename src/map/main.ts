@@ -1,0 +1,105 @@
+// The data map page (/map): the play area, which satellite photos are saved, and the map data.
+// The photos themselves show only where public/map/photos/ is served, which must be a private site.
+import { CREDITS, type Lang } from '../ui/text.ts';
+import { MAP_TEXT, type MapKey } from '../ui/text.map.ts';
+import { type GameSquares, type Photos, type Town, load } from './data.ts';
+import photosUrl from './data/photos.json?url';
+import townUrl from './data/town.json?url';
+import { lonLatToTile, toLonLat } from './geo.ts';
+import { listen } from './input.ts';
+import { COLOUR, View } from './view.ts';
+
+const LANG_KEY = 'gtey-lang';
+const COUNTED = ['buildings', 'plots', 'walls', 'trees', 'crossings', 'objects'] as const;
+const SWITCHES: MapKey[] = ['photos', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
+const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text });
+
+let lang: Lang = (new URLSearchParams(location.search).get('lang') ?? localStorage.getItem(LANG_KEY)) === 'en' ? 'en' : 'he';
+let view: View | null = null, point: [number, number] | null = null;
+const say = (k: MapKey, ...values: string[]) => values.reduce((s, v, i) => s.replace(`{${i}}`, v), MAP_TEXT[lang][k]);
+const number = (n: number) => n.toLocaleString(lang);
+
+function write() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.title = say('title');
+  for (const e of document.querySelectorAll<HTMLElement>('[data-text]')) e.textContent = say(e.dataset.text as MapKey);
+  for (const e of document.querySelectorAll<HTMLElement>('[data-label]')) { e.ariaLabel = say(e.dataset.label as MapKey); e.title = e.id === 'map' ? '' : e.ariaLabel; }
+  if (!view) return;
+  const { rows, newest } = view.photos, all = rows.length * rows[0].length, saved = rows.join('').replaceAll('0', '').length;
+  el('saved').textContent = say('saved', number(saved), number(all));
+  el('bar').style.width = `${(saved / all) * 100}%`;
+  el('newest').textContent = newest ? say('newest', new Date(newest).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { timeZone: 'UTC' })) : '';
+  facts(view);
+}
+
+function facts(v: View) {
+  el('picked').hidden = !point;
+  el('tip').hidden = !!point;
+  if (!point) return;
+  const { photo, square } = v.picked, [lon, lat] = toLonLat(...point), { zoom, x0, y0, rows } = v.photos;
+  const lines: [string, string][] = [[say('photo'), say(!photo ? 'photo_outside' : rows[photo[1]][photo[0]] === '1' ? 'photo_yes' : 'photo_no')]];
+  if (photo) lines.push([say('photo_name'), `${zoom}/${x0 + photo[0]}/${y0 + photo[1]}.jpg`]);
+  if (photo) for (const id of COUNTED) { const n = v.count(id); if (n) lines.push([say(id), number(n)]); }
+  if (square) lines.push([say('square'), `${say(v.squares!.tiles.some(([i, j]) => i === square[0] && j === square[1]) ? 'square_yes' : 'square_no')} (${square.join(', ')})`]);
+  lines.push([say('place'), `${lat.toFixed(5)}, ${lon.toFixed(5)}`]);
+  el('facts').replaceChildren(...lines.flatMap(([k, t]) => [make('dt', k), Object.assign(make('dd', t), { dir: 'auto' })]));
+}
+
+function pick(v: View, px: number, py: number) {
+  point = v.toMap(px, py);
+  const { x0, y0, zoom, rows } = v.photos, [tx, ty] = lonLatToTile(...toLonLat(...point), zoom), i = Math.floor(tx) - x0, j = Math.floor(ty) - y0;
+  const size = v.squares?.size;
+  v.picked = { photo: rows[j]?.[i] ? [i, j] : null, square: size ? [Math.floor(point[0] / size), Math.floor(point[1] / size)] : null };
+  fold(true);
+  facts(v);
+  el('panel').scrollTop = 0;
+  const p = el('panel').getBoundingClientRect();
+  if (p.top > 60 && py > p.top) v.move(0, p.top / 2 - py); // a phone's panel covers the bottom: bring the square above it
+  v.redraw();
+}
+
+function fold(open: boolean) { el('panel').classList.toggle('folded', !open); el('fold').ariaExpanded = String(open); }
+
+function switches(v: View) {
+  for (const id of SWITCHES) {
+    const label = make('label'), box = document.createElement('input'), chip = make('i'), name = make('span');
+    box.type = 'checkbox'; box.checked = v.on.has(id); box.name = id;
+    box.onchange = () => { if (box.checked) v.on.add(id); else v.on.delete(id); v.redraw(); };
+    chip.style.background = COLOUR[id]; name.dataset.text = id;
+    label.append(box, chip, name);
+    el('layers').append(label);
+  }
+}
+
+function fit(v: View) {
+  const p = el('panel').getBoundingClientRect(), beside = p.width < innerWidth * 0.6;
+  v.cover = { left: beside && p.left < innerWidth / 2 ? p.right : 0, right: beside && p.left >= innerWidth / 2 ? innerWidth - p.left : 0, bottom: beside ? 0 : innerHeight - p.top };
+  v.fit();
+}
+
+el('credits').replaceChildren(...['Satellite photo coverage: aerial photo by the Survey of Israel / GovMap.', ...CREDITS.slice(0, 2), CREDITS[4]].map((c) => make('p', c)));
+el('fold').onclick = () => fold(el('panel').classList.contains('folded'));
+el('lang').onclick = () => { lang = lang === 'he' ? 'en' : 'he'; localStorage.setItem(LANG_KEY, lang); write(); if (view) fit(view); };
+fold(!matchMedia('(max-width: 640px)').matches);
+write();
+try {
+  const [town, photos] = await Promise.all([load<Town>(townUrl, 'layers'), load<Photos>(photosUrl, 'rows')]);
+  const v = (view = new View(el<HTMLCanvasElement>('map'), town, photos));
+  switches(v);
+  write();
+  fit(v);
+  listen(v, (x, y) => pick(v, x, y));
+  el('in').onclick = () => v.zoom(1.6);
+  el('out').onclick = () => v.zoom(1 / 1.6);
+  el('fit').onclick = () => fit(v);
+  addEventListener('resize', () => v.redraw());
+  // The game's own list of squares, so this page is right as soon as the game is published.
+  v.squares = await load<GameSquares>(`${import.meta.env.BASE_URL}world/index.json`, 'tiles');
+  v.redraw();
+} catch (e) {
+  console.error(e);
+  el('failed').textContent = say('failed');
+  el('failed').hidden = false;
+}
