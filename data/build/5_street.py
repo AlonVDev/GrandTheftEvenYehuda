@@ -146,8 +146,11 @@ def main():
     none = sum(q is not None and q[1][5] == 2 for q in changed.values())
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)
     solid = union([walk] + stairs + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates])
-    plants, cut = details.with_room(lay["plants"], Cells(solid, 12))
+    taken = Cells(solid, 12)
+    plants, cut = details.with_room(lay["plants"], taken)
+    plants, aside, none_left = details.behind_walls(plants, F, [poly([b["ring"]]) for b in B])
+    plants, again = details.with_room(plants, taken)
     step_out("5_street", {"crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
                           "paths": [rings(q) for q in pieces(walk, 0.2)], "wires": details.cables(lay["poles"], lay["spans"], B, Cells(asphalt), T),
                           "plants": plants, "doors": changed, "steps": [rings(q) for s in stairs for q in pieces(s)], "cracks": details.stand_apart(d["wc"]["details"]["cracks"], Cells(asphalt.difference(pit)), [c[:2] for c in used])})
-    return f"{len(used)} crossings, {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut} stood in a wall or on a path), {on_road} wall bays were on a road, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"
+    return f"{len(used)} crossings, {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut + again + none_left} had no room, {aside} moved or cut to stay behind their wall), {on_road} wall bays were on a road, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"

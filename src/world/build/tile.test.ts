@@ -80,3 +80,19 @@ test('no front door stands over a window', () => {
   const bad = tiles.flatMap(({ t }) => t.buildings).filter((b) => b.door && b.openings.some(([e, at, y, w, h]) => e === b.door![0] && +y - +h / 2 < 2.1 && Math.abs(+at - b.door![1]) < +w / 2 + 0.45));
   assert.deepEqual(bad.map((b) => b.id), []);
 });
+
+test('the leaves of a bush stay on their side of a garden wall', () => {
+  const bad: string[] = [];
+  for (const { t } of tiles) {
+    const items = new Items(), walls = t.fences.flatMap((f) => f.pts.slice(1).map((b, i) => [f.pts[i], b]));
+    plants(t, items);
+    const l = items.lists.get('bush') ?? [];
+    for (let i = 0; i < l.length; i += ITEM) {
+      // Three.js frame, and the shortest leaves reach 1.17 times the width from the stem
+      const x = l[i], y = -l[i + 2], reach = l[i + 4] * 1.17;
+      const d = Math.min(...walls.map(([a, b]) => { const ux = b[0] - a[0], uy = b[1] - a[1], k = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1))); return Math.hypot(a[0] + ux * k - x, a[1] + uy * k - y); }));
+      if (d < reach) bad.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});

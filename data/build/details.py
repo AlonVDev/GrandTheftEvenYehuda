@@ -1,16 +1,21 @@
 """White City's garden plants, parts on house walls, power poles and road cracks (data/in/wc/details.json), fitted to our streets and houses."""
 import base64
+import json
 import math
+import os
+import struct
 
 import numpy as np
-from common import poly, read
+from common import ROOT, poly, read
 from scipy.spatial import cKDTree
-from shapely import contains_xy, points
+from shapely import contains_xy, distance, get_coordinates, line_interpolate_point, line_locate_point, points
 from shapely.geometry import LineString
 from shapely.strtree import STRtree
 
 NEAR = 1.7  # metres from a wall within which a plant belongs to the house
 SMALL = 49  # plants from this row on are modelled ones, not bushes
+ASIDE, LEAST = 0.5, 0.6  # a plant whose leaves reach through a garden wall moves this many metres at most, then it is cut down to this share at least
+WALL = 0.16  # half a garden wall with its coping
 CABLE_REACH, CABLES = 26, 2
 SPAN = 62  # metres: a line is not drawn longer than this when a pole between is gone
 
@@ -60,6 +65,58 @@ def with_room(plants, taken):
     out = np.ones(len(A), bool)
     out[taken.tree.query(points(A[:, :2]), predicate="dwithin", distance=R)[0]] = False
     return A[out].round(3).tolist(), int((~out).sum())
+
+
+def leaf_reach():
+    """Per row of plants.json: metres from the stem to the farthest leaf of the model at size one."""
+    with open(os.path.join(ROOT, "public/props/extra.glb"), "rb") as f:
+        raw = f.read()
+    g, reach = json.loads(raw[20:20 + struct.unpack("<I", raw[12:16])[0]]), {}
+    for n in g["nodes"]:
+        kind, name = n["name"].split("~")[0].partition("_")[::2] if "mesh" in n else ("", "")
+        if kind not in ("coat", "plant"):
+            continue
+        for p in g["meshes"][n["mesh"]]["primitives"]:
+            a = g["accessors"][p["attributes"]["POSITION"]]
+            unit = {5120: 127, 5122: 32767}[a["componentType"]] if a.get("normalized") else 1
+            s, t = n.get("scale", (1, 1, 1)), n.get("translation", (0, 0, 0))
+            reach[name] = max([reach.get(name, 0)] + [abs(a[k][i] / unit * s[i] + t[i]) for k in ("min", "max") for i in (0, 2)])
+    return np.array([reach[r["kind"]] for r in read("data/facts/plants.json")])
+
+
+def behind_walls(plants, fences, houses):
+    """Plants whose leaves would show on the other side of a garden wall move away from it, and are cut smaller when that is not enough.
+
+    Returns the plants, how many moved or were cut, and how many had no room at all."""
+    A, reach = np.array(plants), leaf_reach()
+    lines = np.array([LineString([p[:2] for p in f["pts"]]) for f in fences if len(f["pts"]) > 1])
+    tree, inside = STRtree(lines), STRtree(houses)
+    R, start = reach[A[:, 5].astype(int)] * A[:, 3] / 100 + WALL, A[:, :2].copy()
+
+    def nearest(k):
+        at = points(A[k, :2])
+        i, j = tree.query_nearest(at, all_matches=False)
+        assert len(i) == len(k)
+        foot = get_coordinates(line_interpolate_point(lines[j], line_locate_point(lines[j], at)))
+        return distance(at, lines[j]), foot
+
+    k = np.arange(len(A))
+    for _ in range(4):
+        d, foot = nearest(k)
+        k, d, foot = k[d < R[k]], d[d < R[k]], foot[d < R[k]]
+        way = (A[k, :2] - foot) / np.maximum(d, 0.01)[:, None]
+        to = A[k, :2] + way * np.minimum(R[k] - d, 0.25)[:, None]
+        off = to - start[k]
+        far = np.maximum(np.hypot(*off.T) / ASIDE, 1)[:, None]
+        to = start[k] + off / far
+        free = np.ones(len(k), bool)
+        free[inside.query(points(to), predicate="dwithin", distance=0.3)[0]] = False
+        A[k[free], :2] = to[free]
+    d, _ = nearest(np.arange(len(A)))
+    share = np.minimum(1, (d - WALL) / (R - WALL))
+    A[:, 3], A[:, 4] = A[:, 3] * share, A[:, 4] * np.sqrt(np.maximum(share, 0))
+    keep, changed = share >= LEAST, (share < 1) | (A[:, :2] != start).any(1)
+    return A[keep].round(3).tolist(), int((changed & keep).sum()), int((~keep).sum())
 
 
 def fit_poles(spans, standing):
