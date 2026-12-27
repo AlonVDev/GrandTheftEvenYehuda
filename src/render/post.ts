@@ -8,19 +8,20 @@ const DEPTH = /* glsl */ `
 uniform sampler2D tDepth; uniform vec4 lens; varying vec2 vUv;
 // lens: tan of half the view width and height, near, far
 float far(vec2 u){ float d = texture2D(tDepth,u).r; return lens.z*lens.w/(lens.w-d*(lens.w-lens.z)); }
-vec3 place(vec2 u){ float z = far(u); return vec3((u*2.-1.)*lens.xy*z,-z); }
+// A depth is only true at the middle of its pixel: anywhere else a slanted wall gets false steps, seen as stripes.
+vec3 place(vec2 u){ u = (floor(u*vec2(textureSize(tDepth,0)))+.5)/vec2(textureSize(tDepth,0)); float z = far(u); return vec3((u*2.-1.)*lens.xy*z,-z); }
 `;
 const SHADE = (samples: number) => DEPTH + /* glsl */ `
 uniform vec2 texel;
 void main(){
-  vec3 p = place(vUv); if(-p.z > 160.){ gl_FragColor = vec4(1.); return; }
-  vec3 r = place(vUv+vec2(texel.x,0.))-p, l = p-place(vUv-vec2(texel.x,0.)), u = place(vUv+vec2(0.,texel.y))-p, d = p-place(vUv-vec2(0.,texel.y));
+  vec2 at = vUv+texel*.01; vec3 p = place(at); if(-p.z > 160.){ gl_FragColor = vec4(1.); return; }
+  vec3 r = place(at+vec2(texel.x,0.))-p, l = p-place(at-vec2(texel.x,0.)), u = place(at+vec2(0.,texel.y))-p, d = p-place(at-vec2(0.,texel.y));
   vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
   float turn = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, sum = 0.;
   float reach = 1.5, px = min(reach/(-p.z*lens.y*2.), .22);
   for(int i = 0; i < ${samples}; i++){
     float k = (float(i)+.5)/${samples}., a = turn+float(i)*2.399963; vec2 o = vec2(cos(a)*lens.y/lens.x,sin(a))*px*k;
-    vec3 v = place(vUv+o)-p; float vv = dot(v,v), vn = dot(v,n)-.012+p.z*.0009;
+    vec3 v = place(at+o)-p; float vv = dot(v,v), vn = dot(v,n)-.012+p.z*.0009;
     sum += max(vn,0.)/(vv+.05)*smoothstep(reach*reach*1.6,0.,vv)*(.35+k);
   }
   gl_FragColor = vec4(vec3(mix(clamp(1.-sum*${(2.1 / samples).toFixed(4)},0.,1.),1.,smoothstep(90.,160.,-p.z))),1.);
