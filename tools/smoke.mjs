@@ -25,7 +25,8 @@ const vanished = () => {
 
 /** Goes to the far end of the town, where new tiles must load and the old ones go, and runs against the border there. */
 const border = async ([x, y, dx, dy]) => {
-  const t = window.__test, before = [...t.town.tiles.keys()];
+  const t = window.__test, before = [...t.town.tiles.keys()], real = t.renderer.render;
+  t.renderer.render = () => {};
   t.tiles.around(x, y);
   for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
   const loaded = t.tiles.complete;
@@ -33,6 +34,7 @@ const border = async ([x, y, dx, dy]) => {
   t.view.yaw = Math.atan2(-dx, dy);
   let least = Infinity;
   for (let i = 0; i < 300; i++) { t.frame(1 / 60, { moveY: 1, run: true }); least = Math.min(least, t.world.toEdge(t.me.position.x, -t.me.position.z)); }
+  t.renderer.render = real;
   return { loaded, kept: before.filter((k) => t.town.tiles.has(k)).length, least, stands: t.me.position.y > 0 };
 };
 
