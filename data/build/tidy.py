@@ -66,7 +66,6 @@ def doors(buildings, fences, asphalt, sidewalk, poles, roads, T):
     lines = [LineString([p[:2] for p in f["pts"]]) for f in fences] + [Point(p[:2]).buffer(0.35) for p in poles] + roads
     tree, out, ground = STRtree(lines), {}, []
 
-    prepared = None
     def patch(x, y, nx, ny, u0, u1, d0, d1):
         return Polygon([(x + nx * d - ny * u, y + ny * d + nx * u) for u, d in ((u0, d0), (u1, d0), (u1, d1), (u0, d1))])
 
