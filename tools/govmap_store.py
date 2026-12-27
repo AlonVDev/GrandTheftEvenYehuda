@@ -1,13 +1,12 @@
 """Files of the GovMap download: tiles, the page's own scripts, and the request log.
 
-Everything lives in data/raw/govmap/, which is not in git. The tile layout
+Everything lives in one folder outside git (see --store). The tile layout
 (ortho/<layer>/<zoom>/<x>/<y>.jpg) is the one Grand Even Yehuda used, so its old
 tiles can be copied in as they are.
 """
 import hashlib
 import json
 import re
-import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,14 +27,20 @@ def hide_token(text: str) -> str:
 class Store:
     def __init__(self, root: Path):
         self.root = root
-        self.log_path = root / "requests.jsonl"
         root.mkdir(parents=True, exist_ok=True)
+        # Kept in memory: asking a network folder about 11,000 files is slow.
+        self._tiles = {str(path) for path in root.glob("ortho/*/*/*/*.jpg")}
+
+    @property
+    def log_path(self) -> Path:
+        """One log per day (UTC), because GovMap's limit is per day."""
+        return self.root / "requests" / f"{datetime.now(timezone.utc).date()}.jsonl"
 
     def tile_path(self, layer: str, zoom: int, tile: Tile) -> Path:
         return self.root / "ortho" / layer / str(zoom) / str(tile[0]) / f"{tile[1]}.jpg"
 
     def has_tile(self, layer: str, zoom: int, tile: Tile) -> bool:
-        return self.tile_path(layer, zoom, tile).exists()
+        return str(self.tile_path(layer, zoom, tile)) in self._tiles
 
     def path_for(self, url: str) -> Path | None:
         """Where the answer to this address is kept, or None if it must not be kept."""
@@ -66,34 +71,20 @@ class Store:
         partial = path.with_suffix(".part")
         partial.write_bytes(body)
         partial.replace(path)
-        if not is_tile:
+        if is_tile:
+            self._tiles.add(str(path))
+        else:
             path.with_suffix(".type").write_text(content_type)
         return True
 
     def log(self, url: str, status: int | str) -> None:
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self.log_path.parent.mkdir(exist_ok=True)
         with self.log_path.open("a") as log:
             log.write(json.dumps({"at": now, "status": status, "url": hide_token(url)[:200]}) + "\n")
 
     def requests_today(self) -> int:
         if not self.log_path.exists():
             return 0
-        today = datetime.now(timezone.utc).date().isoformat()
         with self.log_path.open() as log:
-            return sum(json.loads(line)["at"].startswith(today) for line in log)
-
-
-def copy_new_files(source: Path, target: Path) -> int:
-    """Copy what the target lacks, and the request log when the source's is longer."""
-    copied = 0
-    for path in sorted(source.rglob("*")):
-        if not path.is_file() or path.suffix == ".part":
-            continue
-        goal = target / path.relative_to(source)
-        grown_log = path.suffix == ".jsonl" and goal.exists() and path.stat().st_size > goal.stat().st_size
-        if goal.exists() and not grown_log:
-            continue
-        goal.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path, goal)
-        copied += 1
-    return copied
+            return sum(1 for _ in log)

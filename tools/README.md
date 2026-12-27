@@ -7,7 +7,7 @@ Tests: `.venv/bin/pytest tools`.
 ## govmap_aerial.py: GovMap's aerial photo
 
     .venv/bin/python tools/govmap_aerial.py plan council_street
-    .venv/bin/python tools/govmap_aerial.py fetch council_street --backup <private folder>
+    .venv/bin/python tools/govmap_aerial.py fetch council_street
     .venv/bin/python tools/govmap_aerial.py picture council_street
 
 - An area is a name from `govmap_areas.json`, or `south,west,north,east` in degrees.
@@ -15,9 +15,21 @@ Tests: `.venv/bin/pytest tools`.
   answer stops it. Run the same command again to go on: nothing is fetched twice.
 - It opens the old game's developer page, because the token was issued for that site
   and is built into that page. The page has to stay online. No token is needed here.
-- Tiles go to `data/raw/govmap/`, which is not in git. Always give `--backup` on a cloud
-  machine, whose disk is deleted. Tiles from the backup are used first.
+- Tiles go to `data/raw/govmap/`, which is not in git. A cloud machine's disk is deleted,
+  so there give the project's shared folder: `--store /mnt/project-files/govmap-backup`.
+- It starts at the town centre and works outwards. Run only one download at a time.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
+
+## map_page.py: data of the /map page
+
+    python3 tools/map_page.py photos <folder with ortho/>   after each day's download
+    python3 tools/map_page.py town                          after a change in data/in/
+
+- `photos` writes which tiles are saved (src/map/data/photos.json, in git) and copies the
+  photos, with smaller joined ones for zooming out, to public/map/photos/. Commit
+  both together, one commit per batch. The game never loads that folder. Without it the
+  page shows blue squares.
+- `town` packs the border, buildings, streets, plots, walls and trees into town.json.
 
 ## The game's commands
 
@@ -25,7 +37,7 @@ Tests: `.venv/bin/pytest tools`.
 |---|---|
 | `npm run dev` | play on this computer, reloads on every save |
 | `npm run check` | types, unit tests, map data against its schema, lint, download size |
-| `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages |
+| `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages, and the /map page (`-- map`) |
 | `npm run shot -- street` | the game beside White City's picture, in out/. Places: data/config/places.json. The White City pictures are in out/reference/, not in git |
 | `npm run perf -- street` | draw calls, triangles, download and frame time beside the saved numbers; `--save` keeps the new ones |
 | `npm run map` | the whole map build, from data/in/ to public/world/, in about two minutes. The result is not in git: run it once after cloning and whenever data/ changed |

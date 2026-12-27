@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 
 from playwright.async_api import Request, Route, async_playwright
 
-from govmap_geo import TILE_PIXELS, Tile, best_view, tile_to_itm
+from govmap_geo import TILE_PIXELS, Tile, tile_to_itm, view_of
 from govmap_store import TILE_URL, Store, hide_token
 
 MAP_PAGE = "https://alonvdev.github.io/GrandEvenYehuda/dev/govmap.html"
@@ -196,7 +196,7 @@ async def _visit(page, queue: PoliteQueue, store: Store, tiles: list[Tile], zoom
         report(len(tiles) - len(missing) - len(unavailable), queue)
         if not missing:
             break
-        left, top = best_view(set(missing), missing[0], VIEW_TILES)
+        left, top = view_of(missing[0], VIEW_TILES)
         x, y = tile_to_itm(left + VIEW_TILES / 2, top + VIEW_TILES / 2, zoom)
         saved_before = queue.saved_tiles
         target = {"x": round(x, 2), "y": round(y, 2), "level": zoom - LEVEL_BELOW_ZOOM, "marker": False}

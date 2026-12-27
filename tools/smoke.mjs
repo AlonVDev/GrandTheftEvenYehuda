@@ -1,4 +1,4 @@
-// npm run smoke: builds the game as it is published and plays it on a desktop, a strong phone and a plain phone: start, walk, drive, language, trees. One size: npm run smoke -- phone
+// npm run smoke: builds the game as it is published and plays it on a desktop, a strong phone and a plain phone: start, walk, drive, language, trees. Also opens the /map page. One part: npm run smoke -- phone (or desktop, strong, map)
 import { browser, open, serve } from './lib/page.mjs';
 
 const wanted = (list) => list.filter(([, ok]) => !ok).map(([what, , got]) => `${what}: ${got}`);
@@ -74,7 +74,33 @@ async function play(b, url, size) {
   } finally { await g.close(); }
 }
 
+/** The /map page without the satellite photos, as a public site would serve it, and with them. */
+async function map(b, url) {
+  const bad = [];
+  for (const photos of [false, true]) {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await ctx.newPage(), errors = [];
+    let asked = 0;
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8Dwn4EIwDiqkL4KAcT9BRHn7jFGAAAAAElFTkSuQmCC', 'base64');
+    await page.route('**/map/photos/**', (r) => { asked++; return photos ? r.fulfill({ contentType: 'image/png', body: pixel }) : r.fulfill({ status: 404, body: '' }); });
+    try {
+      await page.goto(`${url}map/?lang=he`);
+      await page.waitForFunction(() => document.querySelectorAll('#layers input').length > 8 && /\d/.test(document.getElementById('saved').textContent), null, { timeout: 30000 });
+      await page.waitForTimeout(800);
+      const shades = await page.evaluate(() => { const c = document.getElementById('map'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
+      await page.touchscreen.tap(200, 380);
+      const ui = await page.evaluate(() => ({ dir: document.documentElement.dir, facts: document.querySelectorAll('#facts dt').length, failed: !document.getElementById('failed').hidden }));
+      await page.click('#lang');
+      const en = await page.evaluate(() => document.documentElement.dir + document.querySelector('h1').textContent);
+      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
+    } finally { await ctx.close(); }
+  }
+  console.log(`${bad.length ? 'FAIL' : 'PASS'} map page`);
+  for (const l of bad) console.log('  ' + l);
+  return !bad.length;
+}
+
 const server = await serve(true), b = await browser();
 let ok = false;
-try { ok = (await Promise.all((process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone']).map((s) => play(b, server.url, s).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })))).every(Boolean); } finally { await b.close(); await server.close(); }
+try { ok = (await Promise.all((process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map']).map((s) => (s === 'map' ? map(b, server.url) : play(b, server.url, s)).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })))).every(Boolean); } finally { await b.close(); await server.close(); }
 process.exit(ok ? 0 : 1);

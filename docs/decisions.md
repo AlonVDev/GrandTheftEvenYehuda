@@ -32,6 +32,8 @@ One line each. Replace a line when it changes; git keeps the history.
   frame rate stays low (session, 2026-12-26).
 - Looks come first: a saving that a player can see is not a saving (Alon, 2026-12-26).
 - GitHub Pages publishes every push to main after `npm run check` (session, 2026-12-26).
+- GovMap's aerial tiles are in git for the /map page only, not for the game. Alon makes the
+  repository private after the running work is finished (Alon, 2026-12-27).
 - The whole town is built from both maps: White City's streets, houses, trees and street
   objects, moved and trimmed with GEY's houses and plots (Alon, 2026-12-27).
 - Beyond the border there are only land and roads, no houses, and the player stops at the

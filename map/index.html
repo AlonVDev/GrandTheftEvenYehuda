@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12181d">
+  <title>מפת הנתונים · אבן יהודה</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2312181d'/><path d='M7 25V11l9-5 9 6v13z' fill='none' stroke='%23f0a93b' stroke-width='3'/></svg>">
+  <link rel="stylesheet" href="/src/map/style.css">
+</head>
+<body>
+  <canvas id="map" tabindex="0" data-label="map_label"></canvas>
+  <aside id="panel">
+    <header>
+      <h1 data-text="title"></h1>
+      <button id="fold" aria-expanded="true" aria-controls="body" data-label="fold"></button>
+    </header>
+    <div id="body">
+      <section>
+        <p id="saved"></p>
+        <div class="track"><i id="bar"></i></div>
+        <small id="newest"></small>
+      </section>
+      <fieldset id="layers"><legend data-text="show"></legend></fieldset>
+      <section id="picked" hidden><h2 data-text="picked"></h2><dl id="facts"></dl></section>
+      <p id="tip" data-text="tip"></p>
+      <footer>
+        <button id="lang" data-text="language"></button>
+        <details><summary data-text="credits"></summary><div id="credits" dir="ltr"></div></details>
+      </footer>
+    </div>
+  </aside>
+  <div id="zoom" dir="ltr">
+    <button id="in" data-label="zoom_in">+</button><button id="out" data-label="zoom_out">−</button><button id="fit" data-label="fit">⤢</button>
+  </div>
+  <p id="failed" role="alert" hidden></p>
+  <script type="module" src="/src/map/main.ts"></script>
+</body>
+</html>

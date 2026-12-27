@@ -6,8 +6,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from govmap_browser import is_govmap
-from govmap_geo import Area, best_view, lonlat_to_tile, tile_to_itm, tile_to_lonlat, tiles_in
-from govmap_store import Store, copy_new_files, hide_token
+from govmap_geo import Area, centre_first, lonlat_to_tile, tile_to_itm, tile_to_lonlat, tiles_in, view_of
+from govmap_store import Store, hide_token
 
 TILE = "https://basemaps.govmap.gov.il/tms/orto2026me/20/625888/425555.jpg"
 JPEG = b"\xff\xd8rest"
@@ -30,17 +30,13 @@ def test_an_upside_down_area_is_refused():
         Area(south=32.3, west=34.8, north=32.2, east=34.9)
 
 
-def test_views_cover_every_tile_without_asking_twice():
-    missing = set(tiles_in(Area(32.26841, 34.88743, 32.27111, 34.89061), 20))
-    moves = 0
-    while missing:
-        first = min(missing)
-        left, top = best_view(missing, first, 5)
-        shown = {(left + dx, top + dy) for dx in range(5) for dy in range(5)}
-        assert first in shown
-        missing -= shown
-        moves += 1
-    assert moves <= 9
+def test_tiles_come_in_whole_views_from_the_centre_out():
+    tiles = [(x, y) for x in range(20) for y in range(20)]
+    ordered = centre_first(tiles, (12, 7), 5)
+    assert sorted(ordered) == tiles
+    assert {view_of(tile, 5) for tile in ordered[:25]} == {(10, 5)}
+    views = [view_of(tile, 5) for tile in ordered]
+    assert sum(a != b for a, b in zip(views, views[1:])) == 15
 
 
 def test_only_govmap_counts_as_govmap():
@@ -72,12 +68,10 @@ def test_live_answers_are_not_kept(tmp_path):
     assert Store(tmp_path).path_for("https://www.govmap.gov.il/api/layers") is None
 
 
-def test_backup_brings_tiles_and_the_longer_log_to_a_new_machine(tmp_path):
-    old, new = Store(tmp_path / "old"), Store(tmp_path / "new")
-    old.write(TILE, JPEG, "image/jpeg")
-    old.log(TILE, 200)
-    old.log(TILE, 200)
-    new.log(TILE, 200)
-    assert copy_new_files(old.root, new.root) == 2
-    assert new.read(TILE) and new.requests_today() == 2
-    assert copy_new_files(old.root, new.root) == 0
+def test_a_new_run_knows_the_tiles_and_requests_of_earlier_ones(tmp_path):
+    earlier = Store(tmp_path)
+    earlier.write(TILE, JPEG, "image/jpeg")
+    earlier.log(TILE, 200)
+    later = Store(tmp_path)
+    assert later.has_tile("orto2026me", 20, (625888, 425555))
+    assert later.requests_today() == 1
