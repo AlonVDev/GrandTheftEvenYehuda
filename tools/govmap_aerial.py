@@ -11,18 +11,18 @@ Rules for GovMap: .claude/rules/sources.md. Credit: Survey of Israel.
 import argparse
 import asyncio
 import json
-import signal
 import sys
 from pathlib import Path
 
 from PIL import Image
 
-from govmap_geo import TILE_PIXELS, Area, metres_per_pixel, tile_range, tile_to_lonlat, tiles_in
-from govmap_store import Store, copy_new_files
+from govmap_geo import TILE_PIXELS, Area, centre_first, lonlat_to_tile, metres_per_pixel, tile_range, tile_to_lonlat, tiles_in
+from govmap_store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW = ROOT / "data" / "raw" / "govmap"
+DEFAULT_STORE = ROOT / "data" / "raw" / "govmap"
 AREAS = Path(__file__).with_name("govmap_areas.json")
+TOWN_CENTRE = (34.8890, 32.2697)  # longitude, latitude
 DAILY_LIMIT = 1500
 SECONDS_PER_TILE = 2.5  # the pause, plus a usual answer
 MAX_PICTURE_PIXELS = 400_000_000
@@ -51,9 +51,9 @@ def plan(store: Store, area: Area, zoom: int, layer: str) -> bool:
 
 
 def fetch(store: Store, area: Area, zoom: int, max_requests: int) -> bool:
-    from govmap_browser import LAYER, fetch_tiles
+    from govmap_browser import LAYER, VIEW_TILES, fetch_tiles
 
-    tiles = tiles_in(area, zoom)
+    tiles = centre_first(tiles_in(area, zoom), lonlat_to_tile(*TOWN_CENTRE, zoom), VIEW_TILES)
     if all(store.has_tile(LAYER, zoom, tile) for tile in tiles):
         print(f"PASS: all {len(tiles)} tiles are already here, nothing asked from GovMap")
         return True
@@ -63,12 +63,12 @@ def fetch(store: Store, area: Area, zoom: int, max_requests: int) -> bool:
         return False
 
     def report(done, queue):
-        print(f"\r{done} of {len(tiles)} tiles, {queue.sent} requests", end="", flush=True)
+        print(f"{done} of {len(tiles)} tiles, {queue.sent} requests", flush=True)
 
     queue = asyncio.run(fetch_tiles(store, tiles, zoom, allowed, report))
     here = sum(store.has_tile(LAYER, zoom, tile) for tile in tiles)
     word = "FAIL" if queue.is_error else "PASS" if here == len(tiles) else "NOT FINISHED"
-    print(f"\n{word}: {here} of {len(tiles)} tiles, {queue.sent} requests, {queue.stop_reason}")
+    print(f"{word}: {here} of {len(tiles)} tiles, {queue.sent} requests, {queue.stop_reason}")
     if word == "NOT FINISHED":
         print("run the same command again to go on")
     return not queue.is_error
@@ -110,27 +110,20 @@ def main() -> int:
     parser.add_argument("area", type=read_area, help="a name, or south,west,north,east")
     parser.add_argument("--zoom", type=int, default=20, choices=[17, 18, 19, 20], help="20 is 0.13 m per pixel")
     parser.add_argument("--max-requests", type=int, default=DAILY_LIMIT, help="stop this run earlier")
-    parser.add_argument("--out", type=Path, default=RAW / "pictures" / "area.jpg", help="for picture")
-    parser.add_argument("--backup", type=Path, help="private folder that also keeps every tile")
+    parser.add_argument("--out", type=Path, help="for picture; default <store>/pictures/area.jpg")
+    parser.add_argument("--store", type=Path, default=DEFAULT_STORE, help="private folder that keeps every tile")
     options = parser.parse_args()
 
     from govmap_browser import LAYER
 
-    # Being stopped from outside must still run the backup below.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
-    store = Store(RAW)
-    if options.backup and options.backup.exists():
-        print(f"{copy_new_files(options.backup, RAW)} files taken from the backup")
-    try:
-        if options.command == "plan":
-            passed = plan(store, options.area, options.zoom, LAYER)
-        elif options.command == "fetch":
-            passed = fetch(store, options.area, options.zoom, options.max_requests)
-        else:
-            passed = picture(store, options.area, options.zoom, LAYER, options.out)
-    finally:
-        if options.backup and options.command == "fetch":
-            print(f"{copy_new_files(RAW, options.backup)} files added to the backup")
+    store = Store(options.store)
+    if options.command == "plan":
+        passed = plan(store, options.area, options.zoom, LAYER)
+    elif options.command == "fetch":
+        passed = fetch(store, options.area, options.zoom, options.max_requests)
+    else:
+        out = options.out or options.store / "pictures" / "area.jpg"
+        passed = picture(store, options.area, options.zoom, LAYER, out)
     return 0 if passed else 1
 
 

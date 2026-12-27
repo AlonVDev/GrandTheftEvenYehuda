@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-26.
+Updated 2026-12-27.
 
 - Play: https://alonvdev.github.io/GrandTheftEvenYehuda/ (`?fps` shows the frame rate,
   `?quality=desktop`, `strong` or `phone` forces a version, `?lang=en` starts in English).
@@ -17,3 +17,5 @@ Updated 2026-12-26.
   The strong version was not run on a real phone or graphics card here. The phone version is
   0.1 % under its triangle limit at Karaso.
 - Waiting: GovMap's list of layers (does it have roads and street names?).
+- Running: a daily download of GovMap's aerial photo of the whole town (tools/README.md),
+  about 1,500 tiles a day until early January.

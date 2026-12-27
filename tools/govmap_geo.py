@@ -57,17 +57,18 @@ def metres_per_pixel(lat: float, zoom: int) -> float:
     return EARTH_CIRCUMFERENCE * math.cos(math.radians(lat)) / (2**zoom * TILE_PIXELS)
 
 
-def best_view(missing: set[Tile], first: Tile, size: int) -> Tile:
-    """Top-left tile of the size x size view that shows `first` and the most missing tiles."""
-    views = [
-        (first[0] - dx, first[1] - dy) for dx in range(size) for dy in range(size)
-    ]
+def view_of(tile: Tile, size: int) -> Tile:
+    """Top-left tile of the map view that shows this tile. Views never overlap."""
+    return tile[0] - tile[0] % size, tile[1] - tile[1] % size
 
-    def gain(view: Tile) -> int:
-        return sum(
-            (view[0] + dx, view[1] + dy) in missing
-            for dx in range(size)
-            for dy in range(size)
-        )
 
-    return max(views, key=gain)
+def centre_first(tiles: list[Tile], centre: Tile, view_size: int) -> list[Tile]:
+    """Whole views in order of distance from the centre, so the useful part comes first."""
+
+    def key(tile: Tile):
+        view = view_of(tile, view_size)
+        middle = view_size / 2
+        distance = math.hypot(view[0] + middle - centre[0], view[1] + middle - centre[1])
+        return distance, view, tile
+
+    return sorted(tiles, key=key)
