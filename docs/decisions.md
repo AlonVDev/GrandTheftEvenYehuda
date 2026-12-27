@@ -45,3 +45,5 @@ One line each. Replace a line when it changes; git keeps the history.
   and in the publish action (session, 2026-12-27).
 - The simple phone may draw 450,000 triangles and 200 calls: the old limits were set for one
   street, and the town in the distance needs the rest (session, 2026-12-27).
+- Where GEY's corrections made houses overlap, they step apart, and a raised front door without room
+  for its steps moves to a lower free place on the same house (session, 2026-12-27).

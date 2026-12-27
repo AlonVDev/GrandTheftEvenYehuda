@@ -2,6 +2,7 @@
 import math
 
 import details
+from apart import apart
 from common import NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
 from shapely import affinity
 from shapely.geometry import Point, box
@@ -125,6 +126,20 @@ def beside_houses(things, shapes, asphalt, gap):
     return out
 
 
+def off_tar(things, asphalt):
+    """Poles on a road step back to its edge, or go when that is far."""
+    out = []
+    for q in things:
+        p = Point(q[:2])
+        if asphalt.has(p.x, p.y):
+            edge = nearest_points(asphalt.near(p, 6).buffer(0.35).boundary, p)[0]
+            if edge.distance(p) > 2.5 or asphalt.has(edge.x, edge.y):
+                continue
+            q = [round(edge.x, 2), round(edge.y, 2), *q[2:]]
+        out.append(q)
+    return out
+
+
 def main():
     d = step_in("1_import")
     a = d["area"]
@@ -146,6 +161,10 @@ def main():
             q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
         out.append(q)
     out, gone = off_the_road(out, tar)
+    stay = {int(k) for k in (*fixes["move"], *fixes["replace"])}
+    out, again, touching, twice = apart(out, move, tar, move_building, stay)
+    move.update({g: (*d, "apart") for g, d in again.items()})
+    report += [{"id": a, "why": f"shares {s} m2 with house {b}: look by eye"} for a, b, s in touching]
     paving = Cells(asphalt.union(sidewalk).buffer(0.14, join_style=2))
     body = union([poly([b["ring"]]) for b in out])
     # pavement never runs under a house
@@ -170,8 +189,8 @@ def main():
     go = lambda b: move.get(b.get("annexOf", b["id"]), (0, 0))[:2]
     ruled = union([asphalt, sidewalk, body])
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
-    poles, spans = details.fit_poles(more["spans"], beside_houses([[*p, i] for i, p in enumerate(more["poles"])], shapes, tar, 0.3))
+    poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
     step_out("2_layout", {"plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
                             "places": {k: beside_houses(v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, tar, 0.6)})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
-    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"
+    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {len(again)} set apart, {twice} drawn twice, {len(touching)} still touch, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"

@@ -159,7 +159,7 @@ function door(b: Building, m: Meshes, items: Items, solid: Solid, seed: number) 
     items.put('door_frame', x, y, b.base, yaw);
     items.put(DOOR_MODELS[Math.floor(seed * 37) % 4], x, y, b.base, yaw, 1, 1, 1, 0, b.doorColor ? rgb(b.doorColor) : DOORS[Math.floor(seed * 91) % DOORS.length]);
   }
-  const rise = b.base - ground, count = Math.min(9, Math.ceil(rise / LOOK.stepRise - 0.3));
+  const rise = b.base - ground, count = Math.min(14, Math.ceil(rise / LOOK.stepRise - 0.3));
   // u runs along the wall, d away from it
   const step = (u0: number, u1: number, d0: number, d1: number, z: number) => {
     const d = (d0 + d1) / 2, u = (u0 + u1) / 2, half = (u1 - u0) / 2, cx = x + nx * d + ux * u, cy = y + ny * d + uy * u;

@@ -11,7 +11,10 @@ const COPING = rgb('#ddd5c4'), LEAF = rgb('#4c5f2a');
 const MODEL: Record<Panel, { name: string; w: number; h: number }> = {
   rail: { name: 'ey_fen3_rail', w: 1.2, h: 1 }, slat: { name: 'ey_fen3_slat', w: 1.2, h: 1.02 }, mesh: { name: 'ey_fen3_mesh', w: 2, h: 1.04 },
 };
-const HALF = 0.12, PILLAR = 0.2;
+/** How far a hedge stands behind its wall: half the wall and the furthest leaf (LEAF_OUT in src/render/hedge.ts). */
+export const BEHIND = 0.66;
+export const HALF = 0.12;
+const PILLAR = 0.2;
 /** Real wood and stone are darker than White City's tints, which it multiplied with a picture. */
 const color = (q: Kind): RGB => (q.wall === 'stone' ? shade(rgb(q.color), 0.86) : rgb(q.color));
 const panelColor = (q: Kind): RGB => shade(rgb(q.tint), q.panel === 'slat' ? 0.8 : 1);
@@ -44,7 +47,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: So
         items.put(p.name, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, za + (zb - za) * t + q.h + 0.065, yaw, w, (q.ph - 0.065) / p.h, 1, ((zb - za) / l) * w, tint);
       }
     }
-    if (q.hedge) hedge(m, items, a, b, q.hedge, LEAF, q.wall ? 0.45 : 0, i === 0, i === n - 2);
+    if (q.hedge) hedge(m, items, a, b, q.hedge, LEAF, q.wall ? BEHIND : 0, i === 0, i === n - 2);
   }
   if (!q.wall) return;
   for (let i = 0; i < n; i++) {

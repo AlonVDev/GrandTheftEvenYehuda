@@ -70,3 +70,8 @@ test('no pipe or box on a wall runs across a window', () => {
     assert.ok(!over, `house ${b.id}: ${kind} at ${at} on edge ${e}`);
   }
 });
+
+test('nearly every raised door has steps', () => {
+  const raised = tiles.flatMap(({ t }) => t.buildings).filter((b) => b.doorAt && b.base - b.doorAt[4] > 0.5), without = raised.filter((b) => b.doorAt![5] === 2);
+  assert.ok(raised.length > 200 && without.length < raised.length * 0.1, `${without.length} of ${raised.length} doors have no steps`);
+});

@@ -13,6 +13,8 @@ export function hedgeLevels(leaf: THREE.Material, q: Quality, bay: number): Leve
   return q.phone ? [part(20, 0.62, 26)] : [part(84, 0.36, q.treeNear), part(40, 0.5, q.treeMid * 0.9)];
 }
 
+/** No leaf reaches further from the middle of a hedge than this, so none comes through the wall in front of it. */
+const LEAF_OUT = 0.52;
 function sprigs(count: number, size: number, bay: number): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
   let seed = 7;
@@ -27,7 +29,7 @@ function sprigs(count: number, size: number, bay: number): THREE.BufferGeometry 
     side.crossVectors(up, out).normalize().applyAxisAngle(up, (rnd() - 0.5) * 1.6);
     const h = size * (0.8 + rnd() * 0.4), half = h * 0.36, tone = (0.62 + 0.38 * Math.min(1, at.y / HEIGHT + 0.15)) * (0.85 + rnd() * 0.3), n = pos.length / 3;
     for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-      v.copy(at).addScaledVector(side, x * half).addScaledVector(up, (y - 0.12) * h);
+      v.copy(at).addScaledVector(side, x * half).addScaledVector(up, (y - 0.12) * h); v.z = Math.max(-LEAF_OUT, Math.min(LEAF_OUT, v.z));
       pos.push(v.x, v.y / HEIGHT, v.z); nor.push(out.x, out.y, out.z);
       uv.push(CELL[x < 0 ? 0 : 2], CELL[y ? 3 : 1]);
       const t = tone * (y ? 1 : 0.6); col.push(t, t, t);

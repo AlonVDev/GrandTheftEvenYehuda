@@ -107,8 +107,8 @@ def beside_windows(parts, ring, holes):
     for e, t, up, kind in parts:
         a, c = ring[e], ring[(e + 1) % len(ring)]
         long = math.dist(a, c)
-        taken = [(q[1] - q[3] / 2 - m, q[1] + q[3] / 2 + m) for q in holes if q[0] == e and (kind in TALL or abs(q[2] - up) < q[4] / 2 + 0.1)
-                 for m in [0.14 + (SIDE if str(q[5]).startswith(SHUTTERED) else 0)]]
+        taken = [(q[1] - q[3] / 2 - m, q[1] + q[3] / 2 + m) for q in holes if q[0] == e and (kind in TALL or abs(q[2] - up) < q[4] / 2 + 0.35)
+                 for m in [(0.14 if kind in TALL else 0.32) + (SIDE if str(q[5]).startswith(SHUTTERED) else 0)]]
         clear = lambda v: 0.1 < v < long - 0.1 and not any(p < v < q for p, q in taken)
         spots = [v for v in [t, *(x for s in taken for x in s)] if clear(v)]
         if spots:

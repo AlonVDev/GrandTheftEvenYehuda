@@ -12,6 +12,7 @@ from shapely.strtree import STRtree
 NEAR = 1.7  # metres from a wall within which a plant belongs to the house
 SMALL = 49  # plants from this row on are modelled ones, not bushes
 CABLE_REACH, CABLES = 26, 2
+SPAN = 62  # metres: a line is not drawn longer than this when a pole between is gone
 
 
 def table(t, x0=None, y0=None, unit=None):
@@ -71,7 +72,7 @@ def fit_poles(spans, standing):
             if i not in new:
                 gone.setdefault(i, []).append(other)
     pairs = {tuple(sorted((new[a], new[b]))) for a, b in spans if a in new and b in new}
-    pairs |= {tuple(sorted((new[n[0]], new[n[1]]))) for n in gone.values() if len(n) == 2 and n[0] in new and n[1] in new}
+    pairs |= {tuple(sorted((new[n[0]], new[n[1]]))) for n in gone.values() if len(n) == 2 and n[0] in new and n[1] in new and math.dist(at[new[n[0]]][:2], at[new[n[1]]][:2]) < SPAN}
     return at, sorted(pairs)
 
 
@@ -87,6 +88,22 @@ def cables(poles, spans, buildings, asphalt, T):
         x, y, h = poles[i][:3]
         return x + math.cos(h) * side, y + math.sin(h) * side, foot[i] + up
 
+    solid = [poly([b["ring"]]) for b in buildings]
+    every, tops = STRtree(solid), [b["top"] + (1.2 if b.get("roof") else 0.5) for b in buildings]
+
+    def blocked(a, b, sag, but=None):
+        """Does a cable pass through a house or its roof?"""
+        way = LineString([a[:2], b[:2]])
+        for k in every.query(way):
+            cut = way.intersection(solid[k])
+            if k == but or cut.length < 0.3:
+                continue
+            for q in (way.project(points(c)) / way.length for g in getattr(cut, "geoms", [cut]) for c in (*g.coords, g.interpolate(0.5, normalized=True).coords[0])):
+                if a[2] + (b[2] - a[2]) * q - sag * 4 * q * (1 - q) < tops[k]:
+                    return True
+        return False
+
+    spans = [(a, b) for a, b in spans if not blocked(on_arm(a, 0, 7.39 if poles[a][4] else 8.45), on_arm(b, 0, 7.39 if poles[b][4] else 8.45), math.dist(poles[a][:2], poles[b][:2]) * 0.016)]
     for a, b in spans:
         end[a] += 1
         end[b] += 1
@@ -101,7 +118,7 @@ def cables(poles, spans, buildings, asphalt, T):
             for s in (-0.76, -0.34, 0.34, 0.76):
                 line(on_arm(a, s, 8.45), on_arm(b, s * same, 8.45), L * 0.012)
     homes = [b for b in buildings if b["kind"] != "shed" and not b.get("annex")]
-    shapes = [poly([b["ring"]]) for b in homes]
+    shapes, number = [poly([b["ring"]]) for b in homes], {b["id"]: k for k, b in enumerate(buildings)}
     tree, done = STRtree(shapes), set()
     for i, p in enumerate(poles):
         at = points(p[0], p[1])
@@ -116,17 +133,19 @@ def cables(poles, spans, buildings, asphalt, T):
             # never through another house
             if d < 3 or h < b["base"] + 2.2 or any(int(j) != k and shapes[j].intersects(way) for j in tree.query(way)):
                 continue
-            line((p[0], p[1], foot[i] + (7.3 if p[4] else 7.75)), (e.x, e.y, h), d * 0.02)
+            top = (p[0], p[1], foot[i] + (7.3 if p[4] else 7.75))
+            if blocked(top, (e.x, e.y, h), d * 0.02, number[b["id"]]):
+                continue
+            line(top, (e.x, e.y, h), d * 0.02)
             done.add(k)
             n += 1
-    solid = STRtree(shapes)
     for a, b in spans:
         for i, j in ((a, b), (b, a)):
             if end[i] != 1:
                 continue
             L = math.dist(poles[i][:2], poles[j][:2]) or 1
             x, y = (poles[i][k] + (poles[i][k] - poles[j][k]) / L * 2.6 for k in (0, 1))
-            if not asphalt.has(x, y) and not len(solid.query(points(x, y), predicate="dwithin", distance=0.3)):
+            if not asphalt.has(x, y) and not len(tree.query(points(x, y), predicate="dwithin", distance=0.3)):
                 line((poles[i][0], poles[i][1], foot[i] + 7.2), (x, y, T.at(x, y)), 0)
     return out
 

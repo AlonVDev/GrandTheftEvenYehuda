@@ -24,7 +24,7 @@ CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led":
            "hoop_rail": "hoop_rail", "manhole": "manhole", "manhole_sq": "manhole_sq", "drain_grate": "drain_grate", "elec_cabinet": "elec_cabinet", "hydrant": "hydrant", "park_bin": "park_bin",
            "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield"}
 POLES = {0: "wood", 1: "concrete", 2: "steel"}
-TRAFO = (0.62, 6.25)  # how far behind its pole a transformer hangs, and how high
+TRAFO = (0.48, 6.25)  # how far behind its pole a transformer hangs, and how high
 ON_PAVING = {"lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
 
 
@@ -55,8 +55,9 @@ class Town:
         self.karaso = read("data/facts/karaso.json")
         self.buildings = [b for b in step_in("4_buildings") if b["id"] not in self.karaso["modelled"]]
         for b in self.buildings:
-            if str(b["id"]) in st["steps"]:
-                b["doorAt"].append(st["steps"][str(b["id"])])
+            if str(b["id"]) in st["doors"]:
+                b["door"], b["doorAt"] = st["doors"][str(b["id"])]
+                b["parts"] = [q for q in b.get("parts", []) if q[0] != b["door"][0] or abs(q[1] - b["door"][1]) > 0.9]
         roads = d["wc"]["roads"]
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])

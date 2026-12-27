@@ -119,6 +119,24 @@ def bends(line):
     return out + [run + [line[-1]]]
 
 
+def one_kind(look, least=3):
+    """Stretches of fewer bays than `least` take the type of their longer neighbour, the shortest first."""
+    while True:
+        runs, k = [], 0
+        while k < len(look):
+            e = k
+            while e + 1 < len(look) and look[e + 1] == look[k]:
+                e += 1
+            runs.append((k, e + 1))
+            k = e + 1
+        short = [r for r in runs if r[1] - r[0] < least]
+        if len(runs) < 2 or not short:
+            return
+        i = runs.index(min(short, key=lambda r: r[1] - r[0]))
+        a, b = runs[max((j for j in (i - 1, i + 1) if 0 <= j < len(runs)), key=lambda j: runs[j][1] - runs[j][0])]
+        look[runs[i][0]:runs[i][1]] = [look[a]] * (runs[i][1] - runs[i][0])
+
+
 def fences(plots, buildings, paving, T, area, types):
     shapes = {b["id"]: poly([b["ring"]]) for b in buildings}
     doors = {b["id"]: b["doorAt"] for b in buildings if b.get("doorAt")}
@@ -164,12 +182,10 @@ def fences(plots, buildings, paving, T, area, types):
         for k in range(n + 1):
             q = line.interpolate(k / n, normalized=True)
             pts.append([round(q.x, 2), round(q.y, 2), round(T.at(q.x, q.y), 2)])
-        # One record per stretch of the same type; a single odd bay follows its neighbour.
+        # One record per stretch of the same type; a short odd stretch follows the longer one beside it.
         found = [types.at(pts[k], pts[k + 1], int(f["kind"] == "front")) for k in range(n)]
         look = [types.fields(q) if q else None for q in found]
-        for k in range(1, n - 1):
-            if look[k] != look[k - 1] and look[k] != look[k + 1]:
-                look[k] = look[k - 1]
+        one_kind(look)
         k = 0
         while k < n:
             e = k
