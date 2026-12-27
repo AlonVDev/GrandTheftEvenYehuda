@@ -14,6 +14,7 @@ from common import Cells, border, path, pieces, poly, read, step_in, union, writ
 from drape import Mesh, Terrain
 from shapely import prepare
 from shapely.geometry import Point, box
+from tidy import put_door
 
 Roads = import_module("5_street").Roads
 TOWN = None
@@ -56,7 +57,8 @@ class Town:
         self.buildings = [b for b in step_in("4_buildings") if b["id"] not in self.karaso["modelled"]]
         for b in self.buildings:
             if str(b["id"]) in st["doors"]:
-                b["door"], b["doorAt"] = st["doors"][str(b["id"])]
+                put_door(b, st["doors"][str(b["id"])])
+            if b.get("door"):
                 b["parts"] = [q for q in b.get("parts", []) if q[0] != b["door"][0] or abs(q[1] - b["door"][1]) > 0.9]
         roads = d["wc"]["roads"]
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
@@ -68,8 +70,10 @@ class Town:
         self.bodies = Cells(union([poly([b["ring"]]) for b in self.buildings] + [poly([self.karaso["ring"]])]).buffer(0.5))
         # the pavement round the centre is one design, whatever street it touches
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
-        self.places, self.shops = lay["places"], d["shops"]
-        self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1])]
+        # the way out of every door, with room to walk
+        doorstep = Cells(union([poly(p).buffer(0.55) for p in st["steps"]]))
+        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2])] for k, v in lay["places"].items()}, d["shops"]
+        self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", self.buildings, lambda b: mean(b["ring"])), ("fences", st["fences"], lambda f: f["pts"][len(f["pts"]) // 2]),

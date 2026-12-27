@@ -75,3 +75,8 @@ test('nearly every raised door has steps', () => {
   const raised = tiles.flatMap(({ t }) => t.buildings).filter((b) => b.doorAt && b.base - b.doorAt[4] > 0.5), without = raised.filter((b) => b.doorAt![5] === 2);
   assert.ok(raised.length > 200 && without.length < raised.length * 0.1, `${without.length} of ${raised.length} doors have no steps`);
 });
+
+test('no front door stands over a window', () => {
+  const bad = tiles.flatMap(({ t }) => t.buildings).filter((b) => b.door && b.openings.some(([e, at, y, w, h]) => e === b.door![0] && +y - +h / 2 < 2.1 && Math.abs(+at - b.door![1]) < +w / 2 + 0.45));
+  assert.deepEqual(bad.map((b) => b.id), []);
+});

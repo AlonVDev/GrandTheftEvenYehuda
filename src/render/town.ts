@@ -20,9 +20,9 @@ import { Surfaces } from './surfaces.ts';
 import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
 
 /** Surfaces that lie on the ground and throw no shadow. */
-const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack', 'glass', 'shop']);
+const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack']);
 /** Thin parts whose shadows cost phones more than they show. */
-const SMALL = new Set<Surface>(['paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood']);
+const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
 
 interface View { group: THREE.Group; own: THREE.BufferGeometry[]; x0: number; y0: number }
@@ -128,6 +128,7 @@ export class Town {
     for (const [surface, p] of t.meshes) {
       if (!p.idx.length) continue;
       const mesh = new THREE.Mesh(geometry(p), this.surfaces.material[surface]);
+      // panes throw a shadow too, or the sun would shine out through the windows on the far side of a house
       mesh.castShadow = !FLAT.has(surface) && !(this.q.phone && SMALL.has(surface)); mesh.receiveShadow = true; mesh.name = surface;
       mesh.matrixAutoUpdate = false;
       group.add(mesh); own.push(mesh.geometry);

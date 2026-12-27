@@ -57,15 +57,16 @@ def walls(fences, asphalt, sidewalk):
     return out, on_road, len(drop) - on_road
 
 
-def doors(buildings, fences, asphalt, sidewalk, T):
+def doors(buildings, fences, asphalt, sidewalk, poles, roads, T):
     """Room for the steps of every raised door: straight ahead, turned along the wall, or another place for the door.
 
-    Returns id -> [door, doorAt with the turn at its end] for every door that changes (turn 0 straight, 1 or -1 to a side,
-    2 no steps), and the ground all steps cover. Steps stand on a pavement only when there is nothing else, and then away from the road."""
+    Returns id -> [door, doorAt with the turn at its end, openings] for every door that changes (turn 0 straight, 1 or -1 to a
+    side, 2 no steps), None for a door that only opens against a wall, and the ground all steps cover. Steps stand on a pavement only when there is nothing else, and then away from the road."""
     solid = Cells(union([poly([b["ring"]]) for b in buildings]), 12)
-    lines = [LineString([p[:2] for p in f["pts"]]) for f in fences]
+    lines = [LineString([p[:2] for p in f["pts"]]) for f in fences] + [Point(p[:2]).buffer(0.35) for p in poles] + roads
     tree, out, ground = STRtree(lines), {}, []
 
+    prepared = None
     def patch(x, y, nx, ny, u0, u1, d0, d1):
         return Polygon([(x + nx * d - ny * u, y + ny * d + nx * u) for u, d in ((u0, d0), (u1, d0), (u1, d1), (u0, d1))])
 
@@ -83,7 +84,27 @@ def doors(buildings, fences, asphalt, sidewalk, T):
                 return turn, landing.union(q)
         return None
 
-    def elsewhere(b, x0, y0, rise0):
+    def on_window(b, e, t, room):
+        return [q for q in b["openings"] if q[0] == e and q[2] - q[4] / 2 < 2.3 and abs(q[1] - t) < q[3] / 2 + room]
+
+    def beside(b, e, t):
+        """The windows without what a door at this place covers: shop windows get narrower, others go."""
+        hit, out_ = on_window(b, e, t, 0.5), []
+        for q in b["openings"]:
+            if q in hit:
+                a, c = max(((q[1] - q[3] / 2, t - 0.6), (t + 0.6, q[1] + q[3] / 2)), key=lambda s: s[1] - s[0])
+                if q[5] != "shop" or c - a < 1:
+                    continue
+                q = [e, round((a + c) / 2, 2), q[2], round(c - a, 2), *q[4:]]
+            out_.append(q)
+        return out_
+
+    def bare(x, y, nx, ny, rise=0):
+        """A place where a door without steps at least opens into the open."""
+        q = patch(x, y, nx, ny, -0.6, 0.6, 0.1, 1.2)
+        return (2 if rise > RISE else 0, q) if room(q, False) else None
+
+    def elsewhere(b, x0, y0, rise0, fit=fit):
         """The best other place on the walls: low above the ground, near the old one and clear of windows."""
         R, best = b["ring"], None
         out_ = 1 if poly([R]).exterior.is_ccw else -1
@@ -92,7 +113,7 @@ def doors(buildings, fences, asphalt, sidewalk, T):
             L = math.dist(a, c)
             for k in range(int((L - 2 * SIDE) / 0.5) + 1 if L >= 2 * SIDE else 0):
                 t = SIDE + k * 0.5
-                if any(q[0] == e and q[2] - q[4] / 2 < 2.3 and abs(q[1] - t) < q[3] / 2 + 0.65 for q in b["openings"]):
+                if on_window(b, e, t, 0.65):
                     continue
                 x, y, nx, ny = a[0] + (c[0] - a[0]) * t / L, a[1] + (c[1] - a[1]) * t / L, (c[1] - a[1]) / L * out_, -(c[0] - a[0]) / L * out_
                 rise = b["base"] - T.at(x + nx * 1.2, y + ny * 1.2)
@@ -108,16 +129,34 @@ def doors(buildings, fences, asphalt, sidewalk, T):
             continue
         x, y, nx, ny, low = b["doorAt"][:5]
         rise = b["base"] - low
-        if rise < RISE * 0.3:
-            continue
+        flat, covered = rise < RISE * 0.3, on_window(b, *b["door"], 0.5)
         now = fit(x, y, nx, ny, rise)
+        if flat and now and not covered:
+            ground.append(now[1])
+            continue
+        spare, now = now, None if covered else now
         other = elsewhere(b, x, y, rise) if not now or rise > HIGH else None
-        now = now or (None if other else fit(x, y, nx, ny, rise, False))
-        if other and (not now or other[3] < rise - 0.4):
-            out[b["id"]] = other[1]
+        now = now or spare or (None if other else fit(x, y, nx, ny, rise, False))
+        if not other and not now and not bare(x, y, nx, ny):
+            other = elsewhere(b, x, y, rise + 9, bare)
+            way = patch(x, y, nx, ny, -0.1, 0.1, 0.3, 1.2)
+            if not other and solid.near(way).intersection(way).area > 0.02:
+                out[b["id"]] = None
+                continue
+        if other and (covered or not now or other[3] < rise - 0.4):
+            out[b["id"]] = [*other[1], b["openings"]]
             ground.append(other[2])
         else:
-            if now is None or now[0] or len(b["doorAt"]) > 5:
-                out[b["id"]] = [b["door"], [*b["doorAt"][:5], now[0] if now else 2]]
+            if now is None or now[0] or covered or len(b["doorAt"]) > 5:
+                out[b["id"]] = [b["door"], [*b["doorAt"][:5], now[0] if now else 2], beside(b, *b["door"])]
             ground += [now[1]] if now else []
     return out, ground
+
+
+def put_door(b, place):
+    """Gives a building the door that doors() found for it: None takes it away, () changes nothing."""
+    if place is None:
+        b.pop("door", None)
+        b.pop("doorAt", None)
+    elif place:
+        b["door"], b["doorAt"], b["openings"] = place
