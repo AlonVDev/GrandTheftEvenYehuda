@@ -3,7 +3,7 @@
 
   python tools/map_page.py photos <govmap folder>   list the saved aerial tiles; copy them, and smaller
                                                     joined versions for zooming out, to public/map/photos/
-                                                    (not in git: the page must be private to show them)
+                                                    (only for the /map page, never for the game)
   python tools/map_page.py town                     the map data in data/in/, packed for the page
 
 <govmap folder> holds ortho/<layer>/<zoom>/<x>/<y>.jpg: data/raw/govmap or its private backup.
@@ -12,7 +12,6 @@ import argparse
 import json
 import math
 import os
-import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -20,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "map" / "data"
 PICTURES = ROOT / "public" / "map" / "photos"
+JPEG_END = b"\xff\xd9"
 LAYER, ZOOM, WIDEST = "orto2026me", 20, 15
 IN_THE_GROUND = ("manhole", "drain")
 TREES = ("palm", "ey_cypress")
@@ -77,8 +77,11 @@ def pictures(base, saved):
     for x, y in saved:
         source, copy = base / str(x) / f"{y}.jpg", PICTURES / str(ZOOM) / str(x) / f"{y}.jpg"
         if not copy.exists():
+            picture = source.read_bytes()
+            if not picture.endswith(JPEG_END):
+                sys.exit(f"FAIL {source} is cut off: is the download still writing it?")
             copy.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source, copy)
+            copy.write_bytes(picture)
             changed.add((x, y))
     new = len(changed)
     for zoom in range(ZOOM - 1, WIDEST - 1, -1):

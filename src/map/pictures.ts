@@ -1,4 +1,4 @@
-// The satellite photos on the map, where they are served: only what is on the screen, joined ones when zoomed out.
+// The satellite photos on the map: only what is on the screen, joined ones when zoomed out.
 import { type Box, type Photos, meets } from './data.ts';
 import { tileCorner } from './geo.ts';
 

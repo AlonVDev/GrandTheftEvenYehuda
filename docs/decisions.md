@@ -32,3 +32,5 @@ One line each. Replace a line when it changes; git keeps the history.
   frame rate stays low (session, 2026-12-26).
 - Looks come first: a saving that a player can see is not a saving (Alon, 2026-12-26).
 - GitHub Pages publishes every push to main after `npm run check` (session, 2026-12-26).
+- GovMap's aerial tiles are in git for the /map page only, not for the game. Alon makes the
+  repository private after the running work is finished (Alon, 2026-12-27).

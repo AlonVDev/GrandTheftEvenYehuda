@@ -81,7 +81,8 @@
 - Secrets or tokens in git, chat or logs.
 - Getting around a login, a block or a site's terms. Stop and report it.
 - A source that isn't listed in .claude/rules/sources.md, without a yes first.
-- Raw imagery from any source in git or in the shipped game.
+- Raw imagery from any source in git or in the shipped game. One exception: GovMap's
+  tiles for the /map page, in public/map/photos/.
 
 ## Keeping these rules useful
 - This file stays under 120 lines. Put a rule for one folder in .claude/rules/.

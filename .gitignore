@@ -2,7 +2,6 @@ node_modules/
 dist/
 out/
 data/raw/
-public/map/photos/
 .env*
 __pycache__/
 target/

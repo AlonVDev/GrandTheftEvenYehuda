@@ -49,6 +49,8 @@ a link to the license and a note that we changed the models. Remove or cover mak
 - One request at a time, at least 2 seconds apart, small batches. Stop on any error or
   slow answer. Never fetch the same thing twice.
 - Raw answers and imagery stay in data/raw/, which is not in git. Keep a private backup.
+  One exception (Alon, 2026-12-27): the aerial tiles for the /map page are in git, in
+  public/map/photos/. The game never loads them.
 - The API gave land plots and planning plots, but no building or height layer for the
   town (checked 2026-12-19). Check its layer list before counting on it for a new fact.
 - Never put an API token in git, chat or logs.

@@ -26,9 +26,9 @@ Tests: `.venv/bin/pytest tools`.
     python3 tools/map_page.py town                          after a change in data/in/
 
 - `photos` writes which tiles are saved (src/map/data/photos.json, in git) and copies the
-  photos, with smaller joined ones for zooming out, to public/map/photos/ (not in git).
-  A build on a machine that has that folder includes the photos: publish it to a private
-  site only. Without the folder the page shows blue squares instead.
+  photos, with smaller joined ones for zooming out, to public/map/photos/. Commit
+  both together, one commit per batch. The game never loads that folder. Without it the
+  page shows blue squares.
 - `town` packs the border, buildings, streets, plots, walls and trees into town.json.
 
 ## The game's commands

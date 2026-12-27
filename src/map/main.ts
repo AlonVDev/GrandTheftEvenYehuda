@@ -1,5 +1,5 @@
 // The data map page (/map): the play area, which satellite photos are saved, and the map data.
-// The photos themselves show only where public/map/photos/ is served, which must be a private site.
+// The photos come from public/map/photos/. Without that folder the page shows blue squares.
 import { CREDITS, type Lang } from '../ui/text.ts';
 import { MAP_TEXT, type MapKey } from '../ui/text.map.ts';
 import { type GameSquares, type Photos, type Town, load } from './data.ts';
