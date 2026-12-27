@@ -52,7 +52,8 @@ export class CarModel {
     });
     for (const [mat, list] of groups) {
       const mesh = new THREE.Mesh(merge(list), mat);
-      mesh.castShadow = mat !== lens && mat !== glass; mesh.receiveShadow = mat !== glass;
+      // The cabin, lamps and trim lie inside the shadow of the body.
+      mesh.castShadow = mat === paint || mat === plain; mesh.receiveShadow = mat !== glass;
       if (mat === glass) mesh.renderOrder = 1; if (mat === lens) mesh.renderOrder = 2;
       this.group.add(mesh);
     }

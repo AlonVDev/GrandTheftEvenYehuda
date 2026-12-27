@@ -23,9 +23,14 @@ import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
 const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack']);
 /** Thin parts whose shadows cost phones more than they show. */
 const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood']);
+/** Of these the shadow of a whole tile is one sheet when draws are joined. */
+const SHEETED = new Set<Surface>(['glass', 'shop', 'shutter', 'plaster', 'stone']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
 
-interface View { group: THREE.Group; own: THREE.BufferGeometry[]; x0: number; y0: number }
+/** Metres from which road cracks are drawn. */
+const CRACKS = 40;
+
+interface View { group: THREE.Group; cracks?: THREE.Object3D; own: THREE.BufferGeometry[]; x0: number; y0: number }
 
 export class Town {
   readonly field: PropField;
@@ -38,7 +43,7 @@ export class Town {
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
 
   constructor(private readonly scene: THREE.Scene, private readonly assets: Assets, private readonly q: Quality, private readonly index: WorldIndex) {
-    this.field = new PropField(scene, q.shadow.radius * 1.62);
+    this.field = new PropField(scene, q.shadow.radius * 1.62, q.joined);
     this.surfaces = new Surfaces(assets);
     this.loaded = new Loaded(index);
   }
@@ -71,12 +76,14 @@ export class Town {
     scene.traverse((o) => { const m = o as THREE.Mesh, k = o.name.match(/^(.*)~(\d)$/); if (m.isMesh && k) models.set(k[1], [...(models.get(k[1]) ?? []), [Number(k[2]), m]]); });
     for (const [name, list] of models) {
       const wall = ON_WALLS.test(name), fence = FENCES.test(name), reach = FLOOR.test(name) ? this.q.kits * 0.6 : wall ? this.q.kits : fence ? this.q.kits * 1.3 : this.q.props;
-      const share = /^palm/.test(name) ? [0.16, 0.8, 1] : [0.16, 0.42, 1], all = list.sort((a, b) => a[0] - b[0]), used = this.q.phone && /^door_/.test(name) ? all.slice(-1) : all;
+      // Joined draws: two versions are enough where nobody sees the third.
+      const two = wall || fence || /^(solar_heater|lamp_|hoop_)/.test(name);
+      const share = /^palm/.test(name) ? [0.16, 0.8, 1] : [0.16, 0.42, 1], all = list.sort((a, b) => a[0] - b[0]), used = this.q.phone && /^door_/.test(name) ? all.slice(-1) : this.q.joined && two && all.length > 2 ? all.filter((_, i) => i !== 1) : all;
       const extra = name === 'bus_stop' ? stopPictures(this.q.phone) : null;
       this.field.define(name, used.map(([l, mesh], i): Level[] => {
         const g = bake(mesh);
         if (!g.hasAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(g.getAttribute('position').count * 3).fill(255), 3, true));
-        const to = i === used.length - 1 ? reach : reach * share[l];
+        const to = i === used.length - 1 ? reach : reach * (this.q.joined && two ? 0.3 : share[l]);
         return [{ geometry: g, material: own[name] ?? base, to, shadow: !wall && !FLOOR.test(name) && !(fence && this.q.phone) }, ...(extra ? [{ ...extra, to, shadow: false }] : [])];
       }));
     }
@@ -129,11 +136,11 @@ export class Town {
       if (!p.idx.length) continue;
       const mesh = new THREE.Mesh(geometry(p), this.surfaces.material[surface]);
       // panes throw a shadow too, or the sun would shine out through the windows on the far side of a house
-      mesh.castShadow = !FLAT.has(surface) && !(this.q.phone && SMALL.has(surface)); mesh.receiveShadow = true; mesh.name = surface;
+      mesh.castShadow = !FLAT.has(surface) && !(this.q.phone && SMALL.has(surface)) && !(this.q.joined && SHEETED.has(surface)); mesh.receiveShadow = true; mesh.name = surface;
       mesh.matrixAutoUpdate = false;
       group.add(mesh); own.push(mesh.geometry);
     }
-    if (this.q.phone) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
+    if (this.q.phone || this.q.joined) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
     const sign = signs(t.shops, this.q.phone);
     if (sign) { group.add(sign); own.push(sign.geometry); }
     if (t.wires.length) {
@@ -143,7 +150,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, own, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), own, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -157,7 +164,13 @@ export class Town {
   /** Everything of the built tiles that covers the ground, for the grass. */
   grounds(): THREE.Mesh[] { return [...this.tiles.values()].flatMap((v) => v.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && !!o.name)); }
 
-  update(camera: THREE.PerspectiveCamera, look: THREE.Vector3, dt: number) { this.field.update(camera, look); this.furniture?.update(dt, camera.position); }
+  update(camera: THREE.PerspectiveCamera, look: THREE.Vector3, dt: number) {
+    this.field.update(camera, look);
+    // Cracks are thinner than a pixel from the next tile on.
+    const { x, z } = camera.position, size = this.index.size;
+    for (const t of this.tiles.values()) if (t.cracks) t.cracks.visible = Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - size), Math.max(t.y0 + z, 0, -z - t.y0 - size)) < CRACKS;
+    this.furniture?.update(dt, camera.position);
+  }
 }
 
 /** The walls of a tile as they are drawn into the shadow map, and nowhere else. */

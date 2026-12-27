@@ -9,7 +9,10 @@ import { THROUGH_LEAVES } from './trees.ts';
 /** Cells of the plant picture side by side. */
 const CELLS = 4;
 /** Share of its reach at which a model changes to the next simpler one. */
-const PLANT_STEPS = [0.14, 0.42, 1], PHONE_PLANT_STEPS = [0, 0.2, 1], POLE_STEPS = [0.2, 0.6, 1], PART_STEPS = [0.2, 0.5, 1];
+const PLANT_STEPS = [0.14, 0.42, 1], PHONE_PLANT_STEPS = [0, 0.2, 1], JOINED_PLANT_STEPS = [0.2, 0.2, 1], POLE_STEPS = [0.2, 0.6, 1], JOINED_POLE_STEPS = [0.35, 0.35, 1], PART_STEPS = [0.2, 0.5, 1];
+
+/** Flower beds lie so low that their shadow stays under their own leaves. */
+const FLAT_BEDS = /^plant_bed/;
 
 export async function loadExtras(assets: Assets, field: PropField, q: Quality, crack: THREE.MeshStandardMaterial) {
   const [{ scene }, picture, cracks] = await Promise.all([assets.late(`props/extra${q.suffix}.glb`), assets.latePicture('plants'), assets.latePicture('cracks')]);
@@ -20,12 +23,13 @@ export async function loadExtras(assets: Assets, field: PropField, q: Quality, c
   for (const [name, list] of models) {
     const kind = name.split('_')[0], all = list.sort((a, b) => a[0] - b[0]);
     // One version is enough for the few metres phones show wall parts.
-    const used = q.phone && kind === 'part' ? all.slice(0, 1) : all;
+    const pole = q.joined && kind === 'pole' && all.length > 2;
+    const used = pole ? [all[0], all[2]] : (q.phone || q.joined) && kind === 'part' ? all.slice(0, 1) : all;
     const reach = kind === 'coat' ? q.plants.coat : kind === 'part' ? q.kits * 0.5 : kind === 'plant' ? q.plants.models : q.props;
-    const steps = kind === 'coat' ? [q.plants.dense / q.plants.coat, 1] : kind === 'pole' ? POLE_STEPS : kind === 'part' ? PART_STEPS : q.phone ? PHONE_PLANT_STEPS : PLANT_STEPS;
+    const steps = kind === 'coat' ? [q.plants.dense / q.plants.coat, 1] : pole ? JOINED_POLE_STEPS : kind === 'pole' ? POLE_STEPS : kind === 'part' ? PART_STEPS : q.phone ? PHONE_PLANT_STEPS : q.joined && kind === 'plant' ? JOINED_PLANT_STEPS : PLANT_STEPS;
     field.define(name, used.map(([l, mesh], i): Level[] => [{
       geometry: bake(mesh), material: kind === 'bush' ? body : name === 'coat_any' ? any : kind === 'coat' || kind === 'plant' ? leaf : solid,
-      to: i === used.length - 1 ? reach : reach * steps[l], shadow: kind === 'pole' || (!q.phone && (kind === 'bush' || kind === 'plant')),
+      to: i === used.length - 1 ? reach : reach * steps[l], shadow: kind === 'pole' || (!q.phone && (kind === 'bush' || kind === 'plant') && !(q.joined && FLAT_BEDS.test(name))),
     }]));
   }
 }

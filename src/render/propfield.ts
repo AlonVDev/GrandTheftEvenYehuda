@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ITEM } from '../world/build/mesh.ts';
 
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Simpler shape that throws the shadow instead of this one. */ thrower?: THREE.BufferGeometry; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
-interface Model { name: string; levels: Level[][]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
+interface Model { name: string; levels: Level[][]; /** One shape per part that throws the shadow of every level: a draw per part and not per level. */ cast: Level[]; caster: THREE.InstancedMesh[]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
 
 /** Things whose soft shadow looks the same from their next simpler shape. */
 const LEAFY = /^(tree_|plant_|bush)/;
@@ -26,14 +26,16 @@ export class PropField {
   private readonly back: number[] = [];
 
   /** Objects farther than `shade` metres are outside the near shadow map and are not drawn into it. */
-  constructor(private readonly scene: THREE.Scene, private readonly shade: number) {}
+  constructor(private readonly scene: THREE.Scene, private readonly shade: number, private readonly joinShadows: boolean) {}
 
   /** `levels[i]` lists the parts drawn together at level i, nearest level first. */
   define(name: string, levels: Level[][]) {
+    const cast = this.joinShadows && levels.length > 1 && levels.every((l) => l.length === levels[0].length && l.every((p, i) => p.material === levels[0][i].material)) ? levels[LEAFY.test(name) ? levels.length - 1 : 1].filter((p) => p.shadow) : [];
+    if (cast.length) levels = levels.map((l) => l.map((p) => ({ ...p, shadow: false })));
     levels.forEach((parts, k) => parts.forEach((p, i) => { const next = levels[k + 1]?.[i]; if (p.shadow && LEAFY.test(name) && next?.material === p.material) p.thrower = next.geometry; }));
     let size = 1;
     for (const l of levels) for (const p of l) { p.geometry.computeBoundingSphere(); const s = p.geometry.boundingSphere!; size = Math.max(size, s.center.length() + s.radius); }
-    this.models.set(name, { name, levels, meshes: levels.map(() => []), throwers: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: this.waiting.get(name) ?? new Map(), count: levels.map(() => 0), near: levels.map(() => 0) });
+    this.models.set(name, { name, levels, cast, caster: [], meshes: levels.map(() => []), throwers: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: this.waiting.get(name) ?? new Map(), count: levels.map(() => 0), near: levels.map(() => 0) });
     this.waiting.delete(name); this.dirty = true;
   }
 
@@ -66,15 +68,40 @@ export class PropField {
       const n = this.d < this.shade ? front[k]++ : back[k]++;
       for (const mesh of m.meshes[k]) this.write(mesh, n, l, i);
     }
+    if (m.cast.length) this.casters(m, p);
     m.throwers.forEach((list, k) => { for (const t of list) t.visible = m.near[k] > 0; });
     m.meshes.forEach((list, k) => {
       for (const mesh of list) {
         mesh.count = m.count[k]; mesh.visible = mesh.count > 0;
         if (!mesh.visible) continue;
-        mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16); mesh.instanceMatrix.needsUpdate = true;
-        const c = mesh.instanceColor!; c.clearUpdateRanges(); c.addUpdateRange(0, mesh.count * 3); c.needsUpdate = true;
+        sendUsed(mesh, mesh.count);
       }
     });
+  }
+
+  /** Fills the meshes that only the shadow map sees. */
+  private casters(m: Model, p: THREE.Vector3) {
+    const need = m.near.reduce((a, b) => a + b, 0);
+    if (need > (m.caster[0]?.instanceMatrix.count ?? 0)) {
+      for (const old of m.caster) { this.scene.remove(old); old.dispose(); }
+      m.caster = m.cast.map((c) => {
+        const mesh = this.instances(m, c.geometry, c, Math.ceil(need * 1.5) + 8);
+        mesh.castShadow = true; mesh.count = 0; mesh.onBeforeShadow = () => { mesh.count = mesh.userData.near as number; }; mesh.onAfterShadow = () => { mesh.count = 0; };
+        return mesh;
+      });
+    }
+    let n = 0;
+    for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) if (this.level(m, l, i, p) >= 0 && this.d < this.shade) { for (const mesh of m.caster) this.write(mesh, n, l, i); n++; }
+    for (const mesh of m.caster) { mesh.userData.near = n; mesh.visible = n > 0; if (n) sendUsed(mesh, n); }
+  }
+
+  private instances(m: Model, geometry: THREE.BufferGeometry, p: Level, size: number): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, p.material, size);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    mesh.name = m.name; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.userData.tint = p.tint;
+    this.scene.add(mesh);
+    return mesh;
   }
 
   private level(m: Model, l: Float32Array, i: number, p: THREE.Vector3): number {
@@ -103,18 +130,21 @@ export class PropField {
     for (const old of [...m.meshes[k], ...m.throwers[k]]) { this.scene.remove(old); old.dispose(); }
     m.throwers[k] = [];
     m.meshes[k] = parts.map((p) => {
-      const mesh = new THREE.InstancedMesh(p.geometry, p.material, size);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      mesh.name = m.name; mesh.frustumCulled = false; mesh.castShadow = p.shadow && !p.thrower; mesh.receiveShadow = true; mesh.userData.tint = p.tint;
+      const mesh = this.instances(m, p.geometry, p, size);
+      mesh.castShadow = p.shadow && !p.thrower;
       if (p.shadow && p.thrower) {
         const t = new THREE.InstancedMesh(p.thrower, p.material, 0);
         t.instanceMatrix = mesh.instanceMatrix; t.name = m.name; t.frustumCulled = false; t.castShadow = true;
         t.onBeforeShadow = () => { t.count = m.near[k]; }; t.onAfterShadow = () => { t.count = 0; };
         m.throwers[k].push(t); this.scene.add(t);
       } else if (p.shadow) { mesh.onBeforeShadow = () => { mesh.count = m.near[k]; }; mesh.onAfterShadow = () => { mesh.count = m.count[k]; }; }
-      this.scene.add(mesh);
       return mesh;
     });
   }
+}
+
+/** Only the filled part of the lists goes to the graphics card. */
+function sendUsed(mesh: THREE.InstancedMesh, n: number) {
+  mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true;
+  const c = mesh.instanceColor!; c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true;
 }
