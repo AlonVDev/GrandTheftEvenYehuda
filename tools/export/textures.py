@@ -1,11 +1,11 @@
-"""White City's surface pictures, resized for the game: python3 tools/export/textures.py <white-city>
+"""White City's surface pictures, resized for the game: python3 tools/export/textures.py <white-city> [picture of the road cracks, see wc_details.js]
 Every picture gets a desktop version (<name>.webp) and a phone version half as wide (<name>_s.webp)."""
 import os
 import sys
 
 from PIL import Image
 
-WC = sys.argv[1]
+WC, CRACKS = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
 EY, EXT = f"{WC}/www/tex/ey", f"{WC}/src/ext/tex"
 LIST = {  # name: (file, desktop size, quality)
     "asphalt_c": (f"{EY}/asph4_c.jpg", 1024, 80), "asphalt_n": (f"{EY}/asph4_n.jpg", 1024, 80),
@@ -38,8 +38,12 @@ def main():
             im = Image.open(f"{EXT}/sp_{s}{suffix}.webp").convert(atlas.mode)
             atlas.paste(im, (k % 3 * 512, k // 3 * 512))
         save(atlas, "leaves" + suffix, (1536, 1024), 85)
+    # garden plants (four cells across and down) and road cracks; the game loads these after its start
+    save(Image.open(f"{EY}/flora_c.webp"), "plants", (2048, 2048), 82)
+    if CRACKS:
+        save(Image.open(CRACKS), "cracks", (1024, 1024), 80)
     mb = [t / 1e6 for t in total]
-    ok = mb[0] < 6 and mb[1] < 2
+    ok = mb[0] < 7 and mb[1] < 2.5
     print(f"{'PASS' if ok else 'FAIL'} textures: desktop {mb[0]:.2f} MB, phone {mb[1]:.2f} MB")
     sys.exit(0 if ok else 1)
 

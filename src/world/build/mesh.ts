@@ -4,7 +4,7 @@ export type V3 = readonly [number, number, number];
 export type RGB = readonly [number, number, number];
 
 /** One merged mesh per material and tile. Everything in a tile that is not a repeated object ends up in one of these. */
-export type Surface = 'plaster' | 'stone' | 'roof' | 'paint' | 'wood' | 'glass' | 'shutter' | 'hedge' | 'ground' | 'asphalt' | 'paving' | 'path' | 'mark' | 'shop';
+export type Surface = 'plaster' | 'stone' | 'roof' | 'paint' | 'wood' | 'glass' | 'shutter' | 'hedge' | 'ground' | 'asphalt' | 'paving' | 'path' | 'mark' | 'crack' | 'shop';
 
 export interface Packed {
   pos: Float32Array;

@@ -8,6 +8,8 @@ const NAMES = { main: 0.4, all: 0.85, places: 0.3 }; // pixels per metre from wh
 const CLOSE_UP = 1.4;
 const FONT = '"Heebo", "Arial Hebrew", system-ui, Arial, sans-serif';
 const PAN = 700, ZOOM = 1.8; // keys and sticks: pixels and zoom steps per second
+/** Lengths the scale bar may show, metres. */
+const ROUND = [2000, 1000, 500, 200, 100, 50, 20, 10];
 
 export class BigMap {
   open = false;
@@ -128,9 +130,7 @@ export class BigMap {
 
   private scaleBar(h: number) {
     const g = this.g, s = this.scale, t = this.text;
-    let m = 1000;
-    while (m * s > 180) m /= 2;
-    const long = m * s, y = h - 44;
+    const m = ROUND.find((d) => d * s <= 180) ?? 5, long = m * s, y = h - 74;
     g.fillStyle = '#ffffffd9'; g.beginPath(); g.roundRect(16, y, long + 20, 28, 6); g.fill();
     g.fillStyle = INK; g.fillRect(26, y + 19, long, 3);
     g.font = `600 12px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';

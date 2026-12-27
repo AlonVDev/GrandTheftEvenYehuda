@@ -30,12 +30,35 @@ const border = async ([x, y, dx, dy]) => {
   t.tiles.around(x, y);
   for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
   const loaded = t.tiles.complete;
+  t.frame(1 / 60, {});
   t.me.place(x, t.world.ground(x, 300, -y, 400) + 0.1, -y);
   t.view.yaw = Math.atan2(-dx, dy);
   let least = Infinity;
   for (let i = 0; i < 300; i++) { t.frame(1 / 60, { moveY: 1, run: true }); least = Math.min(least, t.world.toEdge(t.me.position.x, -t.me.position.z)); }
   t.renderer.render = real;
   return { loaded, kept: before.filter((k) => t.town.tiles.has(k)).length, least, stands: t.me.position.y > 0 };
+};
+
+/** x, y on a kerb and the way the car drives over it. */
+const KERBS = [[102.4, -673.7, 1, 0], [102.4, -673.7, 0.6, 1], [337.6, 831.3, 0.45, 0.89], [337.6, 831.3, 1.3, 0.2]];
+
+/** Drives across kerbs from the road to the pavement, straight and at a flat angle: metres made in 2.5 s each. */
+const kerbs = async (places) => {
+  const t = window.__test, real = t.renderer.render, out = [];
+  t.renderer.render = () => {};
+  for (const [x, y, dx, dy] of places) {
+    t.tiles.around(x, y);
+    for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
+    t.frame(1 / 60, {}); // new ground counts from the next step on
+    const l = Math.hypot(dx, dy), h = Math.atan2(dx, -dy), b = t.ride.rigid, sx = x - (dx / l) * 6, sy = y - (dy / l) * 6;
+    b.setTranslation({ x: sx, y: t.world.ground(sx, 300, -sy, 400) + 0.35, z: -sy }, true); b.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    t.me.place(sx - (dx / l) * 6, t.world.ground(sx - (dx / l) * 6, 300, -sy + (dy / l) * 6, 400) + 0.1, -sy + (dy / l) * 6); t.frame(1 / 60, {});
+    t.ride.driven = true;
+    for (let i = 0; i < 150; i++) t.frame(1 / 60, { moveY: 1 });
+    out.push(+Math.hypot(t.ride.position.x - sx, -t.ride.position.z - sy).toFixed(1));
+  }
+  t.ride.driven = false; t.renderer.render = real;
+  return out;
 };
 
 /** The big map opens from the small one, shows a drawn town in many colours, can be moved and closes again. */
@@ -75,6 +98,10 @@ async function play(b, url, size) {
       draws = false; const seen = (0, eval)('(' + check + ')')(); draws = true; go(1, {}); const calls = t.renderer.info.render.calls;
       return { walk: far(a, b), run: far(b, c), gap: ground === null ? 99 : Math.abs(c[1] - ground), inside, drive: far(d, e), speed, drop: Math.abs(e[1] - y0), out: !t.ride.driven, calls, ...seen };
     }, vanished.toString());
+    const over = await page.evaluate(kerbs, KERBS);
+    // One tile fails the first time it is asked for: the game must fetch it again and say nothing.
+    let broken = 0;
+    await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
     const map = await page.evaluate(maps);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
@@ -82,9 +109,9 @@ async function play(b, url, size) {
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['gets in the car', r.inside, r.inside], ['drives 4 s', r.drive > 10, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
-      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town', map.mini > 5 && map.open && map.all > 20 && map.moved && map.closed, JSON.stringify(map)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
+      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town', map.mini > 5 && map.open && map.all > 20 && map.moved && map.closed, JSON.stringify(map)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
-    console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h`);
+    console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);
     for (const l of bad) console.log('  ' + l);
     return !bad.length;
   } finally { await g.close(); }

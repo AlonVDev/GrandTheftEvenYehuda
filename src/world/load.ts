@@ -6,23 +6,35 @@ import type { FarRequest, TileRequest } from './worker.ts';
 
 /** Metres a tile may lie beyond the loading distance before it is dropped, so that turning round doesn't load it again. */
 const SLACK = 60;
+/** Seconds before a tile that could not be fetched is asked for again, and how often that happens before a start without a town is given up. */
+const AGAIN = 2, TRIES = 4;
 
 export class Tiles {
   private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   private readonly wanted = new Set<string>();
   private readonly ready = new Set<string>();
   private readonly queue: BuiltTile[] = [];
+  private readonly at: [number, number] = [0, 0];
+  private failures = 0;
+  /** The town round the start is there. */
+  private started = false;
   onTile: (t: BuiltTile) => void = () => {};
   onDrop: (key: string) => void = () => {};
   private onFar: (f: BuiltFar) => void = () => {};
+  /** Loading before the start failed for good. Later failures are only tried again. */
   onError: (message: string) => void = () => {};
 
   constructor(private readonly index: WorldIndex, private readonly base: string, private readonly reach: number) {
     this.worker.onmessage = (e: MessageEvent<{ built?: BuiltTile; far?: BuiltFar; key?: string; error?: string }>) => {
       if (e.data.built) this.queue.push(e.data.built);
       else if (e.data.far) this.onFar(e.data.far);
-      else { this.wanted.delete(e.data.key!); this.onError(e.data.error!); }
+      else this.failed(e.data.key, e.data.error!);
     };
+  }
+
+  private failed(key: string | undefined, message: string) {
+    if (!this.started && (!key || ++this.failures >= TRIES)) { this.onError(message); return; }
+    setTimeout(() => { this.wanted.delete(key!); this.around(...this.at); }, AGAIN * 1000);
   }
 
   /** The distant copy of the whole town: houses in blocks of `block` tiles, ground every `land` metres. */
@@ -35,6 +47,7 @@ export class Tiles {
 
   /** Data frame metres. Call a few times a second; it asks for near tiles and drops far ones. */
   around(x: number, y: number) {
+    this.at[0] = x; this.at[1] = y;
     const s = this.index.size;
     for (const [i, j] of this.index.tiles) {
       const key = `t_${i}_${j}`, d = Math.hypot(Math.max(i * s - x, 0, x - (i + 1) * s), Math.max(j * s - y, 0, y - (j + 1) * s));
@@ -48,7 +61,7 @@ export class Tiles {
   /** Put at most one finished tile into the game per frame, so no frame gets long. */
   step() {
     const t = this.queue.shift();
-    if (t) { this.ready.add(t.key); this.onTile(t); }
+    if (t) { this.ready.add(t.key); this.onTile(t); this.started ||= this.complete; }
   }
 
   get complete() { return this.ready.size > 0 && this.ready.size === this.wanted.size; }

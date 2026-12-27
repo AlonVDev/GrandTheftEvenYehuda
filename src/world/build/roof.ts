@@ -26,7 +26,7 @@ export function wingHeight(r: Wing, x: number, y: number): number {
 }
 
 /** A horizontal cap over any ring. */
-export function cap(m: Meshes, s: 'paint' | 'roof', ring: readonly number[][], z: number, color: RGB) {
+export function cap(m: Meshes, s: 'paint' | 'roof' | 'glass', ring: readonly number[][], z: number, color: RGB) {
   const pts = ring.map((p) => new Vector2(p[0], p[1]));
   const ccw = ShapeUtils.area(pts) > 0, part = m.part(s), first = part.pos.length / 3;
   for (const p of ring) part.vertex([p[0], p[1], z], [0, 0, 1], color, 1);

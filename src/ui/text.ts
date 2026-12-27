@@ -86,6 +86,7 @@ export const CREDITS = [
   'Buildings: Overture Maps Foundation. Positions checked against GovMap, © Survey of Israel.',
   'Cars based on models from the CARLA simulator, CC BY 4.0, modified.',
   'Textures and plant scans: Poly Haven (CC0). People: MakeHuman community (CC0). Motion: CMU Graphics Lab Motion Capture Database.',
+  'Head shape: ICT-FaceKit, MIT License, © 2020 USC Institute for Creative Technologies. Skin detail: “Infinite, 3D Head Scan” by Lee Perry-Smith, www.triplegangers.com, CC BY 3.0, modified.',
   'Buildings, street objects and materials: White City by Amit. Map corrections: Grand Even Yehuda by Alon.',
   'three.js (MIT), Rapier (Apache-2.0).',
 ];

@@ -54,12 +54,17 @@ export interface Building {
   material: "plaster" | "stone" | "wood";
   wall: string;
   roofColor: string;
+  /** Small things on the walls: edge, metres along and above the floor, which one (model part_*) */
+  parts?: (number | string)[][];
   /** edge, metres along it, centre above the floor, width, height, kit name or shop, how far the shutter is down 0..1 */
   openings: (number | string)[][];
   posSource: string;
   annex?: boolean;
+  /** Colour of the window frames where they are not the usual ones */
+  frame?: string;
+  doorColor?: string;
   door?: Numbers;
-  /** x, y, outward direction, ground height in front */
+  /** x, y, outward direction, ground height in front, and where the steps go when there is no room ahead: 1 or -1 along the wall, 2 nowhere */
   doorAt?: Numbers;
   rect?: Numbers;
   wings?: Numbers[];
@@ -121,8 +126,12 @@ export interface Tile {
   props: Record<string, Numbers[]>;
   /** x, y, z, kind, width scale, height scale, yaw */
   trees: Numbers[];
-  /** ax ay az bx by bz of the two pole feet */
+  /** ax ay az bx by bz of both ends, sag in the middle, 1 for a thick twisted cable */
   wires: Numbers[];
+  /** Ten bytes each: x, y, z as int16 cm from the tile corner (z above the sea), then a byte for turn, width and height in 3 %, and the kind (see world/build/plants.ts) */
+  plants: string;
+  /** x, y, z of the middle, direction, width, length, cell of the crack picture, mirrored (1 across, 2 along) */
+  cracks: Numbers[];
   shops: Shop[];
 }
 export interface FarHouse {

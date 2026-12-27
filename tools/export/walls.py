@@ -1,7 +1,7 @@
 """White City's finished garden walls, bay by bay, into data/in/wc/walls.json: python3 tools/export/walls.py <recorded bays>
 
 The input is a list of [ax, az, bx, bz, type, front, plaster, stone, panel colour, type fields], recorded once from
-the page of White City dca614b by wrapping its `piece()` function.
+the page of White City dca614b (these walls are the same in 491586d) by wrapping its `piece()` function.
 """
 import json
 import sys

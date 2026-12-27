@@ -1,6 +1,7 @@
 // One building: walls with real window and shop openings, glass, shutters, door, steps, balconies and what stands on the roof.
 import { type XY, hash, signedArea } from '../geom.ts';
 import type { Building } from '../schema.gen.ts';
+import { greenhouse } from './greenhouse.ts';
 import { type Items, type Meshes, type RGB, type Solid, type V3, rgb, shade } from './mesh.ts';
 import { PARAPET, roof } from './roof.ts';
 
@@ -30,7 +31,7 @@ export function walls(ring: XY[]): Wall[] {
 /** Rotation about the vertical that turns a model's front (+z in Three.js) to look along a map direction. */
 export const facingYaw = (nx: number, ny: number) => Math.atan2(nx, -ny);
 
-export function house(b: Building, m: Meshes, items: Items, solid: Solid) {
+export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade: Solid) {
   const raw = b.ring.map((p) => [p[0], p[1]] as XY), ccw = signedArea(raw) > 0;
   const ring = ccw ? raw : [...raw].reverse(), n = ring.length;
   const edge = (e: number) => (ccw ? e : (n - 2 - e + n) % n);
@@ -42,21 +43,28 @@ export function house(b: Building, m: Meshes, items: Items, solid: Solid) {
   m.foot = b.base - 0.15;
   const seed = hash(ring[0][0], ring[0][1]);
   const shutter = SHUTTERS[Math.floor(seed * SHUTTERS.length)];
+  const film = b.kind === 'greenhouse', high = b.top + (b.roof === 0 && !film ? PARAPET : 0);
   W.forEach((w, i) => {
     if (w.l < 0.03) return;
     const mine = openings.filter((o) => o.edge === i && o.t - o.w / 2 > 0.02 && o.t + o.w / 2 < w.l - 0.02 && o.y + o.h / 2 < b.top - 0.05);
-    wallWithHoles(m, b.material === 'wood' ? 'wood' : surface, w, b.low, b.top, mine, color);
+    if (!film) wallWithHoles(m, b.material === 'wood' ? 'wood' : surface, w, b.low, b.top, mine, color);
     for (const o of mine) opening(b, m, items, w, o, color, surface, shutter);
     solid.quad([w.a[0], w.a[1], b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.top + PARAPET], [w.a[0], w.a[1], b.top + PARAPET]);
+    shade.quad([w.a[0], w.a[1], b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, high], [w.a[0], w.a[1], high]);
     // The base course that takes the splashes, a little proud of the wall.
-    if (!b.annex && w.l > 0.5) strip(m, 'paint', w, 0, w.l, b.low, b.base + 0.12, 0.025, PLINTH);
+    if (!b.annex && !film && w.l > 0.5) strip(m, 'paint', w, 0, w.l, b.low, b.base + 0.12, 0.025, PLINTH);
     if (b.floors > 1 && b.material === 'stone' && w.l > 1) for (let f = 1; f < b.floors; f++) {
       const z = b.base + ((b.top - b.base) * f) / b.floors;
       if (!mine.some((o) => Math.abs(o.y - z) < o.h / 2 + 0.12)) strip(m, 'paint', w, 0, w.l, z - 0.09, z + 0.09, 0.05, TRIM);
     }
   });
+  if (film) { greenhouse(m, W, ring, b.low, b.base, b.top); return; }
   const spots = roof(m, b, ring, b.top, color, surface);
   if (b.doorAt && b.door) door(b, m, items, solid, seed);
+  for (const [e, t, up, kind] of (b.parts ?? []) as [number, number, number, string][]) {
+    const w = W[edge(e)], d = ccw ? t : w.l - t;
+    items.put('part_' + kind, w.a[0] + w.ux * d, w.a[1] + w.uy * d, b.base + up, facingYaw(w.nx, w.ny));
+  }
   if (!b.annex) onRoof(b, items, spots, seed);
   if (b.kind === 'house' || b.kind === 'apartments') balconies(b, m, items, W, openings, color, seed);
 }
@@ -111,10 +119,10 @@ function opening(b: Building, m: Meshes, items: Items, w: Wall, o: Opening, wall
     const z = z1 - o.h * o.shut, d = LOOK.shutterDepth;
     m.face('shutter', [at(t0, d, z), at(t1, d, z), at(t1, d, z1), at(t0, d, z1)], shutter, n);
   }
-  if (o.kit) {
+  if (o.kit && !b.frame) {
     const p = at(o.t, LOOK.kitDepth, o.y);
     items.put('kit_' + o.kit, p[0], p[1], p[2], facingYaw(w.nx, w.ny));
-  } else frame(m, at, t0, t1, z0, z1, n);
+  } else frame(m, at, t0, t1, z0, z1, n, b.frame ? rgb(b.frame) : FRAME);
   if (b.kind === 'apartments' && r > 0.72 && z0 > b.base + 2) {
     const p = at(o.t + o.w / 2 + 0.75, -0.2, o.y - 0.5);
     if (o.t + o.w / 2 + 1.3 < w.l) items.put('ac_unit', p[0], p[1], p[2], facingYaw(w.nx, w.ny));
@@ -122,9 +130,10 @@ function opening(b: Building, m: Meshes, items: Items, w: Wall, o: Opening, wall
 }
 
 /** A plain frame for openings of an unusual size. */
-function frame(m: Meshes, at: (t: number, d: number, z: number) => V3, t0: number, t1: number, z0: number, z1: number, n: V3) {
-  const f = 0.06, d = 0.13;
-  for (const [a, b, c, e] of [[t0, t0 + f, z0, z1], [t1 - f, t1, z0, z1], [t0, t1, z0, z0 + f], [t0, t1, z1 - f, z1]]) m.face('paint', [at(a, d, c), at(b, d, c), at(b, d, e), at(a, d, e)], FRAME, n);
+function frame(m: Meshes, at: (t: number, d: number, z: number) => V3, t0: number, t1: number, z0: number, z1: number, n: V3, color: RGB) {
+  const f = 0.06, d = 0.13, bars = [[t0, t0 + f, z0, z1], [t1 - f, t1, z0, z1], [t0, t1, z0, z0 + f], [t0, t1, z1 - f, z1]], mid = (t0 + t1) / 2;
+  if (t1 - t0 > 1.1) bars.push([mid - f / 2, mid + f / 2, z0, z1]);
+  for (const [a, b, c, e] of bars) m.face('paint', [at(a, d, c), at(b, d, c), at(b, d, e), at(a, d, e)], color, n);
 }
 
 /** A shop window: a picture of a shop inside, behind glass, with posts and a kick plate. */
@@ -144,22 +153,28 @@ function shopFront(m: Meshes, w: Wall, o: Opening, pane: V3[], r: number) {
 }
 
 function door(b: Building, m: Meshes, items: Items, solid: Solid, seed: number) {
-  const [x, y, nx, ny, ground] = b.doorAt!, yaw = facingYaw(nx, ny), ux = -ny, uy = nx;
+  const [x, y, nx, ny, ground, turn = 0] = b.doorAt!, yaw = facingYaw(nx, ny), ux = -ny, uy = nx;
   if (b.kind === 'apartments') items.put('door_apt', x, y, b.base, yaw);
   else {
     items.put('door_frame', x, y, b.base, yaw);
-    items.put(DOOR_MODELS[Math.floor(seed * 37) % 4], x, y, b.base, yaw, 1, 1, 1, 0, DOORS[Math.floor(seed * 91) % DOORS.length]);
+    items.put(DOOR_MODELS[Math.floor(seed * 37) % 4], x, y, b.base, yaw, 1, 1, 1, 0, b.doorColor ? rgb(b.doorColor) : DOORS[Math.floor(seed * 91) % DOORS.length]);
   }
   const rise = b.base - ground, count = Math.min(9, Math.ceil(rise / LOOK.stepRise - 0.3));
-  const step = (d0: number, d1: number, z: number, half: number) => {
-    const d = (d0 + d1) / 2;
-    m.box('paint', x + nx * d, y + ny * d, b.low, z, half, (d1 - d0) / 2, ux, uy, STEP);
-    solid.wall(x + nx * d - ux * half, y + ny * d - uy * half, x + nx * d + ux * half, y + ny * d + uy * half, (d1 - d0) / 2, b.low, z, z);
+  // u runs along the wall, d away from it
+  const step = (u0: number, u1: number, d0: number, d1: number, z: number) => {
+    const d = (d0 + d1) / 2, u = (u0 + u1) / 2, half = (u1 - u0) / 2, cx = x + nx * d + ux * u, cy = y + ny * d + uy * u;
+    m.box('paint', cx, cy, b.low, z, half, (d1 - d0) / 2, ux, uy, STEP);
+    solid.wall(cx - ux * half, cy - uy * half, cx + ux * half, cy + uy * half, (d1 - d0) / 2, b.low, z, z);
   };
-  if (count > 0) {
-    step(0, 1.15, b.base - 0.02, 1.05);
-    for (let k = 1; k <= count; k++) step(1.15 + (k - 1) * LOOK.stepRun, 1.15 + k * LOOK.stepRun, b.base - k * (rise / (count + 1)), 0.95);
-  }
+  // A door that looks straight at a garden wall has only a small landing.
+  if (count > 0 && turn !== 2) {
+    step(-1.05, 1.05, 0, 1.15, b.base - 0.02);
+    for (let k = 1; k <= count; k++) {
+      const from = (k - 1) * LOOK.stepRun, to = k * LOOK.stepRun, z = b.base - k * (rise / (count + 1));
+      if (turn) step(Math.min(turn * (1.05 + from), turn * (1.05 + to)), Math.max(turn * (1.05 + from), turn * (1.05 + to)), 0, 1.15, z);
+      else step(-0.95, 0.95, 1.15 + from, 1.15 + to, z);
+    }
+  } else if (count > 0) step(-0.7, 0.7, 0, 0.45, b.base - 0.02);
   if (b.kind === 'house' && b.top - b.base > 2.95 && seed > 0.25) {
     m.box('paint', x + nx * 0.6, y + ny * 0.6, b.base + 2.62, b.base + 2.78, 1.05, 0.6, ux, uy, TRIM, true);
     if (seed > 0.7) for (const e of [-0.98, 0.98]) m.box('paint', x + nx * 1.1 + ux * e, y + ny * 1.1 + uy * e, b.low, b.base + 2.62, 0.045, 0.045, ux, uy, METAL);

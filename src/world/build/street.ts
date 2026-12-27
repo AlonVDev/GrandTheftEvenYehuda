@@ -57,17 +57,45 @@ export function kerbs(t: Tile, m: Meshes, solid: Solid) {
   }
 }
 
-/** Sagging lines between poles as pairs of points, Three.js frame. */
+/** Sagging lines as pairs of points, Three.js frame. A twisted cable is drawn twice, a finger apart, which reads as thicker. */
 export function wires(t: Tile): Float32Array {
   const out: number[] = [];
-  for (const [ax, ay, az, bx, by, bz] of t.wires) {
-    const l = Math.hypot(bx - ax, by - ay) || 1, sx = -(by - ay) / l, sy = (bx - ax) / l, n = 10;
-    for (const side of [-0.8, 0, 0.8]) for (let i = 0; i < n; i++) for (const k of [i / n, (i + 1) / n]) {
-      const sag = 4 * k * (1 - k) * (l * 0.022);
-      out.push(ax + (bx - ax) * k + sx * side, az + (bz - az) * k + 8.75 - sag, -(ay + (by - ay) * k + sy * side));
+  for (const [ax, ay, az, bx, by, bz, sag, thick] of t.wires) {
+    const n = sag ? Math.min(12, Math.max(4, Math.round(Math.hypot(bx - ax, by - ay) / 3))) : 1;
+    for (const drop of thick ? [0, 0.03] : [0]) for (let i = 0; i < n; i++) for (const k of [i / n, (i + 1) / n]) {
+      out.push(ax + (bx - ax) * k, az + (bz - az) * k - 4 * k * (1 - k) * sag - drop, -(ay + (by - ay) * k));
     }
   }
   return new Float32Array(out);
+}
+
+/** Cells of the crack picture side by side, and metres a crack lies over the asphalt. */
+const CRACK_CELLS = 4, CRACK_LIFT = 0.008;
+/** Cracks and tar lines, laid over the ground in steps so they follow a slope. */
+export function cracks(t: Tile, m: Meshes) {
+  if (!t.cracks.length) return;
+  const part = m.part('crack'), z = heights(t);
+  for (const [x, y, , dir, w, l, cell, flip] of t.cracks) {
+    const c = Math.cos(dir), s = Math.sin(dir), n = Math.max(1, Math.round(l / 2)), col = cell % CRACK_CELLS, row = Math.floor(cell / CRACK_CELLS), first = part.pos.length / 3;
+    for (let i = 0; i <= n; i++) for (const e of [-1, 1]) {
+      const a = (i / n - 0.5) * l, b = (-e * w) / 2, px = x + c * a - s * b, py = y + s * a + c * b;
+      part.vertex([px, py, z(px, py) + CRACK_LIFT], [0, 0, 1], [1, 1, 1], 1);
+      const u = flip & 1 ? (1 - e) / 2 : (1 + e) / 2, v = flip & 2 ? i / n : 1 - i / n;
+      part.uv.push((col + 0.01 + u * 0.98) / CRACK_CELLS, 1 - (row + 0.01 + v * 0.98) / CRACK_CELLS);
+    }
+    // e = -1 lies left of the direction.
+    for (let i = 0; i < n; i++) { const p = first + i * 2; part.idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+  }
+}
+
+/** Height of the ground at a point, on the same triangles the map build used. */
+function heights(t: Tile): (x: number, y: number) => number {
+  const { step, n } = t.heights, cm = new Int16Array(bytes(t.heights.cm).buffer);
+  return (x, y) => {
+    const gx = Math.min(Math.max((x - t.x0) / step, 0), n - 1.0001), gy = Math.min(Math.max((y - t.y0) / step, 0), n - 1.0001), i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j;
+    const a = cm[j * n + i], b = cm[j * n + i + 1], c = cm[(j + 1) * n + i], d = cm[(j + 1) * n + i + 1];
+    return (a + (fx >= fy ? (b - a) * fx + (d - b) * fy : (d - c) * fx + (c - a) * fy)) / 100;
+  };
 }
 
 export function props(t: Tile, items: Items) {

@@ -16,7 +16,7 @@ const PAVING: { cross: boolean; joint: string; bricks: string[] }[] = [
   { cross: true, joint: '#93877a', bricks: ['#94675a', '#7b4f47', '#a27a69', '#8f8a84', '#79756f', '#b39a8b', '#654540'] },
   { cross: false, joint: '#b5a28f', bricks: ['#8f7065', '#987a6e', '#86685f', '#a08478', '#7d655d'] },
   { cross: false, joint: '#b59a88', bricks: ['#b0816f', '#ba8c79', '#a67866', '#c19a88'] },
-  { cross: false, joint: '#8d8672', bricks: ['#a39d86', '#aea78f', '#98927c', '#b5ae98', '#8f8a78'] },
+  { cross: false, joint: '#8d8672', bricks: ['#aba492', '#b3ac9a', '#a09a88', '#b9b2a1', '#979181'] },
   { cross: false, joint: '#9a8d78', bricks: ['#aea088', '#b8aa91', '#a1947f', '#c2b59c', '#978b78', '#ac967c'] },
   { cross: true, joint: '#6f5a4e', bricks: ['#80544f', '#8a5d57', '#764c47', '#92645d', '#6c4743', '#9d746c'] },
 ];
@@ -45,9 +45,9 @@ const FOOT = /* glsl */ `
 const BODY: Partial<Record<Surface, string>> = {
   plaster: /* glsl */ `
 vec3 a = texture2D(tPlaster,q*.8).rgb; vec3 c = texture2D(tPlaster,q.yx*.21+.37).rgb;
-col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .62)*1.16; col *= 1.+(a.b-.5)*.4+(c.b-.5)*.24; col *= 1.+(we.r-.5)*.2+big*.22;
+col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .62)*1.16; col *= 1.+(a.b-.5)*.53+(c.b-.5)*.32; col *= 1.+(we.r-.5)*.2+big*.22;
 col *= mix(vec3(1.), vec3(.74,.71,.66), we.b*.6*(1.-tp));
-bump = (a.rg-.5)*.8+(c.rg-.5)*.4;
+bump = (a.rg-.5)*1.2+(c.rg-.5)*.62;
 ${FOOT}`,
   stone: /* glsl */ `
 const float RH = .25; float row = floor(q.y/RH), fy = q.y-row*RH, x = q.x+rnd(vec2(row,3.))*9., i = floor(x/.46);
@@ -80,7 +80,7 @@ col *= mix(.35,1.5,clamp(lf*.6+lg*.4,0.,1.2))*(1.+big*.5); bump = (texture2D(tBu
   asphalt: /* glsl */ `
 q = vPlace.xz; vec2 u = q*.3333, u2 = mat2(.8,-.6,.6,.8)*u*.83+vec2(.37,.71); float bl = smoothstep(.38,.62,texture2D(tWear,q*.037).r);
 vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = texture2D(tBump,u).rgb;
-g = max(g+(g-vec3(.083,.079,.071))*.8, .012); col = g*vec3(1.38,1.43,1.54)*(1.+(we.r-.5)*.22+big*.4); col *= 1.-.28*smoothstep(.62,.8,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
+g = max(g+(g-vec3(.083,.079,.071))*.8, .012); col = g*vec3(2.0,2.03,2.08)*(1.+(we.r-.5)*.22+big*.4); col *= 1.-.28*smoothstep(.62,.8,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
 bump = (n1.xy-.5)*1.5;`,
   mark: /* glsl */ `
 float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); col = mix(col*(1.+(we.r-.5)*.3), vec3(.09), worn*.65);`,
@@ -102,12 +102,12 @@ if(tp < .5) col = vec3(.42,.39,.35)*(1.+(we.r-.5)*.4);
 bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;`,
   ground: /* glsl */ `
 q = vPlace.xz; vec2 cu = vec2(vPlace.x,-vPlace.z)/${COVER_SIZE}.; vec4 w = texture2D(tCover, cu); float pave = clamp(1.-w.x-w.y-w.z-w.w,0.,1.);
-vec2 wob = (we.rg-.5)*.0; float n0 = texture2D(tWear,q*.31).r-.5, n2 = texture2D(tWear,q*.11+.2).r-.5;
+float n0 = texture2D(tWear,q*.31).r-.5, n2 = texture2D(tWear,q*.11+.2).r-.5;
 w = max(w+vec4(n0+n2,-n0,n2-n0,-n2)*.45*step(.02,w),0.); pave = max(pave+(n0)*.3*step(.02,pave),0.); float s = w.x+w.y+w.z+w.w+pave; w /= s; pave /= s;
 vec4 wp = pow(w,vec4(2.2)); float pp = pow(pave,2.2); s = dot(wp,vec4(1.))+pp; wp /= s; pp /= s;
 vec2 u2 = mat2(.8,-.6,.6,.8)*q; float bl = smoothstep(.4,.6,texture2D(tWear,q*.037).r);
-vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.66,.98,.50),vec3(.98,1.06,.60),smoothstep(-.12,.34,big+n0*.3));
-vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.95,.94,.90), g3 = texture2D(tSoil,q*.3333).rgb*vec3(.86,.80,.74), g4 = texture2D(tSand,q*.55).rgb;
+vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.60,.84,.42),vec3(.86,.94,.50),smoothstep(-.12,.34,big+n0*.3));
+vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.98,.92,.80), g3 = texture2D(tSoil,q*.3333).rgb*vec3(.98,.78,.62), g4 = texture2D(tSand,q*.55).rgb;
 vec3 g5 = vec3(.36,.335,.29)*(1.+(texture2D(tPlaster,q*.9).b-.5)*.5); { vec2 f = fract(q/.4); float e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); g5 *= mix(.6,1.,smoothstep(.008,.02+px*2.,e)); }
 col = g1*wp.x+g2*wp.y+g3*wp.z+g4*wp.w+g5*pp; col *= 1.+(we.r-.5)*.3+big*.34;
 bump = (texture2D(tBump,q*.4).rg-.5)*(1.1*wp.x+.7*wp.y+.5*wp.z)*(1.-smoothstep(.01,.08,px)); rough = .06*wp.x;`,
@@ -134,6 +134,8 @@ export class Surfaces {
     };
     for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, { ...shared, ...more[name] });
     for (const k of ['mark', 'path', 'paving'] as const) { const m = this.material[k]; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
+    // Its picture comes after the start.
+    this.material.crack = new THREE.MeshStandardMaterial({ roughness: 0.92, transparent: true, depthWrite: false, visible: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.material.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.25, envMapIntensity: 1.25 });
     this.material.shop = new THREE.MeshStandardMaterial({ map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.08, envMapIntensity: 0.8 });
   }

@@ -20,10 +20,12 @@ TOWN = None
 PAVED = {"primary", "secondary", "tertiary", "residential", "living_street", "service"}
 
 SIDEWALK, MARK, PATH = 0.15, 0.012, 0.04
-CLASSES = {"power_pole": "power_pole", "lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
+CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
            "hoop_rail": "hoop_rail", "manhole": "manhole", "manhole_sq": "manhole_sq", "drain_grate": "drain_grate", "elec_cabinet": "elec_cabinet", "hydrant": "hydrant", "park_bin": "park_bin",
            "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield"}
-ON_PAVING = {"lamp_green", "lamp_modern", "power_pole", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet"}
+POLES = {0: "wood", 1: "concrete", 2: "steel"}
+TRAFO = (0.62, 6.25)  # how far behind its pole a transformer hangs, and how high
+ON_PAVING = {"lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
 
 
 def b64(a):
@@ -52,6 +54,9 @@ class Town:
         self.cm, self.cover = np.array(g["cm"], np.int16), np.pad(np.array(g["cover"], np.uint8), 1, mode="edge")
         self.karaso = read("data/facts/karaso.json")
         self.buildings = [b for b in step_in("4_buildings") if b["id"] not in self.karaso["modelled"]]
+        for b in self.buildings:
+            if str(b["id"]) in st["steps"]:
+                b["doorAt"].append(st["steps"][str(b["id"])])
         roads = d["wc"]["roads"]
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
@@ -67,7 +72,7 @@ class Town:
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", self.buildings, lambda b: mean(b["ring"])), ("fences", st["fences"], lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", st["gates"], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: self.places["power_pole"][w[0]])):
+                                   ("gates", st["gates"], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("plants", st["plants"], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)
                 self.by.setdefault((kind, int(p[0] // self.size), int(p[1] // self.size)), []).append(q)
@@ -117,24 +122,39 @@ class Town:
                 if CLASSES[k] in ON_PAVING and (self.asphalt.has(x, y) or self.pit.contains(Point(x, y))):
                     continue
                 out.setdefault(CLASSES[k], []).append([round(x, 2), round(y, 2), round(self.T.at(x, y) + self.lift(x, y), 2), round(q[3], 3), round(q[4] if len(q) > 4 else 1, 3)])
+        for x, y, turn, kind, cable, box_ in self.by.get(("poles", int(x0 // self.size), int(y0 // self.size)), []):
+            z = round(self.T.at(x, y) + self.lift(x, y), 2)
+            out.setdefault(f"pole_{POLES[kind]}{'_twisted' if cable else ''}", []).append([x, y, z, round(turn, 3), 1])
+            if box_:
+                out.setdefault("pole_trafo", []).append([round(x - math.sin(turn) * TRAFO[0], 2), round(y + math.cos(turn) * TRAFO[0], 2), round(z + TRAFO[1], 2), round(turn, 3), 1])
         return dict(sorted(out.items()))
+
+    def plants(self, x0, y0, here):
+        """Ten bytes each: x, y and height in cm from the tile corner, then turn, width, height (3 % steps) and White City's number of the kind."""
+        if not here:
+            return ""
+        a = np.zeros(len(here), np.dtype([("x", "<i2"), ("y", "<i2"), ("z", "<i2"), ("r", "u1", 4)]))
+        for q, (x, y, turn, w, h, row) in zip(a, here):
+            q["x"], q["y"], q["z"] = (x - x0) * 100, (y - y0) * 100, (self.T.at(x, y) + self.lift(x, y)) * 100
+            q["r"] = [int(turn / 2 / math.pi * 255.9) % 256, min(255, round(w / 3)), min(255, round(h / 3)), row]
+        return b64(a)
+
+    def cracks(self, here):
+        return [[round(c[0], 2), round(c[1], 2), round(self.T.at(c[0], c[1]), 2), round(c[2], 3), round(c[3] / 100, 2), round(c[4] / 100, 2), int(c[5]), int(c[6])] for c in here]
 
     def tile(self, ix, iy):
         a, g, size, T = self.area, self.g, self.size, self.T
         x0, y0 = ix * size, iy * size
         i0, j0, n = (x0 - a["x0"]) // g["step"], (y0 - a["y0"]) // g["step"], size // g["step"]
         c0, r0, m = (x0 - a["x0"]) // g["coverStep"], (y0 - a["y0"]) // g["coverStep"], size // g["coverStep"]
-        here, poles, wires = lambda kind: self.by.get((kind, ix, iy), []), self.places["power_pole"], []
-        for i, j in here("wires"):
-            p, q = poles[i], poles[j]
-            wires.append([p[0], p[1], round(T.at(p[0], p[1]), 2), q[0], q[1], round(T.at(q[0], q[1]), 2)])
+        here = lambda kind: self.by.get((kind, ix, iy), [])
         return {
             "x0": x0, "y0": y0, "size": size,
             "heights": {"step": g["step"], "n": n + 1, "cm": b64(self.cm[j0 : j0 + n + 1, i0 : i0 + n + 1])},
             "cover": {"step": g["coverStep"], "n": m + 2, "classes": b64(self.cover[r0 : r0 + m + 2, c0 : c0 + m + 2])},
             "layers": self.layers(x0, y0), "kerbs": here("kerbs"), "buildings": here("buildings"), "fences": here("fences"), "gates": here("gates"),
             "props": self.props(x0, y0), "trees": [[round(t[0], 2), round(t[1], 2), round(T.at(t[0], t[1]) + self.lift(t[0], t[1]), 2), t[3], round(t[4], 3), round(t[5], 3), round(t[6], 2)] for t in here("trees")],
-            "wires": wires, "shops": here("shops"),
+            "wires": here("wires"), "plants": self.plants(x0, y0, here("plants")), "cracks": self.cracks(here("cracks")), "shops": here("shops"),
         }
 
 

@@ -1,4 +1,5 @@
 """Step 1: read both old maps. Houses and plots only inside the border; streets, trees and land also around it."""
+import details
 from common import border, read, step_out
 from shapely import prepare
 from shapely.geometry import Point, box
@@ -38,7 +39,8 @@ def main():
             "sidewalk": [p for p in st["sidewalk"] if touches(p[0])],
             "paths": [p for p in st["paths"] if touches(p[0])],
             "crossings": [c for c in read("data/in/wc/marks.json")["crossings"] if inside(c[0], c[1])],
-            "places": {k: [p for p in v if inside(p[0], p[1])] for k, v in places.items()},
+            "places": {k: [p for p in v if inside(p[0], p[1])] for k, v in places.items() if k != "power_pole"},
+            "details": details.load(inside, town),
             "trees": [t for t in trees["trees"] if inside(t[0], t[1])],
             "treeKinds": trees["kinds"],
         },

@@ -49,6 +49,8 @@ Run once each; the results are in git. Only needed again to change a model.
 - `old_data.mjs`: map data of both old games into data/in/.
 - `wc_page.js`: runs inside White City's page and returns its finished houses and objects.
 - `walls.py`: White City's garden wall bays to data/in/wc/walls.json.
+- `wc_details.js`: runs in White City's page and records plants, poles, wires, wall parts and cracks
+  (data/in/wc/details.json). `plants.mjs`: the sizes of the plant models (data/facts/plants.json).
 - `models.py`, `karaso.py`, `furniture.py`: raw models to GLB files. They read out/export/*.json, which is
   not in git; a copy is in the project's files (gtey-export/white_city_raw.tgz).
 - `cars.py`: the cars. Phones get theirs without the parts they never draw.

@@ -79,7 +79,7 @@ def ground(town):
     grain = grain * 4 + soft / soft.std() * 5
     im = Image.fromarray(np.clip(np.asarray(im, np.float32) + grain[..., None], 0, 255).astype(np.uint8))
     im.save(path("public/world/land.webp"), quality=70)
-    im.resize((w // 2, h // 2), Image.LANCZOS).save(path("public/world/land_s.webp"), quality=70)
+    im.resize((w // 2, h // 2), Image.LANCZOS).save(path("public/world/land_s.webp"), quality=60)
 
 
 def make(town, encode):

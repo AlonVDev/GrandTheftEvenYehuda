@@ -16,6 +16,8 @@ export interface TestHandles {
 
 export interface TestState extends Partial<TestHandles> {
   ready: boolean;
+  /** Plants, poles and road cracks have arrived too. */
+  extras: boolean;
   /** Stops the frame loop, so a test can step the game itself. */
   paused: boolean;
   /** Fixed camera: position, target (Three.js frame) and field of view. */
@@ -27,7 +29,7 @@ declare global { interface Window { __test?: TestState } }
 
 export function installTest(h: TestHandles): TestState {
   const on = new URLSearchParams(location.search).has('test');
-  const state: TestState = on ? { ...h, ready: false, paused: false, shot: null } : { ready: false, paused: false, shot: null };
+  const state: TestState = on ? { ...h, ready: false, extras: false, paused: false, shot: null } : { ready: false, extras: false, paused: false, shot: null };
   if (!on) return state;
   state.pose = (camera, look) => {
     const s = state.shot;

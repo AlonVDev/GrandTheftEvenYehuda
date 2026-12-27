@@ -36,6 +36,11 @@ def keep_simple(j, data):
         if "mesh" in n:
             n["mesh"] = used.index(n["mesh"])
     prims = [p for m in j["meshes"] for p in m["primitives"]]
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            look = j["materials"][p["material"]] if "material" in p else {}
+            pictures = look.get("pbrMetallicRoughness", {}).get("baseColorTexture") or "lampx" in m["name"]
+            p["attributes"] = {k: a for k, a in p["attributes"].items() if k != "_AO" and (k != "TEXCOORD_0" or pictures)}
     acc = sorted({a for p in prims for a in (*p["attributes"].values(), *([p["indices"]] if "indices" in p else []))})
     j["accessors"] = [j["accessors"][a] for a in acc]
     for p in prims:
@@ -43,13 +48,16 @@ def keep_simple(j, data):
         if "indices" in p:
             p["indices"] = acc.index(p["indices"])
     users = j["accessors"] + j.get("images", [])
-    out, views = bytearray(), []
+    out, views, stored = bytearray(), [], {}
     for v in sorted({u["bufferView"] for u in users}):
         view = dict(j["bufferViews"][v])
         start = view.get("byteOffset", 0)
-        view["byteOffset"] = len(out)
-        out += data[start : start + view["byteLength"]]
-        out += b"\0" * (-len(out) % 4)
+        part = data[start : start + view["byteLength"]]
+        # The same picture for two materials is stored once.
+        if part not in stored:
+            stored[part] = len(out)
+            out += part + b"\0" * (-len(part) % 4)
+        view["byteOffset"] = stored[part]
         views.append((v, view))
     order = [v for v, _ in views]
     for u in users:

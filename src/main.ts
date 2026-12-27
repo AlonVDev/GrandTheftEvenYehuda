@@ -13,6 +13,7 @@ import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
 import { LIGHT } from './render/light.ts';
 import { Sky, patchSunShadows } from './render/sky.ts';
+import { toneCurve } from './render/tone.ts';
 import { Town } from './render/town.ts';
 import type { XY } from './world/geom.ts';
 import { Tiles } from './world/load.ts';
@@ -28,8 +29,6 @@ import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading. */
 const PARKED = [810.7, 277.8, -1.91] as const;
-/** Tiles per side of a block of the distant town. */
-const BLOCK = 4;
 const TEST = new URLSearchParams(location.search).has('test');
 const BASE = import.meta.env.BASE_URL;
 
@@ -39,8 +38,7 @@ async function start() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: TEST, powerPreference: 'high-performance' }); } catch { hud.fail('no_webgl'); return; }
   const q = pickQuality(renderer), post = q.shading ? new Post(renderer, q) : null;
   patchSunShadows();
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = LIGHT.exposure;
+  toneCurve(renderer, LIGHT.exposure);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
@@ -56,7 +54,7 @@ async function start() {
   tiles.onDrop = (k) => { town.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
-  const distant = tiles.far(BLOCK, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
+  const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
   const far = town.far(await distant, picture);
   physics.mesh(solid.pos, solid.idx);
   while (!tiles.complete) { tiles.step(); await new Promise((r) => setTimeout(r, 0)); }
@@ -142,6 +140,7 @@ async function start() {
     frame(Math.min(ms / 1000, 0.1));
   });
   hud.ready();
+  void town.extras().then(() => { test.extras = true; }, (e) => console.error(e));
   test.ready = true;
 }
 

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import type { Tile, WorldIndex } from '../schema.gen.ts';
-import { ITEM } from './mesh.ts';
+import { ITEM, Items } from './mesh.ts';
+import { PLANT_ROWS, plants } from './plants.ts';
 import { buildTile } from './tile.ts';
 
 const dir = new URL('../../../public/world/', import.meta.url);
@@ -37,4 +38,35 @@ test('walls face outward: the front of a house wall points away from its middle'
   let out = 0;
   for (let i = 0; i < 16; i += 4) if ((p.pos[i * 3] - cx) * p.nrm[i * 4] + (p.pos[i * 3 + 2] - cz) * p.nrm[i * 4 + 2] > 0) out++;
   assert.equal(out, 4);
+});
+
+test('plants stand inside their tile, near the ground, and have a kind', () => {
+  let count = 0;
+  for (const { f, t } of tiles.filter((_, i) => i % 7 === 0)) {
+    const items = new Items();
+    plants(t, items);
+    for (const [name, l] of items.lists) for (let i = 0; i < l.length; i += ITEM) {
+      const x = l[i], y = -l[i + 2];
+      assert.ok(x >= t.x0 - 0.02 && x <= t.x0 + t.size + 0.02 && y >= t.y0 - 0.02 && y <= t.y0 + t.size + 0.02, `${f} ${name}`);
+      assert.ok(l[i + 5] > 0.02 && l[i + 5] < 6, `${f} ${name} height ${l[i + 5]}`);
+      assert.ok(PLANT_ROWS[l[i + 8]], `${f} ${name} row ${l[i + 8]}`);
+      count++;
+    }
+  }
+  assert.ok(count > 5000, `${count} plants`);
+});
+
+test('wires hang between the heights of their two poles', () => {
+  for (const { f, t } of tiles) for (const [ax, ay, az, bx, by, bz, sag] of t.wires) {
+    assert.ok(Math.hypot(bx - ax, by - ay) < 95, `${f} span`);
+    assert.ok(Math.abs(az - bz) < 15 && sag >= 0 && sag < 4, `${f} heights ${az} ${bz}, sag ${sag}`);
+  }
+});
+
+test('no pipe or box on a wall runs across a window', () => {
+  for (const { t } of tiles) for (const b of t.buildings) for (const [e, at, up, kind] of (b.parts ?? []) as [number, number, number, string][]) {
+    const tall = /^(drain|duct)/.test(kind);
+    const over = (b.openings as [number, number, number, number, number, string][]).find((o) => o[0] === e && Math.abs(o[1] - at) < o[3] / 2 + 0.05 && (tall || Math.abs(o[2] - up) < o[4] / 2));
+    assert.ok(!over, `house ${b.id}: ${kind} at ${at} on edge ${e}`);
+  }
 });

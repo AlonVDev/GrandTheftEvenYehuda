@@ -16,7 +16,7 @@ const HALF = 0.12, PILLAR = 0.2;
 const color = (q: Kind): RGB => (q.wall === 'stone' ? shade(rgb(q.color), 0.86) : rgb(q.color));
 const panelColor = (q: Kind): RGB => shade(rgb(q.tint), q.panel === 'slat' ? 0.8 : 1);
 
-export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
+export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: Solid) {
   const q: Kind = f, P = f.pts, n = P.length, c = color(q);
   if (n < 2) return;
   // Half-width offset at every point, mitred so bends close.
@@ -32,6 +32,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
     const full = q.h + (q.ph ?? 0) || q.hedge || 1;
     solid.wall(a[0], a[1], b[0], b[1], HALF, low, za + full, zb + full);
     if (q.wall && q.h > 0) {
+      shade.quad([a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], zb + q.h], [a[0], a[1], za + q.h]);
       slab(m, q.wall, side, i, HALF, low, low, za + q.h, zb + q.h, c);
       slab(m, 'paint', side, i, HALF + 0.045, za + q.h, zb + q.h, za + q.h + 0.065, zb + q.h + 0.065, COPING);
     }
@@ -43,19 +44,25 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid) {
         items.put(p.name, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, za + (zb - za) * t + q.h + 0.065, yaw, w, (q.ph - 0.065) / p.h, 1, ((zb - za) / l) * w, tint);
       }
     }
-    if (q.hedge) hedge(m, items, a, b, q.hedge, LEAF, q.wall ? (f.kind === 'front' ? 0.45 : 0) : 0, i === 0, i === n - 2);
+    if (q.hedge) hedge(m, items, a, b, q.hedge, LEAF, q.wall ? 0.45 : 0, i === 0, i === n - 2);
   }
   if (!q.wall) return;
   for (let i = 0; i < n; i++) {
     const end = i === 0 || i === n - 1, turn = !end && Math.abs(cross(dir(P[i - 1], P[i]), dir(P[i], P[i + 1]))) > 0.3;
-    if (end || turn || (q.panel && q.panel !== 'mesh') || i % 3 === 0) pillar(m, q, P[i], dir(P[Math.max(0, i - 1)], P[Math.min(n - 1, i + 1)]), c);
+    if (end || turn || (q.panel && q.panel !== 'mesh') || i % 3 === 0) {
+      const p = P[i], d = dir(P[Math.max(0, i - 1)], P[Math.min(n - 1, i + 1)]);
+      const h = pillar(m, q, p, d, c);
+      for (const [x, y] of [d, [-d[1], d[0]]]) shade.quad([p[0] - x * PILLAR, p[1] - y * PILLAR, p[2]], [p[0] + x * PILLAR, p[1] + y * PILLAR, p[2]], [p[0] + x * PILLAR, p[1] + y * PILLAR, h], [p[0] - x * PILLAR, p[1] - y * PILLAR, h]);
+    }
   }
 }
 
-function pillar(m: Meshes, q: Kind, p: number[], d: XY, c: RGB) {
+/** Returns the height of its top. */
+function pillar(m: Meshes, q: Kind, p: number[], d: XY, c: RGB): number {
   const h = q.panel === 'mesh' ? q.h + 0.06 : q.h + (q.ph ?? 0) + 0.12;
   m.box(q.wall!, p[0], p[1], p[2] - 0.35, p[2] + h, PILLAR, PILLAR, d[0], d[1], c);
   m.box('paint', p[0], p[1], p[2] + h, p[2] + h + 0.07, PILLAR + 0.04, PILLAR + 0.04, d[0], d[1], COPING);
+  return p[2] + h + 0.07;
 }
 
 export function gate(g: Gate, m: Meshes, items: Items) {
@@ -83,7 +90,7 @@ export const HEDGE_BAY = 0.9;
 const PROFILE: XY[] = [[0.3, 0], [0.42, 0.3], [0.44, 0.62], [0.36, 0.88], [0.16, 1], [-0.16, 1], [-0.36, 0.88], [-0.44, 0.62], [-0.42, 0.3], [-0.3, 0]];
 /** A clipped hedge: a rounded body, uneven the way leaves are, closed at the ends of a run, and the places of the leaves on it. */
 function hedge(m: Meshes, items: Items, a: number[], b: number[], h: number, c: RGB, behind: number, starts: boolean, stops: boolean) {
-  const part = m.part('hedge'), d = dir(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.6)), rows = PROFILE.length, first = part.pos.length / 3;
+  const part = m.part('hedge'), d = dir(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.8)), rows = PROFILE.length, first = part.pos.length / 3;
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = a[0] + (b[0] - a[0]) * t - d[1] * behind, y = a[1] + (b[1] - a[1]) * t + d[0] * behind, z = a[2] + (b[2] - a[2]) * t;
     PROFILE.forEach(([u, v], k) => {

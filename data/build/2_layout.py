@@ -1,6 +1,7 @@
 """Step 2: where things stand. Streets from White City, houses moved to where GEY measured them, plots trimmed to the pavement."""
 import math
 
+import details
 from common import NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
 from shapely import affinity
 from shapely.geometry import Point, box
@@ -130,11 +131,13 @@ def main():
     frame = box(a["x0"] - 60, a["y0"] - 60, a["x1"] + 60, a["y1"] + 60)
     asphalt = union([poly(p) for p in d["wc"]["asphalt"]]).intersection(frame)
     sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]]).intersection(frame).difference(asphalt)
+    tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
     wc = [b for b in d["wc"]["buildings"] if b["id"] not in skip and not (b.get("custom") and b["top"] - b["base"] < 1)]
-    move, report = shifts(wc, d["gey"]["buildings"], Cells(asphalt), fixes["move"])
-    out = extra(d, wc, Cells(asphalt))
+    wc = [{**b, **fixes["replace"].get(str(b["id"]), {})} for b in wc if str(b.get("annexOf")) not in fixes["replace"]]
+    move, report = shifts(wc, d["gey"]["buildings"], tar, fixes["move"])
+    out = extra(d, wc, tar)
     for b in wc:
         m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
         q = move_building(b, m[0], m[1])
@@ -142,7 +145,7 @@ def main():
         if "annexOf" not in b and q["floors"] > 1 and poly([b["ring"]]).area < HUT:
             q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
         out.append(q)
-    out, gone = off_the_road(out, Cells(asphalt))
+    out, gone = off_the_road(out, tar)
     paving = Cells(asphalt.union(sidewalk).buffer(0.14, join_style=2))
     body = union([poly([b["ring"]]) for b in out])
     # pavement never runs under a house
@@ -163,7 +166,12 @@ def main():
             own = [out[k]["id"] for k in inside if shapes[k].intersects(part)]
             kinds = {out[k]["kind"] for k in inside if shapes[k].intersects(part)}
             homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": bool(kinds) and kinds <= HOME})
-    step_out("2_layout", {"buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
-                            "places": {k: beside_houses(v, shapes, Cells(asphalt), 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, Cells(asphalt), 0.6)})
+    more = d["wc"]["details"]
+    go = lambda b: move.get(b.get("annexOf", b["id"]), (0, 0))[:2]
+    ruled = union([asphalt, sidewalk, body])
+    plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
+    poles, spans = details.fit_poles(more["spans"], beside_houses([[*p, i] for i, p in enumerate(more["poles"])], shapes, tar, 0.3))
+    step_out("2_layout", {"plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
+                            "places": {k: beside_houses(v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, tar, 0.6)})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
-    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {len(homes)} plots"
+    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"

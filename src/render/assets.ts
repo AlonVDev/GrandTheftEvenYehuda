@@ -44,6 +44,13 @@ export class Assets {
   }
 
   model(path: string): Promise<GLTF> { return this.track(this.gltf.loadAsync(this.base + path)); }
+  /** Files that may arrive while the game runs already; they don't count for the start screen. */
+  late(path: string): Promise<GLTF> { return this.gltf.loadAsync(this.base + path); }
+  async latePicture(name: string) {
+    const t = await new THREE.TextureLoader().loadAsync(`${this.base}tex/${name}${this.q.suffix}.webp`);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.q.anisotropy;
+    return t;
+  }
   json<T>(path: string): Promise<T> {
     return this.track(fetch(this.base + path).then((r) => { if (!r.ok) throw new Error(`${r.status} ${path}`); return r.json() as Promise<T>; }));
   }

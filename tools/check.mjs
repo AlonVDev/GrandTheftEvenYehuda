@@ -35,7 +35,7 @@ function world(phone) {
 
 /** Download before Play, from the files each device loads. */
 function budgets() {
-  const limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), size = (f) => (f.endsWith('.json') ? gzipSync(fs.readFileSync(f)).length : fs.statSync(f).size), all = files('public').filter((f) => !/public.(world|map)/.test(f)), bad = [], note = [];
+  const limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), size = (f) => (f.endsWith('.json') ? gzipSync(fs.readFileSync(f)).length : fs.statSync(f).size), all = files('public').filter((f) => !/public.(world|map)|[/\\](plants|extra|cracks)(_s)?\./.test(f)), bad = [], note = [];
   for (const [kind, phone] of [['phone', true], ['strong', false], ['desktop', false]]) {
     const mine = all.filter((f) => {
       const small = /_s\.\w+$/.test(f), pair = fs.existsSync(f.replace(/_s(\.\w+)$/, '$1')) && small, hasSmall = fs.existsSync(f.replace(/(\.\w+)$/, '_s$1'));
@@ -43,7 +43,7 @@ function budgets() {
       return phone ? !hasSmall : !pair;
     });
     const mb = mine.reduce((s, f) => s + size(f), 0) / 1e6 + world(phone);
-    note.push(`${kind} ${mb.toFixed(1)} of ${limit[kind].downloadMB} MB`);
+    note.push(`${kind} ${mb.toFixed(2)} of ${limit[kind].downloadMB} MB`);
     if (mb > limit[kind].downloadMB) bad.push(`${kind}: ${mb.toFixed(1)} MB in public/, the limit is ${limit[kind].downloadMB}`);
   }
   return { name: 'budgets', ok: !bad.length, text: bad.join('\n'), note: note.join(', ') };

@@ -2,7 +2,7 @@
   "title": "Tile",
   "description": "One 128 m square of the town, written by data/build/6_tiles.py. Metres, x east, y north, z up. Base64 fields hold little-endian numbers.",
   "type": "object",
-  "required": ["x0", "y0", "size", "heights", "cover", "layers", "kerbs", "buildings", "fences", "gates", "props", "trees", "wires", "shops"],
+  "required": ["x0", "y0", "size", "heights", "cover", "layers", "kerbs", "buildings", "fences", "gates", "props", "trees", "wires", "plants", "cracks", "shops"],
   "properties": {
     "x0": { "type": "number" }, "y0": { "type": "number" }, "size": { "type": "number" },
     "heights": { "$ref": "#/$defs/Heights" },
@@ -14,7 +14,9 @@
     "gates": { "type": "array", "items": { "$ref": "#/$defs/Gate" } },
     "props": { "description": "model name to [x, y, z, yaw, scale]", "type": "object", "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/Numbers" } } },
     "trees": { "description": "x, y, z, kind, width scale, height scale, yaw", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
-    "wires": { "description": "ax ay az bx by bz of the two pole feet", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
+    "wires": { "description": "ax ay az bx by bz of both ends, sag in the middle, 1 for a thick twisted cable", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
+    "plants": { "description": "Ten bytes each: x, y, z as int16 cm from the tile corner (z above the sea), then a byte for turn, width and height in 3 %, and the kind (see world/build/plants.ts)", "type": "string" },
+    "cracks": { "description": "x, y, z of the middle, direction, width, length, cell of the crack picture, mirrored (1 across, 2 along)", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
     "shops": { "type": "array", "items": { "$ref": "#/$defs/Shop" } }
   },
   "$defs": {
@@ -29,9 +31,11 @@
         "low": { "type": "number" }, "base": { "type": "number" }, "top": { "type": "number" },
         "roof": { "description": "0 flat, 1 hip, 4 rises from every edge, 5 made of wings", "enum": [0, 1, 4, 5] },
         "facade": { "type": "string" }, "material": { "enum": ["plaster", "stone", "wood"] }, "wall": { "type": "string" }, "roofColor": { "type": "string" },
+        "parts": { "description": "Small things on the walls: edge, metres along and above the floor, which one (model part_*)", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },
         "openings": { "description": "edge, metres along it, centre above the floor, width, height, kit name or shop, how far the shutter is down 0..1", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },
         "posSource": { "type": "string" }, "annex": { "type": "boolean" },
-        "door": { "$ref": "#/$defs/Numbers" }, "doorAt": { "description": "x, y, outward direction, ground height in front", "$ref": "#/$defs/Numbers" },
+        "frame": { "description": "Colour of the window frames where they are not the usual ones", "type": "string" }, "doorColor": { "type": "string" },
+        "door": { "$ref": "#/$defs/Numbers" }, "doorAt": { "description": "x, y, outward direction, ground height in front, and where the steps go when there is no room ahead: 1 or -1 along the wall, 2 nowhere", "$ref": "#/$defs/Numbers" },
         "rect": { "$ref": "#/$defs/Numbers" }, "wings": { "type": "array", "items": { "$ref": "#/$defs/Numbers" } }, "pits": { "type": "array", "items": { "$ref": "#/$defs/Numbers" } }
       }
     },

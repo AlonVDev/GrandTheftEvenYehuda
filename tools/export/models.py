@@ -1,6 +1,6 @@
 """Raw models taken from the running White City (out/export/*.json) to the GLB files the game loads.
 
-The raw models were read once from the page of White City dca614b; they are not in git (see tools/README.md). Prints one line per file and fails over the size limit.
+The raw models were read once from the page of White City 491586d (trees, lamps and doors: dca614b); they are not in git (see tools/README.md). Prints one line per file and fails over the size limit.
 """
 import json
 import os
@@ -11,13 +11,17 @@ from glb import Glb, triangles, weld_soup  # noqa: E402
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else "out/export"
 OUT = "public"
-LIMIT_MB = {"props/street.glb": 1.2, "props/walls.glb": 0.9, "trees/near.glb": 3}
+LIMIT_MB = {"props/street.glb": 1.2, "props/walls.glb": 0.9, "trees/near.glb": 3, "props/extra.glb": 2.6}
 KINDS = ["ficus", "olive", "jacaranda", "citrus", "eucalyptus", "pine"]
-STREET = ["lamp_green", "lamp_modern", "bus_stop", "power_pole", "bench_green", "bench_wood", "hoop_rail", "manhole", "manhole_sq", "drain_grate",
+STREET = ["lamp_green", "lamp_modern", "bus_stop", "bench_green", "bench_wood", "hoop_rail", "manhole", "manhole_sq", "drain_grate",
           "sign_pole", "sign_yield", "sign_stop", "crossing_pole", "crossing_sign", "traffic_light", "elec_cabinet", "hydrant", "park_bin", "recycling_point",
           "palm_trunk", "palm_crown", "ey_cypress", "ey_cypress2", "trash_bag"]
 WALLS = ["ey_fen3_rail", "ey_fen3_slat", "ey_fen3_mesh", "ey_fen3_post", "door_frame", "door_apt", "door_leaf", "door_leaf_2", "door_leaf_3", "door_leaf_4",
          "ac_unit", "solar_heater", "roof_tank"]
+
+
+POLES = ["pole_wood", "pole_wood_twisted", "pole_concrete", "pole_concrete_twisted", "pole_steel", "pole_steel_twisted"]
+ON_PHONES = ("elec", "water", "hose", "drain", "lamp")
 
 
 def save(g, name):
@@ -46,8 +50,46 @@ def in_atlas(g, k):
     return {**g, "u": u}
 
 
+def details(raw, g, phone):
+    """Power poles, transformers and what hangs on house walls: out/export/details_raw.json."""
+    n = 0
+    for q in raw:
+        name = q["name"]
+        if name == "power_pole":
+            name, n = POLES[n], n + 1
+        elif name != "pole_trafo" and not name.startswith("kit_w_"):
+            continue
+        if phone and name.startswith("kit_w_") and name[6:] not in ON_PHONES:
+            continue
+        L = [{"p": g["p"], "n": g["n"], "c": [min(1, v) for v in g["c"]], "i": g["i"]} for g in q["geos"]]
+        levels(g, name.replace("kit_w_", "part_"), L, "paint", phone)
+
+
+def plants(raw, phone):
+    """The garden: a leafy body for every bush, a coat of shoots per kind, and the modelled plants."""
+    g = Glb()
+    if phone:
+        g.mesh("bush~1", [(raw["light"]["body"][1], "body")])
+        g.mesh("bush~2", [(raw["light"]["body"][2], "body")])
+        g.mesh("coat_any~0", [(raw["light"]["any"][0], "leaf")])
+    else:
+        for k, q in enumerate(raw["full"]["body"]):
+            g.mesh(f"bush~{k}", [(q, "body")])
+    for name, L in raw["full"].items():
+        if len(L) == 1 and not phone:
+            g.mesh(f"coat_{name}~0", [(L[0], "leaf")])
+            g.mesh(f"coat_{name}~1", [(raw["light"][name][0], "leaf")])
+        elif len(L) == 3 and name != "body":
+            for k, q in enumerate(L):
+                if k or not phone:
+                    g.mesh(f"plant_{name}~{k}", [(q, "leaf")])
+    return g
+
+
 def main():
     ok = True
+    # props/extra is what the game loads after its start
+    extra, green = json.load(open(f"{RAW}/details_raw.json")), json.load(open(f"{RAW}/plants_raw.json"))
     props = json.load(open(f"{RAW}/props_raw.json"))
     for phone, end in ((False, ""), (True, "_s")):
         a, b = Glb(), Glb()
@@ -56,6 +98,9 @@ def main():
         for n in [k for k in props if k.startswith("kit_") and not k.startswith("kit_h78")] + WALLS:
             levels(b, n, props[n], "paint", phone)
         ok &= save(a, f"props/street{end}.glb") and save(b, f"props/walls{end}.glb")
+        c = plants(green, phone)
+        details(extra, c, phone)
+        ok &= save(c, f"props/extra{end}.glb")
     T = json.load(open(f"{RAW}/trees_raw.json"))
     # one file per distance: desktops load all three, phones only the farthest
     for lv, name in enumerate(("near", "mid", "far")):

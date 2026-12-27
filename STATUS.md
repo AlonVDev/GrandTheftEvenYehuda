@@ -12,11 +12,12 @@ Updated 2026-12-27.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, map data). New photos are added after each night's download. Alon will make the
   repository private once the running work is finished.
-- Next: the move to White City v191
-  (house 92, power poles, garden plants, new player and textures), then the other menus.
+- The look, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
+- Next: the other menus.
 - To look at by eye: 251 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
-- Known gaps: the mall's outside, parks and playgrounds, planted medians, awnings. The strong
+- Known gaps: the mall's outside, parks and playgrounds, planted medians, awnings, lane lines on Route 4,
+  the Karaso centre's east stairs (they stop short). The strong
   version was not run on a real phone or graphics card here.
 - Waiting: GovMap's list of layers (does it have roads and street names?).
 - Running: a daily download of GovMap's aerial photo of the whole town (tools/README.md),

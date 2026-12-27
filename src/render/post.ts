@@ -37,7 +37,6 @@ void main(){
   c += texture2D(tGlow,vUv).rgb*.05;
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
-  { vec3 t = gl_FragColor.rgb; float g = dot(t,vec3(.25,.6,.15)); t = mix(vec3(g),t,1.06); t = mix(t, t*t*(3.-2.*t), .16); gl_FragColor.rgb = max(t,0.); }
   #include <colorspace_fragment>
   gl_FragColor.rgb += (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
 }`;

@@ -8,7 +8,8 @@ import type { World } from '../world/query.ts';
 import { CAR } from './config.ts';
 
 const WHEELS: (keyof CarShape['wheels'])[] = ['fl', 'fr', 'rl', 'rr'];
-const LIFT = 0.17;
+/** Free height under the solid body: more than the highest kerb with the nose dipped, or kerbs would stop the car dead. */
+const LIFT = 0.36;
 
 export class Car {
   readonly position = new THREE.Vector3();

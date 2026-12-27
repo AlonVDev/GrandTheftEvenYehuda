@@ -13,15 +13,16 @@ import { FarTown, Loaded } from './far.ts';
 import { HEDGE_BAY } from '../world/build/fence.ts';
 import { hedgeLevels } from './hedge.ts';
 import { Furniture } from './furniture.ts';
+import { loadExtras } from './extras.ts';
 import { signs } from './signs.ts';
 import { stopPictures } from './busstop.ts';
 import { Surfaces } from './surfaces.ts';
 import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
 
 /** Surfaces that lie on the ground and throw no shadow. */
-const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'glass', 'shop']);
+const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack', 'glass', 'shop']);
 /** Thin parts whose shadows cost phones more than they show. */
-const SMALL = new Set<Surface>(['paint', 'shutter', 'hedge']);
+const SMALL = new Set<Surface>(['paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
 
 interface View { group: THREE.Group; own: THREE.BufferGeometry[]; x0: number; y0: number }
@@ -62,12 +63,15 @@ export class Town {
   /** The distant copy of the whole town. Call after models(). */
   far(built: BuiltFar, picture: THREE.Texture): FarTown { return new FarTown(this.scene, built, this.index, this.loaded, picture, this.cards, this.shapes, this.q.town); }
 
+  /** Plants, poles, wall parts and road cracks. The game runs without them until they are here. */
+  extras(): Promise<void> { return loadExtras(this.assets, this.field, this.q, this.surfaces.material.crack); }
+
   private define(scene: THREE.Group, base: THREE.Material, own: Record<string, THREE.Material>) {
     const models = new Map<string, [number, THREE.Mesh][]>();
     scene.traverse((o) => { const m = o as THREE.Mesh, k = o.name.match(/^(.*)~(\d)$/); if (m.isMesh && k) models.set(k[1], [...(models.get(k[1]) ?? []), [Number(k[2]), m]]); });
     for (const [name, list] of models) {
       const wall = ON_WALLS.test(name), fence = FENCES.test(name), reach = FLOOR.test(name) ? this.q.kits * 0.6 : wall ? this.q.kits : fence ? this.q.kits * 1.3 : this.q.props;
-      const share = /^palm/.test(name) ? [0.16, 0.8, 1] : [0.16, 0.42, 1], used = list.sort((a, b) => a[0] - b[0]);
+      const share = /^palm/.test(name) ? [0.16, 0.8, 1] : [0.16, 0.42, 1], all = list.sort((a, b) => a[0] - b[0]), used = this.q.phone && /^door_/.test(name) ? all.slice(-1) : all;
       const extra = name === 'bus_stop' ? stopPictures(this.q.phone) : null;
       this.field.define(name, used.map(([l, mesh], i): Level[] => {
         const g = bake(mesh);
@@ -128,6 +132,7 @@ export class Town {
       mesh.matrixAutoUpdate = false;
       group.add(mesh); own.push(mesh.geometry);
     }
+    if (this.q.phone) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
     const sign = signs(t.shops, this.q.phone);
     if (sign) { group.add(sign); own.push(sign.geometry); }
     if (t.wires.length) {
@@ -136,7 +141,7 @@ export class Town {
     }
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
-    for (const [name, list] of t.items) this.field.add(t.key, name, list);
+    for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
     this.tiles.set(t.key, { group, own, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
@@ -153,6 +158,17 @@ export class Town {
 
   update(camera: THREE.PerspectiveCamera, look: THREE.Vector3, dt: number) { this.field.update(camera, look); this.furniture?.update(dt, camera.position); }
 }
+
+/** The walls of a tile as they are drawn into the shadow map, and nowhere else. */
+function sheets(p: BuiltTile['shade']): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.computeBoundingSphere();
+  const mesh = new THREE.InstancedMesh(g, SHEET, 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.count = 0; mesh.castShadow = true; mesh.boundingSphere = g.boundingSphere;
+  mesh.onBeforeShadow = () => { mesh.count = 1; }; mesh.onAfterShadow = () => { mesh.count = 0; };
+  return mesh;
+}
+const SHEET = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
 function geometry(p: Packed): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();

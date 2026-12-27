@@ -72,7 +72,7 @@ export class Grass {
         vec3 transformed = vec3(root.x,uBase+g.r-.012,root.y)+vec3(0.,position.y*tall,0.); vec2 side = M*vec2(position.x,position.z);
         transformed.xz += (side*(1.+far*.05)+(bend+vec2(.25,.15)*gust*.35)*position.y*position.y*tall)*on;
         vec3 soil = textureLod(tLawn,vec2(root.x,root.y)*.4,5.).rgb; float big = sin(root.x*.21)*sin(root.y*.17+1.);
-        vTint = soil*mix(vec3(.62,.98,.46),vec3(.98,1.10,.56),clamp(h1*.6+big*.3+cover.y*.7,0.,1.))*mix(.85,1.7,position.y);`);
+        vTint = soil*mix(vec3(.57,.84,.39),vec3(.86,.97,.48),clamp(h1*.6+big*.3+cover.y*.7,0.,1.))*mix(1.0,1.95,position.y);`);
       s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vTint;').replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
     };
     const near = q.grass.dense;

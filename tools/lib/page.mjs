@@ -31,7 +31,7 @@ export async function browser() {
   return playwright().chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 }
 
-/** Open the game and wait until it can be played. Errors of the page are collected in `errors`. */
+/** Open the game and wait until it can be played. Errors of the page are collected in `errors`; `bytes` is what was loaded before Play. */
 export async function open(b, url, size, { query = '', scale } = {}) {
   const ctx = await b.newContext({ ...SIZES[size], ...(scale ? { deviceScaleFactor: scale } : {}) }), page = await ctx.newPage(), errors = [];
   let bytes = 0;
@@ -40,8 +40,10 @@ export async function open(b, url, size, { query = '', scale } = {}) {
   page.on('response', async (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
   await page.goto(`${url}?test&quality=${size}${query}`);
   await page.waitForFunction(() => window.__test?.ready, null, { timeout: 150000 }).catch(() => { throw new Error('the game did not become ready: ' + errors.slice(0, 5).join(' | ')); });
+  const start = bytes;
+  await page.waitForFunction(() => window.__test.extras, null, { timeout: 60000 }).catch(() => { throw new Error('plants and poles did not arrive: ' + errors.slice(0, 5).join(' | ')); });
   await page.evaluate(() => { window.__test.paused = true; });
-  return { page, errors, bytes: () => bytes, close: () => ctx.close() };
+  return { page, errors, bytes: () => start, close: () => ctx.close() };
 }
 
 /** Put the camera at a place of data/config/places.json. */

@@ -23,6 +23,7 @@ small { opacity: .75; }
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000a; }
 #help, #hint, #edge { position: absolute; left: 50%; translate: -50% 0; background: #0f151ab8; border-radius: 9px; padding: .45em .95em; text-align: center; width: max-content; max-width: 92vw; }
 #help { bottom: calc(1.1rem + env(safe-area-inset-bottom)); font-size: .9rem; }
+@media (orientation: portrait) { .touch #help { bottom: calc(10.8rem + env(safe-area-inset-bottom)); } }
 #hint { bottom: 24vh; font-weight: 700; }
 #edge { top: 16vh; }
 #speed { position: absolute; bottom: calc(1.2rem + env(safe-area-inset-bottom)); right: calc(1.4rem + env(safe-area-inset-right)); }

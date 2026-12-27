@@ -1,6 +1,8 @@
 """Step 5: kerbs, crossings, garden walls with gates and paths, and the wires between the poles."""
 import math
 
+import details
+import tidy
 from common import Cells, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
 from walls import WallTypes, fences
@@ -116,15 +118,6 @@ def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops):
     return [[round(v, 2) for v in q] for q in out]
 
 
-def wires(poles):
-    """Neighbouring poles of one street, each joined to its nearest two."""
-    pairs = set()
-    for i, p in enumerate(poles):
-        near = sorted((math.dist(p[:2], q[:2]), j) for j, q in enumerate(poles) if j != i)[:2]
-        pairs |= {(min(i, j), max(i, j)) for d, j in near if d < 60}
-    return sorted(pairs)
-
-
 def main():
     a, d, lay = read("data/config/area.json"), step_in("1_import"), step_in("2_layout")
     T, B = Terrain(a, step_in("3_ground")), step_in("4_buildings")
@@ -136,8 +129,15 @@ def main():
     stripes, used = crossings(d["wc"]["crossings"], roads, Cells(asphalt))
     K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []))
     F, gates, paths = fences(lay["plots"], B, asphalt.union(sidewalk), T, a, WallTypes(read("data/in/wc/walls.json")))
+    for q in read("data/fixes/buildings.json")["replace"].values():
+        F += [{**f, "pts": [[x, y, round(T.at(x, y), 2)] for x, y in f["pts"]]} for f in q.get("fences", [])]
+        gates += [{**g, "at": [*g["at"], round(T.at(*g["at"]), 2)]} for g in q.get("gates", [])]
+    F, on_road, double = tidy.walls(F, Cells(asphalt))
+    turned = tidy.steps(B, F, Cells(asphalt), T)
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)
-    poles = [p for p in lay["places"].get("power_pole", [])]
+    solid = union([walk] + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates])
+    plants, cut = details.with_room(lay["plants"], Cells(solid, 12))
     step_out("5_street", {"crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
-                          "paths": [rings(q) for q in pieces(walk, 0.2)], "wires": wires(poles)})
-    return f"{len(used)} crossings, {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates"
+                          "paths": [rings(q) for q in pieces(walk, 0.2)], "wires": details.cables(lay["poles"], lay["spans"], B, Cells(asphalt), T),
+                          "plants": plants, "steps": turned, "cracks": details.stand_apart(d["wc"]["details"]["cracks"], Cells(asphalt.difference(pit)), [c[:2] for c in used])})
+    return f"{len(used)} crossings, {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut} stood in a wall or on a path), {on_road} wall bays were on a road, {double} beside another wall, {len(turned)} doors with turned steps"

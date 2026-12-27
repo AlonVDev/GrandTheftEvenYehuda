@@ -17,6 +17,12 @@ const FADE = 6;
 
 export interface TreeCards { material: THREE.ShaderMaterial; /** Per kind: half width and height of the picture in metres. */ size: Record<string, [number, number]>; row: Record<string, number> }
 
+/** Sunlight that comes through a leaf from behind. */
+export const THROUGH_LEAVES = `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        { float back = max(dot(-normal, directionalLights[0].direction), 0.); reflectedLight.directDiffuse += back*.32*directionalLights[0].color*diffuseColor.rgb*vec3(1.1,1.15,.55)*RECIPROCAL_PI; }
+        #endif`;
+
 export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: a.tex.leaves, normalMap: a.q.phone ? null : a.tex.leaves_n, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.85 });
   a.tex.leaves.wrapS = a.tex.leaves.wrapT = THREE.ClampToEdgeWrapping;
@@ -25,15 +31,12 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader
       // Mute the scanned green, then let the tree's own colour decide.
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.60,1.03,.96), .72)*.92; }`)
+        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.86,1.06,.62), .72)*1.4; }`)
       // A leaf is lit the same from both sides, because its normal stands for the whole clump.
       .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .12;`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        #if NUM_DIR_LIGHTS > 0
-        { float back = max(dot(-normal, directionalLights[0].direction), 0.); reflectedLight.directDiffuse += back*.32*directionalLights[0].color*diffuseColor.rgb*vec3(1.1,1.15,.55)*RECIPROCAL_PI; }
-        #endif`);
+      .replace('#include <lights_fragment_end>', THROUGH_LEAVES);
   };
   m.customProgramCacheKey = () => 'leaf';
   return m;

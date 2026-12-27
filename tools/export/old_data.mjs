@@ -1,5 +1,5 @@
 // Dated copies of the old maps' data, in our frame. Reads two reference checkouts, never changes them:
-//   node tools/export/old_data.mjs <white-city at dca614b> <GrandEvenYehuda at acd86b3>
+//   node tools/export/old_data.mjs <white-city at 491586d> <GrandEvenYehuda at acd86b3>
 // Writes data/in/wc/{streets,landuse,marks,ground_classes}.json and data/in/gey/*.json.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 

@@ -98,14 +98,34 @@ def street_door(b, roads):
         b["door"], b["doorEdge"] = [round(v, 2) for v in best[2]], best[1]
 
 
+TALL, SHUTTERED, SIDE = ("drain", "drainb", "duct"), ("old", "tus"), 0.55  # parts as high as the wall; window kits with side shutters and their width
+
+
+def beside_windows(parts, ring, holes):
+    """Pipes and boxes that would run across a window or its shutters move next to them, or go when the wall has no room."""
+    out = []
+    for e, t, up, kind in parts:
+        a, c = ring[e], ring[(e + 1) % len(ring)]
+        long = math.dist(a, c)
+        taken = [(q[1] - q[3] / 2 - m, q[1] + q[3] / 2 + m) for q in holes if q[0] == e and (kind in TALL or abs(q[2] - up) < q[4] / 2 + 0.1)
+                 for m in [0.14 + (SIDE if str(q[5]).startswith(SHUTTERED) else 0)]]
+        clear = lambda v: 0.1 < v < long - 0.1 and not any(p < v < q for p, q in taken)
+        spots = [v for v in [t, *(x for s in taken for x in s)] if clear(v)]
+        if spots:
+            out.append([e, round(min(spots, key=lambda v: abs(v - t)), 2), up, kind])
+    return out
+
+
 def main():
     d = step_in("2_layout")
     g = Ground(read("data/in/wc/ground.json"))
     shops = step_in("1_import")["shops"]
+    replaced = {int(k) for k in read("data/fixes/buildings.json")["replace"]}
     out, kits = [], {}
     whole = Cells(union([poly([b["ring"]]) for b in d["buildings"]]))
     free = lambda x, y: not whole.has(x, y)
     roads = cKDTree([p for r in step_in("1_import")["wc"]["roads"] for p in r["pts"]])
+    parts = step_in("1_import")["wc"]["details"]["parts"]
     for b in d["buildings"]:
         if b["id"] in (1115,):
             continue
@@ -122,6 +142,12 @@ def main():
         r = {"id": b["id"], "kind": b["kind"], "floors": b["floors"], "ring": b["ring"], "low": round(lo - 0.4, 2), "base": b["base"], "top": b["top"],
              "roof": b["roof"], "facade": b["facade"], "material": wall, "wall": b.get("wall") or "#f4f1ea", "roofColor": b.get("roofColor") or ("#c9c3b8" if b["roof"] == 0 else "#9a7e6c"),
              "openings": o, "posSource": b["posSource"]}
+        for k in ("frame", "doorColor"):
+            if k in b:
+                r[k] = b[k]
+        on_walls = [q for q in parts.get(str(b["id"]), []) if q[2] < b["top"] - b["base"] and b["id"] not in replaced]
+        if on_walls:
+            r["parts"] = beside_windows(on_walls, b["ring"], o)
         if "annexOf" in b:
             r["annex"] = True
         elif b.get("door"):

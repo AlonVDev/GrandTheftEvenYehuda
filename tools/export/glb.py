@@ -66,9 +66,9 @@ class Glb:
                 b[:, :3] = np.round(N * 127)
                 attrs["NORMAL"] = self._acc(b, I8, "VEC3", True)
             if g.get("c"):
-                C = np.asarray(g["c"], np.float32).reshape(n, -1)[:, :3]
+                C = np.asarray(g["c"], np.float32).reshape(n, -1)
                 b = np.full((n, 4), 255, np.uint8)
-                b[:, :3] = np.round(np.clip(C, 0, 1) * 255)
+                b[:, :C.shape[1]] = np.round(np.clip(C, 0, 1) * 255)
                 attrs["COLOR_0"] = self._acc(b, U8, "VEC4", True)
             if g.get("u"):
                 U = np.asarray(g["u"], np.float32).reshape(-1, 2)

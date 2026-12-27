@@ -1,71 +1,71 @@
 {
  "desktop": {
-  "downloadMB": 17.73,
+  "downloadMB": 18.1,
   "places": {
    "street": {
-    "calls": 381,
-    "triangles": 2989240,
-    "scriptMs": 1.24,
-    "textures": 50,
-    "geometries": 322
+    "calls": 496,
+    "triangles": 2989823,
+    "scriptMs": 0.7,
+    "textures": 53,
+    "geometries": 409
    },
    "above": {
-    "calls": 405,
-    "triangles": 2383768,
-    "scriptMs": 0.91,
-    "textures": 57,
-    "geometries": 451
+    "calls": 456,
+    "triangles": 2409352,
+    "scriptMs": 0.67,
+    "textures": 60,
+    "geometries": 546
    },
    "karaso": {
-    "calls": 402,
-    "triangles": 2849958,
-    "scriptMs": 0.57,
-    "textures": 57,
-    "geometries": 473
+    "calls": 483,
+    "triangles": 2805250,
+    "scriptMs": 0.71,
+    "textures": 60,
+    "geometries": 560
    },
    "strip": {
-    "calls": 361,
-    "triangles": 2578359,
-    "scriptMs": 0.61,
-    "textures": 57,
-    "geometries": 478
+    "calls": 429,
+    "triangles": 2498087,
+    "scriptMs": 0.77,
+    "textures": 60,
+    "geometries": 568
    }
   },
-  "heapMB": 139
+  "heapMB": 148
  },
  "phone": {
-  "downloadMB": 4.7,
+  "downloadMB": 4.69,
   "places": {
    "street": {
-    "calls": 184,
-    "triangles": 441249,
-    "scriptMs": 0.51,
-    "textures": 42,
-    "geometries": 161
+    "calls": 200,
+    "triangles": 432231,
+    "scriptMs": 0.43,
+    "textures": 45,
+    "geometries": 180
    },
    "above": {
-    "calls": 134,
-    "triangles": 340399,
-    "scriptMs": 0.6,
-    "textures": 47,
-    "geometries": 188
+    "calls": 132,
+    "triangles": 327040,
+    "scriptMs": 0.56,
+    "textures": 50,
+    "geometries": 202
    },
    "karaso": {
-    "calls": 152,
-    "triangles": 370001,
-    "scriptMs": 0.31,
-    "textures": 51,
-    "geometries": 205
+    "calls": 162,
+    "triangles": 378572,
+    "scriptMs": 0.52,
+    "textures": 54,
+    "geometries": 215
    },
    "strip": {
-    "calls": 112,
-    "triangles": 284311,
-    "scriptMs": 0.25,
-    "textures": 51,
-    "geometries": 206
+    "calls": 109,
+    "triangles": 290633,
+    "scriptMs": 0.27,
+    "textures": 54,
+    "geometries": 216
    }
   },
-  "heapMB": 64
+  "heapMB": 81
  },
  "strong": {
   "downloadMB": 17.73,

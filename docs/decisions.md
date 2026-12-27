@@ -21,8 +21,11 @@ One line each. Replace a line when it changes; git keeps the history.
   Karaso centre (Alon, 2026-12-26).
 - Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite (Alon, 2026-12-26,
   with the plan).
-- White City is copied only at commit dca614b and GEY only at acd86b3 (Alon, 2026-12-26,
-  with the plan).
+- White City is copied only at v191, commit 491586d, its last update, and GEY only at acd86b3
+  (Alon, 2026-12-27).
+- One house on Irus HaArgaman has its walls, gate and frame colours from White City v193 (choice 4,
+  coordinator, 2026-12-27). To undo it, delete entry 2796 under "replace" in data/fixes/buildings.json.
+- White City's tone curve is used on every device (session, 2026-12-27).
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's
   style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
 - Private interiors are not in the first version (Alon, 2026-12-26).
