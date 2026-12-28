@@ -4,6 +4,7 @@ import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import { CarModel, grown } from '../render/carmodel.ts';
 import type { Fleet } from '../render/fleet.ts';
+import { Under } from '../render/under.ts';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
@@ -13,7 +14,7 @@ import { GARAGE } from './config.ts';
 
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
 export type Spot = [number, number, number, CarKind?];
-interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null }
+interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null; bb: number[] }
 interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: ((kind: CarKind) => Promise<GLTF>) | null; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
 
 const noise = (x: number, y: number, k: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -35,6 +36,7 @@ export class Garage {
   private readonly models = new Map<CarKind, CarModel[]>();
   private readonly loading = new Map<CarKind, Promise<void>>();
   private kit: Kit | null = null;
+  private readonly under = new Under(GARAGE.shades);
   private tick = 0;
   private cursor = 0;
   /** Told about every car that becomes a real one. */
@@ -52,7 +54,7 @@ export class Garage {
   get current() { return this.live[0]; }
 
   /** The light models have come: the streets fill up. */
-  open(kit: Kit) { this.kit = kit; this.scene.add(kit.fleet.mesh); }
+  open(kit: Kit) { this.kit = kit; this.scene.add(kit.fleet.mesh, this.under.mesh); }
 
   /** The real car whose side is nearest, within reach. */
   nearest(p: THREE.Vector3, reach: number): Car | null {
@@ -75,7 +77,7 @@ export class Garage {
     const kit = this.kit;
     if (!kit) return;
     this.tick++;
-    this.settle(at);
+    this.settle(at); this.shade(at);
     if (this.tick % 10) return;
     for (const p of this.parked) {
       const d = p.at.distanceTo(at);
@@ -87,6 +89,14 @@ export class Garage {
     for (const c of [...this.live]) if (!c.driven && !c.pilot && !c.wait && c !== this.current && c.position.distanceTo(at) > (c.wrecked && wrecks < 5 ? GARAGE.seen : GARAGE.back)) this.retire(c);
     for (const p of [...this.parked]) if (p.at.distanceTo(at) < GARAGE.real) { this.wake(p); break; }
     this.choose(at);
+  }
+
+  /** Soft shade on the road under every car nearby that stands on its wheels. */
+  private shade(at: THREE.Vector3) {
+    const u = this.under; u.start();
+    for (const c of this.live) if (!c.aloft && c.position.distanceTo(at) < GARAGE.shade) u.add(c.position, c.turn, c.shape.bb);
+    for (const p of this.parked) if (p.at.distanceTo(at) < GARAGE.shade) u.add(p.at, p.turn, p.bb);
+    u.done();
   }
 
   /** The nearest cars are drawn in full, as many as this device can draw; the model of a kind exists once. */
@@ -185,7 +195,7 @@ export class Garage {
     const kit = this.kit!, id = kit.fleet.add(kind, new THREE.Color(color));
     if (id < 0) return;
     kit.fleet.place(id, at, turn, SPECS[kind].size);
-    const p: Parked = { kind, color, at: at.clone(), turn: turn.clone(), id, body: null };
+    const p: Parked = { kind, color, at: at.clone(), turn: turn.clone(), id, body: null, bb: this.shape(kind).bb };
     p.body = this.block(p); this.parked.add(p);
   }
 

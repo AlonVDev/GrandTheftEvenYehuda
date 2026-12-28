@@ -24,6 +24,8 @@ export function grown(s: CarShape, by: number): CarShape {
   return { wheels: { fl: all(s.wheels.fl), fr: all(s.wheels.fr), rl: all(s.wheels.rl), rr: all(s.wheels.rr) }, tireR: s.tireR * by, bb: all(s.bb), eye: all(s.eye), ...(s.steer && { steer: all(s.steer) }) };
 }
 
+/** How bright the day lights are: low enough that the glass still shows. */
+const DAY = 0.3;
 const WHITE = [1, 1, 1], CHANNEL = { day: 3, tail: 5, brake: 6, reverse: 7 };
 
 export class CarModel {
@@ -31,7 +33,7 @@ export class CarModel {
   readonly shape: CarShape;
   private readonly paint: THREE.MeshPhysicalMaterial;
   private readonly wheel: THREE.InstancedMesh[] = [];
-  private readonly glow: { value: THREE.Vector4 } = { value: new THREE.Vector4(1, 0.25, 0, 0) };
+  private readonly glow: { value: THREE.Vector4 } = { value: new THREE.Vector4(DAY, 0.25, 0, 0) };
   private readonly m = new THREE.Matrix4();
   private readonly spin = new THREE.Quaternion();
   private readonly turn = new THREE.Quaternion();
@@ -62,7 +64,7 @@ export class CarModel {
     gltf.scene.updateMatrixWorld(true);
     const paint = this.paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.02, reflectivity: 0.6, vertexColors: true, envMap, envMapIntensity: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
-    const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.8, envMap });
+    const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.8, envMap, envMapIntensity: 0.85 });
     const glass = this.glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.6, envMap, envMapIntensity: 2.2 });
     const lens = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.35, envMap, depthWrite: false });
     this.shiny.push(paint, bright, glass, lens); this.setPaint(new THREE.Color(color).getHex());
@@ -190,7 +192,7 @@ export class CarModel {
   smash(lamps: boolean, windows: boolean) { if (lamps) this.glow.value.x = 0; if (windows) { this.glass.color.set(0x9aa7ac); this.glass.roughness = 0.5; this.glass.opacity = 0.5; } }
 
   /** As new. */
-  mend() { this.dents.mend(); this.lost.clear(); this.glow.value.x = 1; this.glass.color.set(0x0c1114); this.glass.roughness = 0.04; this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.apart = true; this.join(); }
+  mend() { this.dents.mend(); this.lost.clear(); this.glow.value.x = DAY; this.glass.color.set(0x0c1114); this.glass.roughness = 0.04; this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.apart = true; this.join(); }
 
   /** From the driver's seat the windows are clear; from outside they are dark. */
   clear(on: boolean) { this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
