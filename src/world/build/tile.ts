@@ -13,7 +13,8 @@ export interface BuiltTile {
   meshes: [Surface, Packed][];
   items: [string, Float32Array][];
   wires: Float32Array;
-  solid: { pos: Float32Array; idx: Uint32Array };
+  /** In pieces: the physics takes one per frame. */
+  solid: { pos: Float32Array; idx: Uint32Array }[];
   /** House and garden walls as plain sheets, the shape that throws shadows on phones. */
   shade: { pos: Float32Array; idx: Uint32Array };
   /** Round solid things: x, y, z of the foot (Three.js frame), radius, height. */
@@ -27,6 +28,8 @@ export interface BuiltTile {
 }
 
 const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e') };
+/** Triangles. */
+const SOLID_PIECE = 6000;
 const RAIL = { half: 2, thick: 0.1, height: 0.86 };
 // Share of lawn, dry grass, soil and sand per ground class of the map (see Cover in the schema).
 const COVER: [number, number, number, number][] = [[0, 0.7, 0.3, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [0, 0, 0, 0], [0.55, 0, 0.45, 0], [0, 0, 1, 0]];
@@ -69,7 +72,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   for (const [s, p] of m.parts) add(s, p.pack());
   const classes = bytes(t.cover.classes), rgba = new Uint8Array(classes.length * 4);
   classes.forEach((c, i) => COVER[c].forEach((v, j) => (rgba[i * 4 + j] = v * 255)));
-  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pack(), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
+  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
 }
 
 function join(list: Packed[]): Packed {
@@ -87,7 +90,7 @@ function join(list: Packed[]): Packed {
 
 /** Buffers to hand over to the main thread without copying. */
 export function transfers(b: BuiltTile): ArrayBuffer[] {
-  const out = [b.wires.buffer, b.solid.pos.buffer, b.solid.idx.buffer, b.shade.pos.buffer, b.shade.idx.buffer, b.posts.buffer, b.cover.rgba.buffer, ...b.items.map((i) => i[1].buffer)];
+  const out = [b.wires.buffer, ...b.solid.flatMap((s) => [s.pos.buffer, s.idx.buffer]), b.shade.pos.buffer, b.shade.idx.buffer, b.posts.buffer, b.cover.rgba.buffer, ...b.items.map((i) => i[1].buffer)];
   for (const [, p] of b.meshes) { out.push(p.pos.buffer, p.nrm.buffer, p.col.buffer, p.idx.buffer); if (p.uv) out.push(p.uv.buffer); }
   return [...new Set(out)] as ArrayBuffer[];
 }

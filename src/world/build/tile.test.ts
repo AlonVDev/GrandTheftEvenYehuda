@@ -24,7 +24,7 @@ test('every tile builds: finite numbers, valid triangles, no surprise size', () 
     }
     for (const [name, l] of b.items) { assert.equal(l.length % ITEM, 0, name); assert.ok(l.every(Number.isFinite), `${f} ${name}`); }
     most = Math.max(most, triangles - before);
-    assert.ok(b.solid.pos.every(Number.isFinite), f);
+    assert.ok(b.solid.every((s) => s.pos.every(Number.isFinite) && s.idx.every((k) => k * 3 < s.pos.length)), f);
   }
   assert.ok(most < 70_000, `${most} triangles in one tile`);
   assert.ok(triangles > 3_000_000 && triangles < 12_000_000, `${triangles} triangles`);

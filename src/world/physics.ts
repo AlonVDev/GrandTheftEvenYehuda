@@ -16,13 +16,18 @@ export class Physics {
 
   static async create(): Promise<Physics> { return new Physics(await import('@dimforge/rapier3d')); }
 
-  addTile(t: BuiltTile) {
-    const list = [this.mesh(t.solid.pos, t.solid.idx)];
+  /** The work of taking in a tile, in parts small enough for one frame each. */
+  addTile(t: BuiltTile): (() => void)[] {
+    const list: Rapier.Collider[] = [];
+    this.tiles.set(t.key, list);
+    return [...t.solid.map((s) => () => { list.push(this.mesh(s.pos, s.idx)); }), () => this.posts(t, list)];
+  }
+
+  private posts(t: BuiltTile, list: Rapier.Collider[]) {
     for (let i = 0; i < t.posts.length; i += 5) {
       const [x, y, z, r, h] = t.posts.subarray(i, i + 5);
       list.push(this.world.createCollider(this.R.ColliderDesc.cylinder(h / 2, r).setTranslation(x, y + h / 2, z)));
     }
-    this.tiles.set(t.key, list);
   }
 
   dropTile(key: string) { for (const c of this.tiles.get(key) ?? []) this.world.removeCollider(c, false); this.tiles.delete(key); }
