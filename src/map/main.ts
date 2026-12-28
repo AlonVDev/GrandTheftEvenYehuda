@@ -7,6 +7,7 @@ import photosUrl from './data/photos.json?url';
 import townUrl from './data/town.json?url';
 import { lonLatToTile, toLonLat } from './geo.ts';
 import { listen } from './input.ts';
+import { streetFrame, streetLink } from './street.ts';
 import { Used } from './used.ts';
 import { COLOUR, RANK, TURN, View } from './view.ts';
 
@@ -47,6 +48,7 @@ function facts(v: View) {
   el('tip').hidden = !!point;
   if (!point) return;
   const { photo, square } = v.picked, [lon, lat] = toLonLat(...point), { zoom, x0, y0, rows } = v.photos;
+  street(lat, lon);
   const lines: [string, string][] = [[say('photo'), say(!photo ? 'photo_outside' : rows[photo[1]][photo[0]] === '1' ? 'photo_yes' : 'photo_no')]];
   if (photo) lines.push([say('photo_name'), `${zoom}/${x0 + photo[0]}/${y0 + photo[1]}.jpg`]);
   const at = photo ? photo[1] * rows[0].length + photo[0] : -1, place = photo ? v.waiting.place[at] : -1;
@@ -60,6 +62,14 @@ function facts(v: View) {
   if (square) lines.push([say('square'), `${say(v.squares!.tiles.some(([i, j]) => i === square[0] && j === square[1]) ? 'square_yes' : 'square_no')} (${square.join(', ')})`]);
   lines.push([say('place'), `${lat.toFixed(5)}, ${lon.toFixed(5)}`]);
   el('facts').replaceChildren(...lines.flatMap(([k, t]) => [make('dt', k), Object.assign(make('dd', t), { dir: 'auto' })]));
+}
+
+/** Google's own Street View of the picked place: in the page when the site has a key, and always as a link. */
+function street(lat: number, lon: number) {
+  const frame = el<HTMLIFrameElement>('street'), src = streetFrame(import.meta.env.VITE_GOOGLE_EMBED_KEY, lat, lon, lang);
+  frame.hidden = !src;
+  if (src && frame.src !== src) frame.src = src;
+  el<HTMLAnchorElement>('street_link').href = streetLink(lat, lon);
 }
 
 function pick(v: View, px: number, py: number) {
