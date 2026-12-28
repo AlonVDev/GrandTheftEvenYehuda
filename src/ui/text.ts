@@ -119,6 +119,7 @@ export const CREDITS = [
   'Map data © OpenStreetMap contributors (ODbL). The map tiles of this game are a derived database under the ODbL.',
   'Buildings: Overture Maps Foundation. Positions checked against GovMap, © Survey of Israel.',
   'Cars based on models from the CARLA simulator, CC BY 4.0, modified.',
+  'Racing and classic cars from VDrift (GPL-2.0) and Speed Dreams (Free Art License 1.3), modified. Authors: cars/CREDITS.txt.',
   'Textures and plant scans: Poly Haven (CC0). People: MakeHuman community (CC0). Motion: CMU Graphics Lab Motion Capture Database.',
   'Head shape: ICT-FaceKit, MIT License, © 2020 USC Institute for Creative Technologies. Skin detail: “Infinite, 3D Head Scan” by Lee Perry-Smith, www.triplegangers.com, CC BY 3.0, modified.',
   'Buildings, street objects and materials: White City by Amit. Map corrections: Grand Even Yehuda by Alon.',
