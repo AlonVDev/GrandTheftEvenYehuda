@@ -89,7 +89,7 @@ class Town:
         self.edging = Cells(self.islands.shape.buffer(-0.15).difference(self.beds.shape))
         self.rise = islands.rise([i["dome"] for i in lay["islands"] if "dome" in i])
         self.bodies = Cells(union([poly([b["ring"]]) for b in self.buildings] + [poly([self.karaso["ring"]])]).buffer(0.5))
-        for shape, cls in ((union([poly(p) for p in d["wc"]["dirt"]]), SOIL), (self.built.all.shape, PAVING), *((s, COVERS[k]) for k, s in self.built.covers)):
+        for shape, cls in ((union([poly(p) for p in d["wc"]["dirt"]]), SOIL), (self.built.all.shape, PAVING), (union([poly([r]) for r in read("data/fixes/streets.json")["sand"]]), COVERS["sand"]), *((s, COVERS[k]) for k, s in self.built.covers)):
             cover_with(self.cover[1:-1, 1:-1], shape.buffer(g["coverStep"] / 4), a["x0"], a["y0"], g["coverStep"], cls)
         # the pavement round the centre is one design, whatever street it touches
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
@@ -250,7 +250,7 @@ def main():
     with get_context("fork").Pool() as pool:
         sizes = pool.map(one, todo, chunksize=4)
     write("public/world/index.json", {"size": size, "x0": a["x0"], "y0": a["y0"], "x1": a["x1"], "y1": a["y1"], "tiles": todo, "treeKinds": step_in("1_import")["wc"]["treeKinds"],
-                                      "spawn": [819, 270.5, -1.91], "landmarks": [{"name": "karaso", "at": karaso["origin"], "ring": karaso["ring"], "pit": karaso["pit"], "pitFloor": karaso["pitFloor"], "street": karaso["street"]}]})
+                                      "spawn": [819, 268.2, -1.93], "landmarks": [{"name": "karaso", "at": karaso["origin"], "ring": karaso["ring"], "pit": karaso["pit"], "pitFloor": karaso["pitFloor"], "street": karaso["street"]}]})
     write("data/report/moves.json", {"note": "Houses that were not moved to GEY's position. Look at these by eye; put decisions in data/fixes/buildings.json.", "houses": step_in("2_layout")["report"]})
     distant = far.make(TOWN, b64)
     drawn = plan.make(TOWN)

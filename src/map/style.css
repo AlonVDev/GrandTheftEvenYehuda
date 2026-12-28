@@ -19,6 +19,9 @@ h2 { font-size: 1rem; }
 #saved { font-weight: 700; }
 .track { height: 6px; margin: 6px 0; border-radius: 3px; background: #ffffff2e; overflow: hidden; }
 #bar { display: block; height: 100%; min-width: 2px; background: #2a7fb8; }
+#picked { order: -1; }
+#street { width: 100%; height: 240px; margin-top: 8px; border: 0; border-radius: 9px; background: #ffffff14; }
+.wide { display: block; margin: 8px 0; padding: .55em 1em; border-radius: 9px; background: var(--sun); color: var(--ink); font-weight: 700; text-align: center; text-decoration: none; }
 small, #tip { opacity: .75; font-size: .87rem; }
 fieldset { border: 0; padding: 0; }
 legend { font-weight: 700; padding: 0 0 4px; }
@@ -60,7 +63,6 @@ a { color: var(--sun); overflow-wrap: anywhere; }
 
 @media (max-width: 640px) {
   #panel { inset: auto 0 0; width: auto; max-height: 55%; border-radius: 14px 14px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
-  #picked { order: -1; }
   #zoom { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
   label, #used label { min-height: 38px; }
   #layers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }

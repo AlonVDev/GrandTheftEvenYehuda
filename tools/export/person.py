@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 from glb import FLOAT, I8, U8, U16, Glb
+from thin import thin
 
 BONES = ["hips", "spine", "chest", "head", "uL", "fL", "hL", "uR", "fR", "hR", "tL", "sL", "oL", "tR", "sR", "oR", "eL", "eR"]
 PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14, 3, 3]
@@ -17,7 +18,7 @@ IDLE = [0.12] + [0.45] * 3 + [0.3] * 6 + [0.12] * 6
 STRIDE_MPS = {"walk": 2.1, "run": 5.8}
 
 
-def person(wc, name, phone, out=None):
+def person(wc, name, phone, out=None, goal=None):
     if name in ("M08", "C1", "C2", "C3"):  # M08 has the face of a real person; the others are police
         sys.exit(f"FAIL {name} is not for the streets")
     src = json.load(open(f"{wc}/www/rb/{name}_l.json"))
@@ -32,6 +33,15 @@ def person(wc, name, phone, out=None):
     skin, weight = A(np.uint8, 3, V * 4).reshape(V, 4).copy(), A(np.uint8, 4, V * 4).reshape(V, 4).copy()
     idx = A(np.uint32 if M["i32"] else np.uint16, 9, M["I"]).astype(np.uint16)
     far = np.frombuffer(base64.b64decode(src["far"]["i"]), np.uint16)
+    if goal:  # still fewer triangles, each group of one material by itself
+        left, groups, tri = [], [], far.reshape(-1, 3)
+        for start, n, m in src["far"]["g"]:
+            t = tri[start // 3:(start + n) // 3]
+            if M["mats"][m] in goal:
+                t = thin(pos, t.astype(int), int(goal[M["mats"][m]] * n / 3), uv * 0.7)[0]
+            groups.append([3 * sum(map(len, left)), 3 * len(t), m])
+            left.append(t)
+        far, src["far"]["g"] = np.concatenate(left).ravel().astype(np.uint16), groups
     if phone:  # only the simpler person, without the points nobody uses
         used, far = np.unique(far, return_inverse=True)
         far, pos, nrm, uv, skin, weight = far.astype(np.uint16), pos[used], nrm[used], uv[used], skin[used], weight[used]
@@ -143,5 +153,5 @@ def person(wc, name, phone, out=None):
 
 
 wc, first, *names = sys.argv[1:]
-if not all([person(wc, n, True, f"people/walk_{n}.glb") for n in names] if first == "walk" else [person(wc, first, phone) for phone in (False, True)]):
+if not all([person(wc, n, True, f"people/walk_{n}{s}.glb", goal) for n in names for s, goal in (("", None), ("_s", {"body": 0.4}))] if first == "walk" else [person(wc, first, phone) for phone in (False, True)]):
     sys.exit(1)

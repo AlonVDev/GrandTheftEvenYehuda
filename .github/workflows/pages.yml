@@ -33,6 +33,8 @@ jobs:
       - run: npm run map
       - run: npm run check
       - run: npx vite build
+        env: # Google's Street View on the /map page; without it the page shows a link. The key works only on our site
+          VITE_GOOGLE_EMBED_KEY: ${{ secrets.GOOGLE_EMBED_KEY }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

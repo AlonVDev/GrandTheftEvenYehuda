@@ -23,7 +23,9 @@ export class Figure {
       const m = o as THREE.SkinnedMesh;
       if (two && (o.name === 'person' || o.name === 'person_far')) o.visible = (o.name === 'person_far') === far;
       if (!m.isMesh) return;
-      m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false;
+      m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = !own;
+      // Room for every pose, so that nobody off the screen is drawn.
+      if (!own) (m as THREE.SkinnedMesh).boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
       const mat = m.material as THREE.MeshStandardMaterial;
       if (/hair|opacity/.test(mat.name)) { mat.alphaTest = 0.4; mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; }
     });

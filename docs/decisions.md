@@ -20,6 +20,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Models stay loyal to the aerial photo. Alon's and Amit's photos and videos, and Street View, may be used to build whole realistic
   models of houses and landmarks inside its outline; photos found online only for what it can't show (Alon, 2026-12-28).
 - The /map page lists every image and data source used for the map, in a section hidden at first (Alon, 2026-12-28).
+- A square picked on the /map page shows Google's own live Street View of it (Alon, 2026-12-28): inside the page once the
+  site has a Google key, a link until then. The page keeps no picture from it.
 - Cars may come from CARLA (CC BY 4.0), with credit in the game (Alon, 2026-12-26).
 - Shops keep their real names. The map view shows only the major ones (Alon,
   2026-12-26). No logos: our reading, since Alon mentioned names only.

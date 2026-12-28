@@ -1,7 +1,7 @@
 """Garden walls and fences: along GEY's plots with what White City built there, and White City's own where GEY has no plot."""
 import math
 
-from common import Cells, border, lines, pieces, poly, rings, union
+from common import Cells, border, lines, pieces, poly, read, rings, union
 from shapely import line_merge, prepare
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.ops import nearest_points
@@ -77,7 +77,8 @@ def open_gate(fronts, door, solid, T, within=None):
 
 def leftover(out, paths, parts, doors, done, types, solid, T):
     """Garden walls where GEY has no plot: White City's own, with a gate for every house there."""
-    covered = Cells(union([p.buffer(2.5) for p in parts]))
+    # `open` in the street fixes: ground where the aerial shows no wall
+    covered = Cells(union([p.buffer(2.5) for p in parts] + [poly([r]) for r in read("data/fixes/streets.json")["open"]]))
     mine, town = [], border()
     prepare(town)
     for front in (1, 0):

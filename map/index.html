@@ -22,7 +22,10 @@
         <small id="newest"></small>
       </section>
       <fieldset id="layers"><legend data-text="show"></legend></fieldset>
-      <section id="picked" hidden><h2 data-text="picked"></h2><dl id="facts"></dl></section>
+      <section id="picked" hidden><h2 data-text="picked"></h2>
+        <iframe id="street" data-label="street_view" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
+        <a id="street_link" class="wide" target="_blank" rel="noreferrer" data-text="street_open"></a>
+        <dl id="facts"></dl></section>
       <p id="tip" data-text="tip"></p>
       <details id="used" hidden><summary></summary></details>
       <footer>

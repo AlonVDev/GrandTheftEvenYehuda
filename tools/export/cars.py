@@ -11,6 +11,8 @@ from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import Polygon, box
 
+from thin import thin
+
 CARLA = "a2 amb c3 ccc charger cop copsuv coupe crown cyber dcab etron fire gt impala jeep leon micra mini mkz mustang pat0 patrol prius sprinter t2 tesla tt"
 TRUCKS = "truck_box truck_tip truck_bin truck_flat"
 # our name (the same as in src/game/carspecs.ts): White City's file. Its 12 racing cars stay out while makers' logos are in their pictures.
@@ -109,6 +111,27 @@ def mark_simple(j, data):
     return j, bytes(data)
 
 
+def thinner(j, data, share):
+    """The trucks have no simple twin: their big pieces keep a share of their triangles, and the doors stay doors."""
+    data, parts, left = bytearray(data), (j.get("extras") or j["asset"]["extras"]).get("parts", {}), 0
+    owner = {n["mesh"]: n["name"] for n in j["nodes"] if "mesh" in n}
+    for m, mesh in enumerate(j["meshes"]):
+        for p in mesh["primitives"]:
+            acc, idx = j["accessors"][p["indices"]], numbers(j, data, p["indices"])
+            tri = idx[:, 0].reshape(-1, 3).astype(int)
+            if len(tri) > 300:
+                pos = numbers(j, data, p["attributes"]["POSITION"]).astype(float)
+                tri, rows = thin(pos / np.ptp(pos, axis=0).max(), tri, max(250, int(len(tri) * share)), most=0.0015)
+                idx[: tri.size, 0] = tri.ravel()
+                acc["count"] = int(tri.size)
+                if owner.get(m) in parts:
+                    cut = lambda i: int(np.searchsorted(rows, i // 3)) * 3
+                    parts[owner[m]] = [[k, cut(a), cut(a + n) - cut(a)] for k, a, n in parts[owner[m]]]
+            left += len(tri)
+    print(f"  {left} triangles")
+    return j, bytes(data)
+
+
 def inner(src, out):
     """What shows when a door, the bonnet or the boot is open: White City's cp_ file without the small flaps."""
     j, data = read(src)
@@ -154,11 +177,16 @@ def spots():
 
 
 def main():
+    """Names after White City's folder: only these cars."""
     spots()
-    src = sys.argv[1]
+    src, only = sys.argv[1], sys.argv[2:]
     for ours, theirs in CARS.items():
+        if only and ours not in only:
+            continue
         shutil.copyfile(f"{src}/{theirs}.glb", f"public/cars/{ours}.glb")
         j, data = keep_simple(*mark_simple(*read(f"{src}/{theirs}_l.glb")))
+        if ours in TRUCKS:
+            j, data = thinner(j, data, 0.4)
         write(f"public/cars/{ours}_s.glb", j, data)
         inner(f"{src}/{theirs.replace('car_', 'cp_') if 'car_' in theirs else 'cp_' + theirs}.glb", f"public/cars/{ours}_in.glb")
         print(f"PASS cars/{ours}_s.glb {len(data) / 1e6:.2f} MB")

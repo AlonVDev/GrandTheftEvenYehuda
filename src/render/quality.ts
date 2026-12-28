@@ -53,7 +53,7 @@ const STRONG: Quality = {
 };
 const PHONE: Quality = {
   tier: 'phone', phone: true, joined: false, suffix: '_s', maxPixelRatio: 1.5, minPixelRatio: 1, shadow: { size: 1536, radius: 32, far: 1024, reach: 220 }, town: { reach: 65, block: 6, land: 32, windows: 300, walls: 220 }, map: { world: 160, every: 3 },
-  kits: 60, props: 70, plants: { coat: 18, dense: 18, models: 45 }, furniture: 60, cars: 1, crowd: 5, traffic: 4, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 256, anisotropy: 4, shading: 0, grass: { reach: 0, tufts: 0, dense: { reach: 0, tufts: 0 } },
+  kits: 60, props: 70, plants: { coat: 18, dense: 18, models: 45 }, furniture: 60, cars: 0, crowd: 4, traffic: 4, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 256, anisotropy: 4, shading: 0, grass: { reach: 0, tufts: 0, dense: { reach: 0, tufts: 0 } },
 };
 const ALL: Record<Tier, Quality> = { desktop: DESKTOP, strong: STRONG, phone: PHONE };
 

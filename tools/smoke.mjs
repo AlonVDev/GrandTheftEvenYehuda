@@ -48,13 +48,13 @@ const kerbs = async (places) => {
   const t = window.__test, real = t.renderer.render, out = [];
   t.renderer.render = () => {};
   for (const [x, y, dx, dy] of places) {
-    t.tiles.around(x, y);
+    t.me.place(x, 60, -y); t.tiles.around(x, y); // the town loads round the player, so the player goes first
     for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
     t.frame(1 / 60, {}); // new ground counts from the next step on
     const l = Math.hypot(dx, dy), h = Math.atan2(dx, -dy), b = t.ride.rigid, sx = x - (dx / l) * 6, sy = y - (dy / l) * 6;
     b.setTranslation({ x: sx, y: t.world.ground(sx, 300, -sy, 400) + 0.35, z: -sy }, true); b.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     t.me.place(sx - (dx / l) * 6, t.world.ground(sx - (dx / l) * 6, 300, -sy + (dy / l) * 6, 400) + 0.1, -sy + (dy / l) * 6); t.frame(1 / 60, {});
-    t.ride.driven = true;
+    t.ride.driven = true; t.ride.health = 1; // the run before may have ended in a wall
     for (let i = 0; i < 150; i++) t.frame(1 / 60, { moveY: 1 });
     out.push(+Math.hypot(t.ride.position.x - sx, -t.ride.position.z - sy).toFixed(1));
   }
@@ -116,14 +116,14 @@ const streets = async () => {
   const t = window.__test, L = t.life, real = t.renderer.render, wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {}; t.renderer.render = () => {};
   if (t.ride.driven) t.use();
   t.life.traffic.most = 4;
-  t.tiles.around(810, 278); t.me.place(815, 70, -285);
-  for (let i = 0; i < 3000 && !(t.tiles.complete && t.tiles.under(815, 285)); i++) { t.tiles.step(); await wait(5); }
-  t.me.place(815, t.world.ground(815, 200, -285, 300) + 0.1, -285);
+  t.tiles.around(810, 274); t.me.place(815, 70, -281);
+  for (let i = 0; i < 3000 && !(t.tiles.complete && t.tiles.under(815, 281)); i++) { t.tiles.step(); await wait(5); }
+  t.me.place(815, t.world.ground(815, 200, -281, 300) + 0.1, -281);
   const went = new Map(); let cars = 0, people = 0;
   for (let i = 0; i < 1500; i++) { t.frame(1 / 60, {}); if (i % 25 === 0) await wait(4); for (const { car } of L.traffic.pilots) went.set(car, (went.get(car) ?? 0) + Math.abs(car.speed) / 60); cars = Math.max(cars, L.traffic.pilots.length); people = Math.max(people, L.crowd.walkers.length); }
   Object.assign(out, { cars, people, went: Math.max(0, ...went.values()) });
   // Stolen from its left side, on the crossing of a straight street.
-  L.traffic.most = 0; const V = t.me.position.constructor, h = -1.85, at = new V(806, 0, -276.5); at.y = t.world.ground(at.x, 200, at.z, 300) + 0.05;
+  L.traffic.most = 0; const V = t.me.position.constructor, h = -1.93, at = new V(806, 0, -272.4); at.y = t.world.ground(at.x, 200, at.z, 300) + 0.05;
   for (const c of [...t.garage.live]) if (c.position.distanceTo(at) < 25) { c.pilot = null; c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); }
   const c = t.garage.make('micra', 0x5f7890, at, h); c.pilot = () => ({ moveX: 0, moveY: 0, jumpHeld: true }); c.driver = L.crowd.hire();
   const p = at.clone().set(1.5, 0, -0.6).applyQuaternion(c.turn).add(at); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z); t.frame(1 / 60, {});
@@ -248,11 +248,11 @@ async function map(b, url) {
       await page.waitForTimeout(800);
       const shades = await page.evaluate(() => { const c = document.getElementById('map'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let i = 0; i < d.length; i += 4) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size; });
       await page.touchscreen.tap(200, 380);
-      const ui = await page.evaluate(() => ({ dir: document.documentElement.dir, facts: document.querySelectorAll('#facts dt').length, failed: !document.getElementById('failed').hidden }));
+      const ui = await page.evaluate(() => ({ dir: document.documentElement.dir, facts: document.querySelectorAll('#facts dt').length, failed: !document.getElementById('failed').hidden, street: document.getElementById('street_link').href }));
       await page.click('#lang');
       const en = await page.evaluate(() => document.documentElement.dir + document.querySelector('h1').textContent);
       const used = await usedSection(page);
-      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
+      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['a tap offers Street View of that place', /map_action=pano&viewpoint=32\.\d+,34\.\d+$/.test(ui.street), ui.street], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
     } finally { await ctx.close(); }
   }
   console.log(`${bad.length ? 'FAIL' : 'PASS'} map page`);

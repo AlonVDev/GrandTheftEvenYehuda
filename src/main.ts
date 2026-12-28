@@ -37,7 +37,7 @@ import type { Player } from './ui/minimap.ts';
 import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading, in line with the street so that it can drive straight off. */
-const PARKED = [810.7, 277.8, -1.85] as const;
+const PARKED = [810.7, 274.1, -1.93] as const;
 /** People in the streets, White City's numbers. */
 const WALKERS = ['M02', 'F02', 'M05', 'F06', 'M09', 'F04', 'M12', 'F09'];
 const TEST = new URLSearchParams(location.search).has('test');
@@ -204,7 +204,7 @@ async function start() {
   };
   if (!q.phone) void assets.late('cars/leon_in.glb').then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {
-    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}.glb`)))]);
+    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.suffix}.glb`)))]);
     life.open(graph.default as unknown as RoadGraph, files);
   };
   void Promise.all([town.extras(), fleet().then(people)]).then(() => { test.extras = true; }, (e) => console.error(e));
