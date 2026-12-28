@@ -1,7 +1,7 @@
 // Map files against data/schema: writes the TypeScript types and checks every tile. --check: only checks.
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-const schemas = ['world', 'tile', 'far', 'plan'].map((n) => JSON.parse(readFileSync(`data/schema/${n}.schema.json`, 'utf8')));
+const schemas = ['world', 'tile', 'far', 'plan', 'photos'].map((n) => JSON.parse(readFileSync(`data/schema/${n}.schema.json`, 'utf8')));
 const OUT = 'src/world/schema.gen.ts';
 
 function type(s) {
@@ -48,8 +48,27 @@ export function problems(v, s, root, at = '') {
   return out;
 }
 
+/** The list of ground photos: what the schema can't say about it. */
+export function checkPhotos(list = JSON.parse(readFileSync('data/photos.json', 'utf8'))) {
+  const s = schemas[4], out = problems(list, s, s, 'photos.json'), ids = new Set();
+  if (out.length) return out;
+  for (const p of list.photos) {
+    const no = (bad, why) => { if (bad) out.push(`photos.json ${p.id}: ${why}`); };
+    no(ids.has(p.id), 'this id is used twice');
+    ids.add(p.id);
+    no(p.from === 'web' && !p.page?.startsWith('https://'), 'a photo from the web needs the https address of its page');
+    no(p.at.length !== 2, 'at is x, y');
+    no(!/^\d{4}-\d\d-\d\d$/.test(p.found) || (p.taken !== null && !/^\d{4}(-\d\d){0,2}$/.test(p.taken)), 'dates are YYYY-MM-DD');
+    no(!p.used.length, 'say what it was used for');
+    no(p.copy && p.from === 'web' && p.licence === 'unknown', 'no copy without a known licence');
+    no(p.copy && p.from === 'web' && !p.licenceLink?.startsWith('https://'), 'a copy needs licenceLink');
+    no(p.copy && !existsSync(`public/map/found/${p.copy}`), `public/map/found/${p.copy} is missing`);
+  }
+  return out;
+}
+
 export function checkWorld() {
-  const out = [];
+  const out = checkPhotos();
   if (readFileSync(OUT, 'utf8') !== typesText()) out.push(`${OUT} is out of date: run npm run map`);
   for (const f of readdirSync('public/world')) {
     if (!f.endsWith('.json')) continue;

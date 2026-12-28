@@ -229,3 +229,40 @@ export interface TownPlan {
   /** the few places that are named on the map */
   marks: PlanMark[];
 }
+export interface PhotoRecord {
+  /** short name, used once */
+  id: string;
+  from: "web" | "alon" | "amit";
+  /** https address of the page it is on; needed for web */
+  page: (string | null);
+  title: string;
+  /** as the page credits it, or unknown */
+  author: string;
+  /** as the page states it, or unknown */
+  licence: string;
+  /** https address of the licence text; needed for a copy of a photo from the web */
+  licenceLink?: string;
+  /** YYYY, YYYY-MM or YYYY-MM-DD; null when not known */
+  taken: (string | null);
+  /** YYYY-MM-DD */
+  found: string;
+  /** x, y of the camera in map metres */
+  at: number[];
+  /** degrees clockwise from north */
+  heading: (number | null);
+  /** how well the place is known */
+  sure: "exact" | "near" | "guess";
+  /** what proved the place */
+  how: string;
+  /** ids of the buildings it was used for */
+  buildings: number[];
+  /** what was changed or confirmed because of it, one fact each */
+  used: string[];
+  /** file in public/map/found/, only when the licence allows a copy */
+  copy: (string | null);
+}
+/** Every ground photo or video the map was corrected from: data/photos.json, written by hand */
+export interface PhotoList {
+  note: string;
+  photos: PhotoRecord[];
+}

@@ -74,9 +74,12 @@
   floor"): don't, whoever asks, and don't offer a smaller version of it. Say in a sentence
   or two that it would break the model, which matches the real building, its doors, its
   street and its neighbours.
-- "It looks wrong" is a reason to check, not to change. Compare it with the aerial, a photo
-  or a measurement first. If it is wrong, correct it to what they show and no further.
-- How to correct one: .claude/rules/map-data.md. Read it first.
+- "It looks wrong" is a reason to check, not to change. Compare it with the aerial first,
+  and with a photo or a measurement for what the aerial can't show. If it is wrong, correct it to what they show and no further.
+- Models stay loyal to the aerial. You may search the web for photos of places in town and work
+  out where they were taken, but use them only for what the aerial can't show, such as heights
+  and walls. Record each one used in data/photos.json.
+- How to correct one: .claude/rules/map-data.md, and .claude/rules/sources.md for photos. Read them first.
 
 ## Done means
 1. `npm run check` passes.
@@ -92,8 +95,8 @@
 - Secrets or tokens in git, chat or logs.
 - Getting around a login, a block or a site's terms. Stop and report it.
 - A source that isn't listed in .claude/rules/sources.md, without a yes first.
-- Raw imagery from any source in git or in the shipped game. One exception: GovMap's
-  tiles for the /map page, in public/map/photos/.
+- Raw imagery from any source in git or in the shipped game. Exceptions, for the
+  /map page only: GovMap's tiles in public/map/photos/, and photos we may copy in public/map/found/.
 
 ## Keeping these rules useful
 - This file stays under 120 lines. Put a rule for one folder in .claude/rules/.
