@@ -8,7 +8,7 @@ Updated 2026-12-28.
   fences, streets with their markings, roundabouts, planted medians, speed bumps, guard rails and
   street-name signs, playgrounds, sports courts, the pond, the skate park, footpaths and dirt tracks, trees, shop signs, the Karaso centre with furniture. You walk and drive
   through all of it; squares of the map load on the way and the rest stands in the distance.
-  One person, one car with real weight, grip and lean, on keyboard, touch and gamepad. A mini-map in the corner and a big
+  One person, one car that drives as in White City, on keyboard, touch and gamepad. A mini-map in the corner and a big
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
   switch there allows flying (V) and teleporting from the map; the border still holds.

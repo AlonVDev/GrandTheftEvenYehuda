@@ -9,6 +9,7 @@ import { Travel } from './game/travel.ts';
 import { Person } from './game/person.ts';
 import { type Actions, Input, NO_ACTIONS } from './input/input.ts';
 import { Assets } from './render/assets.ts';
+import { Border } from './render/border.ts';
 import { CarModel } from './render/carmodel.ts';
 import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
@@ -40,7 +41,9 @@ async function start() {
   const hud = new Hud(), canvas = document.getElementById('view') as HTMLCanvasElement;
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: TEST, powerPreference: 'high-performance' }); } catch { hud.fail('no_webgl'); return; }
-  const q = pickQuality(renderer), post = q.shading ? new Post(renderer, q) : null;
+  const q = pickQuality(renderer), area = new PlayArea(playArea.ring as XY[]), border = new Border(area.poly, (x, y) => area.signed(x, y).d);
+  // Light phones draw straight to the screen; only the big map's close view needs the extra step.
+  let post = q.shading ? new Post(renderer, q, border) : null;
   patchSunShadows();
   toneCurve(renderer, LIGHT.exposure);
   renderer.shadowMap.enabled = true;
@@ -52,7 +55,7 @@ async function start() {
   const index = await assets.json<WorldIndex>('world/index.json');
   const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/hatch${q.suffix}.glb`), assets.textures()]);
   const sky = new Sky(renderer, scene, q, assets.tex.clouds);
-  const town = new Town(scene, assets, q, index), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, new PlayArea(playArea.ring as XY[]));
+  const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area);
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
   tiles.onTile = (t) => [() => { town.add(t); if (map) map.stale = true; }, ...physics.addTile(t)];
@@ -69,7 +72,7 @@ async function start() {
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
   scene.add(me.model);
-  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), SPECS.hatch, put(PARKED[0], PARKED[1]), PARKED[2]);
+  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
   scene.add(ride.model.group);
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
@@ -106,8 +109,8 @@ async function start() {
     me.setFlying(true);
   };
 
-  /** Draws the game's world as the camera stands. `at` is where the action is. */
-  const show = (at: THREE.Vector3, dt: number) => {
+  /** Draws the game's world as the camera stands, for a map only up to the border. `at` is where the action is. */
+  const show = (at: THREE.Vector3, dt: number, ends = false) => {
     camera.updateMatrixWorld();
     sky.follow(camera, view.look);
     town.update(camera, view.look, dt);
@@ -116,11 +119,12 @@ async function start() {
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
-    if (post) post.render(scene, camera); else renderer.render(scene, camera);
+    if (post) post.render(scene, camera, ends); else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
-    renderer, camera, far, built, index, quality: q, landmark: town.centre, land,
-    world: (at) => { tiles.around(at.x, -at.z); tiles.step(8); camera.getWorldDirection(view.look); show(at, 0); return !tiles.complete; },
+    renderer, camera, far, built, index, quality: q, landmark: town.centre, land, border,
+    world: (at) => { if (!post) { post = new Post(renderer, q, border); post.resize(); } town.onlyInside(true); tiles.around(at.x, -at.z); tiles.step(8); camera.getWorldDirection(view.look); show(at, 0, true); return !tiles.complete; },
+    left: () => { town.onlyInside(false); if (!q.shading) { post?.dispose(); post = null; } },
   });
 
   /** Advance the game by dt seconds and draw it. */

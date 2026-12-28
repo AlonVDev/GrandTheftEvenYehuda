@@ -5,6 +5,9 @@ import type { Actions } from '../input/input.ts';
 import type { Physics } from '../world/physics.ts';
 import { VIEW } from './config.ts';
 
+export interface Chased { heading: number; speed: number; velocity: THREE.Vector3; size: { long: number; high: number } }
+const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
 export class ChaseCamera {
   yaw = 0;
   pitch = VIEW.foot.pitch;
@@ -16,6 +19,12 @@ export class ChaseCamera {
   private readonly dir = new THREE.Vector3();
   private readonly smooth = new THREE.Vector3();
   private fresh = true;
+  /** Behind a car, as in White City: how fast the view swings, how far it looks ahead and falls back, how it leans. */
+  private swing = 0;
+  private readonly lead = new THREE.Vector2();
+  private back = 0;
+  private lean = 0;
+  private faced = 0;
 
   constructor(readonly camera: THREE.PerspectiveCamera, private readonly physics: Physics) {}
 
@@ -25,28 +34,45 @@ export class ChaseCamera {
   /** Jump behind something at once, for a start or a change of place. */
   behind(heading: number) { this.yaw = heading + Math.PI; this.fresh = true; }
 
-  update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: { heading: number; speed: number } | null, through = false) {
+  update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: Chased | null, through = false) {
     const v = car ? VIEW.car : VIEW.foot;
     this.yaw -= a.lookX;
     this.pitch = THREE.MathUtils.clamp(this.pitch + a.lookY, -0.45, 1.35);
     this.idle = a.lookX || a.lookY ? 0 : this.idle + dt;
-    if (car && this.idle > 0.8 && Math.abs(car.speed) > 1.5) {
-      const d = car.heading + (car.speed < -1.5 ? 0 : Math.PI) - this.yaw, k = Math.min(1, dt * 2.6);
-      this.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * k;
-      this.pitch += (v.pitch - this.pitch) * k * 0.5;
-    }
+    if (car) this.chase(dt, car);
     this.zoom = THREE.MathUtils.clamp(this.zoom * (1 + a.zoom * 0.12), VIEW.min / v.distance, VIEW.max / v.distance);
     // Kerbs and steps move the body at once; the eye follows a little later.
-    if (this.fresh) { this.smooth.copy(target); this.fresh = false; this.shown = v.distance * this.zoom; }
-    this.smooth.x = target.x; this.smooth.z = target.z; this.smooth.y += (target.y - this.smooth.y) * Math.min(1, dt * VIEW.pull);
+    if (this.fresh) { this.smooth.copy(target); this.fresh = false; this.shown = (v.distance + (car ? car.size.long * 0.76 : 0)) * this.zoom; }
+    this.smooth.x = target.x; this.smooth.z = target.z; this.smooth.y += (target.y - this.smooth.y) * Math.min(1, dt * (car ? 9 : VIEW.pull));
     this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
-    this.head.copy(this.smooth); this.head.y += v.height; this.head.x += Math.cos(this.yaw) * v.side; this.head.z -= Math.sin(this.yaw) * v.side;
-    const wish = v.distance * this.zoom + (car ? Math.min(2, Math.abs(car.speed) * 0.05) : 0), hit = through ? null : this.physics.ray(this.head, this.dir, wish + 0.25, skip), want = hit === null ? wish : Math.max(0.5, hit - 0.25);
+    this.head.copy(this.smooth); this.head.y += v.height + (car ? car.size.high * 0.28 : 0); this.head.x += Math.cos(this.yaw) * v.side; this.head.z -= Math.sin(this.yaw) * v.side;
+    if (car) { this.head.x += this.lead.x * 0.6; this.head.z += this.lead.y * 0.6; }
+    const wish = (v.distance + (car ? car.size.long * 0.76 : 0)) * this.zoom + (car ? this.back : 0), hit = through ? null : this.physics.ray(this.head, this.dir, wish + 0.25, skip), want = hit === null ? wish : Math.max(0.5, hit - 0.25);
     this.shown = want < this.shown ? want : this.shown + (want - this.shown) * Math.min(1, dt * VIEW.ease);
     this.camera.position.copy(this.head).addScaledVector(this.dir, this.shown);
     this.camera.lookAt(this.head);
+    if (car) this.camera.rotateZ(this.lean);
     this.camera.getWorldDirection(this.look);
-    const fov = v.fov + (car ? Math.min(9, Math.abs(car.speed) * 0.28) : 0);
-    if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 5); this.camera.updateProjectionMatrix(); }
+    const fov = v.fov + (car ? Math.min(6, Math.abs(car.speed) * 0.16) : 0);
+    if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 7); this.camera.updateProjectionMatrix(); }
+  }
+
+  /** The view follows where the car goes rather than where it points, gently at once and firmly when nobody looks around. */
+  private chase(dt: number, car: Chased) {
+    const v = car.velocity, fast = Math.hypot(v.x, v.z), k = 1 - Math.exp(-dt * 3.5);
+    if (this.fresh) { this.lead.set(0, 0); this.swing = this.back = this.lean = 0; this.faced = car.heading; }
+    this.lead.x += (v.x * 0.07 - this.lead.x) * k; this.lead.y += (v.z * 0.07 - this.lead.y) * k; this.lead.clampLength(0, 1.6);
+    let to = car.heading;
+    if (fast > 3 && car.speed > -1) to += turn(Math.atan2(v.x, v.z) - car.heading) * 0.55;
+    const free = Math.max(THREE.MathUtils.clamp((this.idle - 0.35) / 0.55, 0, 1), 0.38 * Math.min(1, Math.abs(car.speed) / 12));
+    if (free > 0) {
+      const w = 4.8 * free, e = turn(to + Math.PI - this.yaw);
+      this.swing = THREE.MathUtils.clamp(this.swing + (e * w * w - 2 * w * this.swing) * Math.min(0.05, dt), -4, 4);
+      this.yaw += this.swing * dt;
+      this.pitch += (VIEW.car.pitch + Math.min(0.06, fast * 0.002) - this.pitch) * Math.min(1, dt * 2.6 * free);
+    } else this.swing = 0;
+    const rate = turn(car.heading - this.faced) / Math.max(dt, 1e-3); this.faced = car.heading;
+    this.lean += (THREE.MathUtils.clamp(-rate * 0.035 * Math.min(1, fast / 12), -0.05, 0.05) - this.lean) * Math.min(1, dt * 4);
+    this.back += (Math.min(2.6, fast * 0.06) - this.back) * Math.min(1, dt * 1.5);
   }
 }

@@ -5,6 +5,7 @@ import type { BuiltFar } from '../world/build/far.ts';
 import type { BuiltTile } from '../world/build/tile.ts';
 import type { Packed, Surface } from '../world/build/mesh.ts';
 import type { WorldIndex } from '../world/schema.gen.ts';
+import type { Border } from './border.ts';
 import { type Assets, bake } from './assets.ts';
 import { type Level, PropField } from './propfield.ts';
 import type { Quality } from './quality.ts';
@@ -51,7 +52,7 @@ export class Town {
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
 
   private readonly flags = new Flags();
-  constructor(private readonly scene: THREE.Scene, private readonly assets: Assets, private readonly q: Quality, private readonly index: WorldIndex) {
+  constructor(private readonly scene: THREE.Scene, private readonly assets: Assets, private readonly q: Quality, private readonly index: WorldIndex, private readonly border: Border) {
     this.field = new PropField(scene, q.shadow.radius * 1.62, q.joined);
     this.surfaces = new Surfaces(assets);
     this.loaded = new Loaded(index);
@@ -70,7 +71,7 @@ export class Town {
     for (const [kind, levels] of trees.levels) this.field.define('tree_' + kind, levels);
     this.field.define('hedge_leaves', hedgeLevels(trees.leaf, this.q, HEDGE_BAY));
     this.shapes = trees.levels;
-    this.cards = photographTrees(renderer, this.scene, trees.levels, this.q.treePicture, this.loaded);
+    this.cards = photographTrees(renderer, this.scene, trees.levels, this.q.treePicture, this.loaded, this.border);
     this.cards.material.uniforms.from.value = this.q.treeFar;
   }
 
@@ -178,6 +179,10 @@ export class Town {
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
+
+  /** For the maps: nothing that stands outside the border. */
+  onlyInside(on: boolean) { this.field.only(on ? this.inside : null); this.cards.material.uniforms.inside.value = on ? 1 : 0; }
+  private readonly inside = (x: number, z: number) => this.border.outside(x, z) < 0;
 
   drop(key: string) {
     const v = this.tiles.get(key);

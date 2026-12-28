@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Assets, bake } from './assets.ts';
+import { type Border, MISTY } from './border.ts';
 import type { Loaded } from './far.ts';
 import type { Level } from './propfield.ts';
 import type { Quality } from './quality.ts';
@@ -76,7 +77,7 @@ function oranges(leaves: THREE.BufferGeometry, count: number, round: boolean): T
 }
 
 /** Photograph the simplest model of every kind from eight sides into one picture. */
-export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>, CELL: number, loaded: Loaded): TreeCards {
+export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>, CELL: number, loaded: Loaded, border: Border): TreeCards {
   const kinds = [...levels.keys()], target = new THREE.WebGLRenderTarget(VIEWS * CELL, kinds.length * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
   const studio = new THREE.Scene(), sun = new THREE.DirectionalLight(new THREE.Color(LIGHT.sun), LIGHT.sunPower * 0.72), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
   studio.environment = scene.environment; studio.environmentIntensity = LIGHT.skyPower * 0.85;
@@ -109,10 +110,10 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   target.texture.anisotropy = 4;
   const fog = scene.fog as THREE.Fog;
   const material = new THREE.ShaderMaterial({
-    uniforms: { map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
+    uniforms: { ...border.uniforms, inside: { value: 0 }, map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
     // Each instance is an upright card that turns to the camera and shows the photograph taken from that side.
-    vertexShader: /* glsl */ `
-      attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from; uniform sampler2D tLoaded; uniform vec4 uArea;
+    vertexShader: MISTY + /* glsl */ `
+      uniform float inside; attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from; uniform sampler2D tLoaded; uniform vec4 uArea;
       void main(){
         vec2 to = cameraPosition.xz-place.xz; float a = atan(to.x,to.y); float v = mod(floor(a/6.2831853*${VIEWS}.+.5),${VIEWS}.);
         vec2 side = normalize(vec2(to.y,-to.x)); vec3 p = place.xyz+vec3(side.x,0.,side.y)*position.x*look.x;
@@ -122,7 +123,7 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         vUv = vec2((v+clamp(position.x*.5+.5,.01,.99))/${VIEWS}., (place.w+clamp(position.y,.004,.99))/rows); vTone = vec4(vec3(look.z),1.);
         vec4 mv = viewMatrix*vec4(p,1.); vDist = -mv.z; gl_Position = projectionMatrix*mv;
         bool model = textureLod(tLoaded,(vec2(place.x,-place.z)-uArea.xy)*uArea.zw,0.).r > .5;
-        vIn = model ? (distance(cameraPosition,place.xyz)-from+${FADE + 2}.)/${FADE}. : 1.; if(vIn <= 0.) gl_Position = vec4(2.,2.,2.,1.); }`,
+        vIn = model ? (distance(cameraPosition,place.xyz)-from+${FADE + 2}.)/${FADE}. : 1.; if(vIn <= 0. || (inside > .5 && outside(place.xz) > 0.)) gl_Position = vec4(2.,2.,2.,1.); }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn;
       void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38 || vIn < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; c.rgb = c.rgb/c.a*vTone.rgb;

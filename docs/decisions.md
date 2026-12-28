@@ -31,6 +31,8 @@ One line each. Replace a line when it changes; git keeps the history.
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's
   style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
+- The maps show nothing outside the border, no streets, names or trees; in 3D the edge fades into faint mist. While
+  playing the land still goes on (Alon, 2026-12-28).
 - Both maps can be 3D or flat, with a switch for each on the big map; 3D is the start value. A debug switch
   there, off at first, allows flying and teleporting; the border holds in debug mode too (Alon, 2026-12-28).
 - Private interiors are not in the first version (Alon, 2026-12-26).
@@ -61,5 +63,5 @@ One line each. Replace a line when it changes; git keeps the history.
 - A school or library named after a person carries its name without the person (session, 2026-12-28).
 - Building models change only when they are wrong against the real building. A request such as "make it a lot
   bigger" gets a no, because it would break the model (Alon, 2026-12-28).
-- Cars stand on our own springs and tyres (src/game/car.ts, tyres.ts), not on Rapier's vehicle, whose tyres hold twice as well as real ones
-  and never lean. One kind of car is one line of real numbers in src/game/carspecs.ts (Amit, 2026-12-28, with the car plan).
+- Cars drive by White City's rules and numbers (src/game/drive.ts, carspecs.ts), not like real ones; `npm run smoke -- handling` compares
+  the car in the game with what White City's own code gives (Amit, 2026-12-28). Rapier still does springs, kerbs and walls.

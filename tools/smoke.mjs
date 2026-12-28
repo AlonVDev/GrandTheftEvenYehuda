@@ -78,13 +78,19 @@ const maps = async () => {
   const open = !el('#map').hidden, near = colors(view);
   await press('#map [data-do=in]'); await press('#map [data-do=in]'); await press('#map [data-do=in]');
   const world = colors(view), loaded = t.tiles.complete;
+  // At the eastern border: town on the left, nothing but mist on the right, in the game's own world and in the model.
+  const ends = [];
+  for (const distance of [140, 1400]) {
+    Object.assign(t.hud.map.model.eye, { x: 1693, y: -155, distance, pitch: 1.5, yaw: 0 }); t.hud.map.redraw(); await drawn();
+    ends.push(...[0, 0.85].map((x) => colors(view, { left: innerWidth * x, top: 0, width: innerWidth * 0.15, height: innerHeight })));
+  }
   await press('#map [data-switch=big3d]'); await press('#map [data-switch=mini3d]'); await press('#map [data-do=all]');
   const flat = own('#map canvas'), plain = !el('#map').classList.contains('model');
   await press('#map [data-do=close]');
   for (let i = 0; i < 4; i++) t.frame(0.02);
   const miniFlat = own('#mini canvas');
   await press('#mini'); await press('#map [data-switch=big3d]'); await press('#map [data-switch=mini3d]'); await press('#map [data-do=close]');
-  return { switches, mini3d, open, near, world, loaded, flat, plain, miniFlat, closed: el('#map').hidden };
+  return { switches, mini3d, open, near, world, loaded, ends, flat, plain, miniFlat, closed: el('#map').hidden };
 };
 
 /** Debug mode: a pin on the big map brings the player, and the car with its driver, to a free spot there; flying goes through walls and lands on the ground. */
@@ -151,7 +157,7 @@ async function play(b, url, size) {
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
-      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
+      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);

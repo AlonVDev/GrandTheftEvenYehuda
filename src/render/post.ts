@@ -1,6 +1,7 @@
 // The finishing pass: the town is drawn into a high range picture with its depth; from the depth comes the soft shade in
-// corners and under things, and the last step turns light into screen colours.
+// corners and under things, and the last step turns light into screen colours. For the maps it also ends the town at its border.
 import * as THREE from 'three';
+import { type Border, MIST, MISTY } from './border.ts';
 import type { Quality } from './quality.ts';
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
@@ -29,16 +30,23 @@ void main(){
 const BLUR = DEPTH + /* glsl */ `
 uniform sampler2D tShade; uniform vec2 dir;
 void main(){ float z = far(vUv), s = 0., w = 0.; for(int i = -3; i <= 3; i++){ vec2 u = vUv+dir*float(i); float k = exp(-float(i*i)*.16)*exp(-abs(far(u)-z)*(9./(1.+z*.12))); s += texture2D(tShade,u).r*k; w += k; } gl_FragColor = vec4(vec3(s/w),1.); }`;
-const FINISH = /* glsl */ `
-uniform sampler2D tColor, tShade, tGlow; varying vec2 vUv;
+const FINISH = DEPTH + MISTY + /* glsl */ `
+uniform sampler2D tColor, tShade, tGlow; uniform mat4 toWorld; uniform vec3 mist;
 void main(){
-  vec3 c = texture2D(tColor,vUv).rgb; float a = texture2D(tShade,vUv).r, l = dot(c,vec3(.25,.6,.15));
+  vec3 c = texture2D(tColor,vUv).rgb;
+  #ifdef SOFT
+  float a = texture2D(tShade,vUv).r, l = dot(c,vec3(.25,.6,.15));
   // Sunlit places keep most of their light: only the sky's share is blocked in a corner.
   c *= mix(vec3(1.), pow(vec3(a),vec3(1.,1.04,1.1)), mix(1.,.5,smoothstep(.25,.9,l)));
   c += texture2D(tGlow,vUv).rgb*.05;
+  #endif
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #ifdef BORDER
+  vec3 p = place(vUv);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb,mist,-p.z > lens.w*.99 ? 1. : misty((toWorld*vec4(p,1.)).xz));
+  #endif
   gl_FragColor.rgb += (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
 }`;
 const GLOW = /* glsl */ `
@@ -53,16 +61,17 @@ export class Post {
   private readonly eye = new THREE.Camera();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly lens = new THREE.Vector4();
-  private readonly pass: Record<'shade' | 'blur' | 'glow' | 'finish', THREE.ShaderMaterial>;
+  private readonly pass: Record<'shade' | 'blur' | 'glow' | 'finish' | 'border', THREE.ShaderMaterial>;
   private readonly size = new THREE.Vector2();
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, q: Quality) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly q: Quality, border: Border) {
     this.color = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
-    const make = (fragmentShader: string, uniforms: Record<string, unknown>, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) });
-    const depth = { tDepth: this.color.depthTexture, lens: this.lens };
+    const make = (fragmentShader: string, uniforms: Record<string, unknown>, defines: Record<string, number> = {}, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped, defines, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) });
+    const depth = { tDepth: this.color.depthTexture, lens: this.lens }, light = { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture }, soft: Record<string, number> = q.shading ? { SOFT: 1 } : {};
     this.pass = {
       shade: make(SHADE(q.shading), { ...depth, texel: new THREE.Vector2() }), blur: make(BLUR, { ...depth, tShade: null as THREE.Texture | null, dir: new THREE.Vector2() }),
-      glow: make(GLOW, { tColor: null, step1: new THREE.Vector2(), over: 0 }), finish: make(FINISH, { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture }, true),
+      glow: make(GLOW, { tColor: null, step1: new THREE.Vector2(), over: 0 }), finish: make(FINISH, light, soft, true),
+      border: make(FINISH, { ...depth, ...light, tBorder: border.uniforms.tBorder.value, borderAt: border.uniforms.borderAt.value, toWorld: new THREE.Matrix4(), mist: new THREE.Color().setStyle(MIST, THREE.LinearSRGBColorSpace) }, { ...soft, BORDER: 1 }, true),
     };
     this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
@@ -74,18 +83,27 @@ export class Post {
     for (const t of this.glow) t.setSize(Math.ceil(x / 8), Math.ceil(y / 8));
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-    const r = this.renderer, p = this.pass, ty = Math.tan((camera.fov * Math.PI) / 360), [a, b] = this.shade, [g, g2] = this.glow;
+  /** `ends`: for the maps, with mist instead of everything outside the border. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ends = false) {
+    const r = this.renderer, p = this.pass, ty = Math.tan((camera.fov * Math.PI) / 360);
     this.lens.set(ty * camera.aspect, ty, camera.near, camera.far);
     r.setRenderTarget(this.color); r.render(scene, camera);
+    if (this.q.shading) this.soften();
+    if (ends) p.border.uniforms.toWorld.value.copy(camera.matrixWorld);
+    this.draw(ends ? p.border : p.finish, null);
+  }
+
+  private soften() {
+    const p = this.pass, [a, b] = this.shade, [g, g2] = this.glow;
     p.shade.uniforms.texel.value.set(1 / this.color.width, 1 / this.color.height);
     this.draw(p.shade, a);
     p.blur.uniforms.tShade.value = a.texture; p.blur.uniforms.dir.value.set(1 / a.width, 0); this.draw(p.blur, b);
     p.blur.uniforms.tShade.value = b.texture; p.blur.uniforms.dir.value.set(0, 1 / a.height); this.draw(p.blur, a);
     p.glow.uniforms.tColor.value = this.color.texture; p.glow.uniforms.over.value = 0.8; p.glow.uniforms.step1.value.set(1.6 / g.width, 1.6 / g.height); this.draw(p.glow, g2);
     p.glow.uniforms.tColor.value = g2.texture; p.glow.uniforms.over.value = 0; p.glow.uniforms.step1.value.set(3 / g.width, 3 / g.height); this.draw(p.glow, g);
-    this.draw(p.finish, null);
   }
+
+  dispose() { this.color.depthTexture?.dispose(); for (const t of [this.color, ...this.shade, ...this.glow]) t.dispose(); for (const m of Object.values(this.pass)) m.dispose(); this.quad.geometry.dispose(); }
 
   private draw(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
     this.quad.material = m;
