@@ -39,6 +39,8 @@ export class View {
   squares: GameSquares | null = null;
   /** Space the panel covers, in screen pixels: the town is fitted beside it. */
   cover = { left: 0, right: 0, bottom: 0 };
+  /** Drawn over the map's own layers, in metres; px is the size of a screen pixel. */
+  over: ((ctx: CanvasRenderingContext2D, seen: Box, px: number) => void) | null = null;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly border = new Path2D();
   private readonly borderBox: Box;
@@ -70,6 +72,17 @@ export class View {
   }
 
   toMap(px: number, py: number): [number, number] { return [this.x + (px - innerWidth / 2) / this.scale, this.y - (py - innerHeight / 2) / this.scale]; }
+
+  toScreen(x: number, y: number): [number, number] { return [(x - this.x) * this.scale + innerWidth / 2, (this.y - y) * this.scale + innerHeight / 2]; }
+
+  /** Bring a place to the middle of what the panel leaves free, close enough to see the houses. */
+  goTo(x: number, y: number) {
+    const { left, right, bottom } = this.cover;
+    this.scale = Math.max(this.scale, 2);
+    this.x = x - (left - right) / 2 / this.scale;
+    this.y = y - bottom / 2 / this.scale;
+    this.redraw();
+  }
 
   move(dx: number, dy: number) {
     const [x0, y0, x1, y1] = this.borderBox;
@@ -151,6 +164,7 @@ export class View {
     }
     ctx.strokeStyle = BORDER; ctx.lineWidth = 3 * px; ctx.lineJoin = 'round';
     ctx.stroke(this.border);
+    this.over?.(ctx, seen, px);
     this.drawPicked(px);
   }
 

@@ -13,7 +13,8 @@ Updated 2026-12-28.
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
   switch there allows flying (V) and teleporting from the map; the border still holds.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
-  so far, the ones still to come by priority, and the game's own map, built again with every publish). New photos
+  so far, the ones still to come by priority, and the game's own map, built again with every publish).
+  A closed section lists every image and data file the map is made from, and draws them on the map. New photos
   are added after each night's download, houses first. Alon will make the
   repository private once the running work is finished.
 - Light, sky and clouds are our own; cars and window panes mirror a drawn street, not the real

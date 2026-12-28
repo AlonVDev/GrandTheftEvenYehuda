@@ -5,7 +5,8 @@
                                                     joined versions for zooming out, to public/map/photos/
                                                     (only for the /map page, never for the game)
   python tools/map_page.py town                     the game's finished map and the download order, packed for the
-                                                    page. `npm run map` does this, so every published game has it
+                                                    page, and what the map was made from (map_sources.py).
+                                                    `npm run map` does this, so every published game has it
 
 <govmap folder> holds ortho/<layer>/<zoom>/<x>/<y>.jpg: data/raw/govmap or its private backup.
 """
@@ -135,6 +136,7 @@ def queue():
 
 
 def town():
+    import map_sources
     from photo_rank import packed
 
     """Everything is read from the finished map build, so the page shows what the game shows."""
@@ -169,6 +171,7 @@ def town():
     size = save("town.json", {"border": pack(border), "queue": queue(), "rank": packed(), "layers": [{"id": k, "kind": kind, "items": items} for k, (kind, items) in layers.items()]})
     counts = ", ".join(f"{len(items) // (2 if kind == 'dot' else 1)} {k}" for k, (kind, items) in layers.items())
     print(f"PASS town.json {size:.1f} MB: {counts}")
+    map_sources.write(OUT, pack)
 
 
 if __name__ == "__main__":

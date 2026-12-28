@@ -7,6 +7,7 @@ import photosUrl from './data/photos.json?url';
 import townUrl from './data/town.json?url';
 import { lonLatToTile, toLonLat } from './geo.ts';
 import { listen } from './input.ts';
+import { Used } from './used.ts';
 import { COLOUR, RANK, TURN, View } from './view.ts';
 
 /** Photos a night, as in tools/govmap_aerial.py. */
@@ -18,6 +19,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text });
 
 let lang: Lang = (new URLSearchParams(location.search).get('lang') ?? localStorage.getItem(LANG_KEY)) === 'en' ? 'en' : 'he';
+let used: Used | null = null;
 let view: View | null = null, point: [number, number] | null = null;
 const say = (k: MapKey, ...values: string[]) => values.reduce((s, v, i) => s.replace(`{${i}}`, v), MAP_TEXT[lang][k]);
 const number = (n: number) => n.toLocaleString(lang);
@@ -28,6 +30,7 @@ function write() {
   document.title = say('title');
   for (const e of document.querySelectorAll<HTMLElement>('[data-text]')) e.textContent = say(e.dataset.text as MapKey);
   for (const e of document.querySelectorAll<HTMLElement>('[data-label]')) { e.ariaLabel = say(e.dataset.label as MapKey); e.title = e.id === 'map' ? '' : e.ariaLabel; }
+  used?.write();
   if (!view) return;
   const { rows, newest } = view.photos, all = rows.length * rows[0].length, saved = rows.join('').replaceAll('0', '').length;
   el('saved').textContent = say('saved', number(saved), number(all));
@@ -99,11 +102,13 @@ function legend(groups: MapKey[], colours: string[], id: string) {
   return list;
 }
 
-function fit(v: View) {
+/** What the panel covers now. */
+function cover(v: View) {
   const p = el('panel').getBoundingClientRect(), beside = p.width < innerWidth * 0.6;
   v.cover = { left: beside && p.left < innerWidth / 2 ? p.right : 0, right: beside && p.left >= innerWidth / 2 ? innerWidth - p.left : 0, bottom: beside ? 0 : innerHeight - p.top };
-  v.fit();
 }
+
+function fit(v: View) { cover(v); v.fit(); }
 
 el('credits').replaceChildren(...['Satellite photo coverage: aerial photo by the Survey of Israel / GovMap.', ...CREDITS.slice(0, 2), CREDITS[4]].map((c) => make('p', c)));
 el('fold').onclick = () => fold(el('panel').classList.contains('folded'));
@@ -114,13 +119,16 @@ try {
   const [town, photos] = await Promise.all([load<Town>(townUrl, 'layers'), load<Photos>(photosUrl, 'rows')]);
   const v = (view = new View(el<HTMLCanvasElement>('map'), town, photos));
   switches(v);
+  used = new Used(v, el<HTMLDetailsElement>('used'), () => lang);
+  el('used').hidden = false;
   write();
   fit(v);
-  listen(v, (x, y) => pick(v, x, y));
+  listen(v, (x, y) => { if (!used?.tap(x, y)) pick(v, x, y); });
   el('in').onclick = () => v.zoom(1.6);
   el('out').onclick = () => v.zoom(1 / 1.6);
   el('fit').onclick = () => fit(v);
   addEventListener('resize', () => v.redraw());
+  new ResizeObserver(() => cover(v)).observe(el('panel'));
   // The game's own list of squares, so this page is right as soon as the game is published.
   v.squares = await load<GameSquares>(`${import.meta.env.BASE_URL}world/index.json`, 'tiles');
   v.redraw();

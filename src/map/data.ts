@@ -3,7 +3,7 @@ import type { MapKey } from '../ui/text.map.ts';
 
 export type Kind = 'area' | 'line' | 'dot';
 /** steps: whole decimetres, each point as the step from the one before. */
-interface PackedLayer { id: string; kind: Kind; items: number[][][] | number[][] | number[] }
+export interface PackedLayer { id: string; kind: Kind; items: number[][][] | number[][] | number[] }
 /** The order of the download. views: steps between map views of size by size photos; group: a digit for each, a place in groups. */
 export interface Queue { size: number; groups: MapKey[]; views: number[]; group: string }
 /** Which photos matter most for making the map right. marks: three signs a photo, its place in groups and its score in base 36, dots outside the border. done: photos finished, as x/y. */
