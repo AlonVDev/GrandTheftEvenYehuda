@@ -1,6 +1,7 @@
 // Things the map brings piece by piece: boxes and loose shapes (playground edges, sails, seats, walls ...).
 import type { Tile } from '../schema.gen.ts';
 import { type Meshes, type RGB, type Solid, type Surface, type V3, bytes, rgb } from './mesh.ts';
+import { PAVING_STYLES } from './street.ts';
 
 /** Solid parts of the playground models: middle, half sizes and height, in the model's own frame. */
 const BLOCKS: Record<string, [number, number, number, number, number][]> = {
@@ -28,12 +29,13 @@ export function boxes(t: Tile, m: Meshes, solid: Solid) {
 export function shells(t: Tile, m: Meshes, solid: Solid) {
   for (const [name, s] of Object.entries(t.shells)) {
     const p = new Int16Array(bytes(s.pos).buffer), n = new Int8Array(bytes(s.nrm).buffer), c = bytes(s.col ?? ''), raw = bytes(s.idx).buffer, idx = s.wide ? new Uint32Array(raw) : new Uint16Array(raw);
-    const cloth = name === 'cloth', twice = cloth || name.endsWith('2'), part = m.part(cloth ? 'paint' : name === 'water' ? 'glass' : (name.replace('2', '') as Surface));
+    const [base, style] = name.split(':'), paved = base === 'paving' ? (PAVING_STYLES.indexOf(style) + 0.5) / PAVING_STYLES.length : -1;
+    const cloth = name === 'cloth', twice = cloth || name.endsWith('2'), part = m.part(cloth ? 'paint' : name === 'heap' ? 'mark' : name === 'water' ? 'glass' : (base.replace('2', '') as Surface));
     for (const side of twice ? [1, -1] : [1]) {
       const first = part.pos.length / 3;
       for (let i = 0; i < s.count; i++) {
-        const at: V3 = [t.x0 + p[i * 3] / 100, t.y0 + p[i * 3 + 1] / 100, p[i * 3 + 2] / 100], color = [linear(c[i * 3]), linear(c[i * 3 + 1]), linear(c[i * 3 + 2])] as RGB;
-        part.vertex(at, [(n[i * 3] / 127) * side, (n[i * 3 + 1] / 127) * side, (n[i * 3 + 2] / 127) * side], color, 1);
+        const at: V3 = [t.x0 + p[i * 3] / 100, t.y0 + p[i * 3 + 1] / 100, p[i * 3 + 2] / 100], color = paved >= 0 ? [paved, 1, 1] as RGB : [linear(c[i * 3]), linear(c[i * 3 + 1]), linear(c[i * 3 + 2])] as RGB;
+        part.vertex(at, [(n[i * 3] / 127) * side, (n[i * 3 + 1] / 127) * side, (n[i * 3 + 2] / 127) * side], color, paved >= 0 ? 0 : 1);
       }
       for (let i = 0; i < idx.length; i += 3) part.idx.push(first + idx[i], first + idx[i + (side > 0 ? 1 : 2)], first + idx[i + (side > 0 ? 2 : 1)]);
     }

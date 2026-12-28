@@ -19,6 +19,9 @@ const PAVING: { cross: boolean; joint: string; bricks: string[] }[] = [
   { cross: false, joint: '#8d8672', bricks: ['#aba492', '#b3ac9a', '#a09a88', '#b9b2a1', '#979181'] },
   { cross: false, joint: '#9a8d78', bricks: ['#aea088', '#b8aa91', '#a1947f', '#c2b59c', '#978b78', '#ac967c'] },
   { cross: true, joint: '#6f5a4e', bricks: ['#80544f', '#8a5d57', '#764c47', '#92645d', '#6c4743', '#9d746c'] },
+  { cross: false, joint: '#6d6a66', bricks: ['#8b8783', '#93908b', '#827e7a', '#9a9691', '#7c7975', '#a09c96'] },
+  { cross: false, joint: '#7d7166', bricks: ['#a39486', '#ab9c8e', '#968779', '#b5a698', '#9c8d7f', '#8f8479'] },
+  { cross: false, joint: '#6e3a30', bricks: ['#a04a3c', '#a85242', '#964033', '#ae5a49', '#9a4536'] },
 ];
 
 const HEAD = /* glsl */ `
@@ -99,7 +102,7 @@ col = above > 2. ? col*(1.+(rnd(floor(vPlace.xz*90.))-.5)*.3*(1.-smoothstep(.004
 vec2 p = q/.4, c = floor(p), f = fract(p); float h = rnd(c), e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); vec3 a = texture2D(tPlaster,q*1.6+h).rgb;
 col *= mix(vec3(.50,.45,.37),vec3(.40,.37,.32),h)*(1.+(a.b-.5)*.5+(we.r-.5)*.3); col *= mix(.55,1.,smoothstep(.008,.02+px*2.,e)); bump = (a.rg-.5)*.6;`,
   paving: /* glsl */ `
-int st = int(vColor.r*7.); float ang = vColor.a*3.14159265; vec2 m = vec2(vPlace.x,-vPlace.z), d = vec2(cos(ang),sin(ang));
+int st = int(vColor.r*${PAVING.length}.); float ang = vColor.a*3.14159265; vec2 m = vec2(vPlace.x,-vPlace.z), d = vec2(cos(ang),sin(ang));
 vec2 p = vec2(dot(m,d),dot(m,vec2(-d.y,d.x)))*10., o, sz = vec2(2.,1.); float pw = max(fwidth(p.x),fwidth(p.y)), near = 1.-smoothstep(.45,1.5,pw);
 vec4 jo = texelFetch(tPalette, ivec2(0,st), 0);
 if(jo.a>.5){ vec2 c = floor(p); float k = mod(c.x-c.y,4.); o = c; if(k<.5){} else if(k<1.5) o.x -= 1.; else if(k<2.5){ o.y -= 1.; sz = vec2(1.,2.); } else sz = vec2(1.,2.); }

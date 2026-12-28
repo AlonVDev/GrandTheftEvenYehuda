@@ -23,8 +23,8 @@ Updated 2026-12-28.
 - Houses in the half of the town with aerial photos were checked by eye: 414 moved, 266 got the outline seen
   in the photo, 21 removed. Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
   596, 1740, 1817 and 2786, which only Alon or Amit can tell.
-- Known gaps, coming from White City in this order: Hadassim's paths and
-  the cemetery, house parts (numbers, seating, pergolas, carports), bins, flags and pylons. Also awnings and the Karaso centre's east stairs (they stop short). The strong
+- Known gaps, coming from White City in this order: house parts (numbers,
+  seating, pergolas, carports), flags, school gates and name boards. Also awnings and the Karaso centre's east stairs (they stop short). The strong
   version was not run on a real phone or graphics card here.
 - Waiting: GovMap's list of layers (does it have roads and street names?).
 - Running: a daily download of GovMap's aerial photo of the whole town (tools/README.md),
