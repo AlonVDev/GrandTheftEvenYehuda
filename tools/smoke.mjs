@@ -94,6 +94,23 @@ const maps = async () => {
 };
 
 /** Debug mode: a pin on the big map brings the player, and the car with its driver, to a free spot there; flying goes through walls and lands on the ground. */
+/** The car park south of the Karaso centre: most kinds of car stand there; one of them is entered and driven off. */
+const carPark = async () => {
+  const t = window.__test, G = t.garage, wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = t.renderer.render, x = 853, z = -172.5; t.renderer.render = () => {};
+  if (t.ride.driven) t.frame(1 / 60, { use: true });
+  const ground = () => t.world.ground(x, 200, z, 300);
+  for (let i = 0; i < 1500 && !(t.tiles.complete && t.tiles.under(x, -z) && G.live.length > 1 && G.parked.size > 20); i++) { if (i % 60 === 0) t.me.place(x, (ground() ?? 60) + 0.1, z); t.frame(1 / 60); if (i % 3 === 0) await wait(20); }
+  const out = { kinds: new Set([...G.parked].map((p) => p.kind)).size }, car = G.live.find((c) => c !== G.current);
+  if (car) {
+    const p = car.position, side = p.clone().set(1.7, 0.3, 0).applyQuaternion(car.turn); t.me.place(p.x + side.x, p.y + side.y, p.z + side.z); t.frame(1 / 60);
+    t.frame(1 / 60, { use: true }); out.kind = t.ride.kind; out.inside = t.ride.driven && t.ride.kind !== 'leon'; const from = t.ride.position.clone();
+    let far = 0; for (const moveY of [1, -1]) for (let i = 0; i < 80; i++) { t.frame(1 / 60, { moveY }); far = Math.max(far, t.ride.position.distanceTo(from)); } out.far = far;
+    t.frame(1 / 60, { use: true });
+  }
+  t.renderer.render = real;
+  return out;
+};
+
 const debug = async () => {
   const t = window.__test, el = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
   const settle = async () => { for (let i = 0; i < 400; i++) { t.frame(1 / 60); if (el('#travel').hidden && i > 2) break; await wait(20); } for (let i = 0; i < 90; i++) t.frame(1 / 60); };
@@ -151,14 +168,14 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
-      ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
+      ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);
     for (const l of bad) console.log('  ' + l);

@@ -9,11 +9,18 @@ export interface CarShape {
   tireR: number; bb: [number, number, number, number, number, number]; eye: [number, number, number];
 }
 
+/** The sizes of a car that is drawn a little smaller or larger than its file. */
+export function grown(s: CarShape, by: number): CarShape {
+  const all = <T extends number[]>(v: T) => v.map((n) => n * by) as T;
+  return { wheels: { fl: all(s.wheels.fl), fr: all(s.wheels.fr), rl: all(s.wheels.rl), rr: all(s.wheels.rr) }, tireR: s.tireR * by, bb: all(s.bb), eye: all(s.eye) };
+}
+
 const WHITE = [1, 1, 1], CHANNEL = { day: 3, tail: 5, brake: 6, reverse: 7 };
 
 export class CarModel {
   readonly group = new THREE.Group();
   readonly shape: CarShape;
+  private readonly paint: THREE.MeshPhysicalMaterial;
   private readonly wheel: THREE.InstancedMesh[] = [];
   private readonly glow: { value: THREE.Vector4 } = { value: new THREE.Vector4(1, 0.25, 0, 0) };
   private readonly m = new THREE.Matrix4();
@@ -24,13 +31,14 @@ export class CarModel {
   private static readonly X = new THREE.Vector3(1, 0, 0);
   private static readonly Y = new THREE.Vector3(0, 1, 0);
 
-  constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture) {
+  constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture, private readonly scale = 1) {
     const file = gltf.parser.json as { extras?: CarShape; asset?: { extras?: CarShape } };
-    this.shape = (file.extras ?? file.asset?.extras)!;
+    this.shape = grown((file.extras ?? file.asset?.extras)!, scale);
+    this.group.scale.setScalar(scale);
     // Wheels are stored with a radius of one.
-    this.size = new THREE.Vector3().setScalar(this.shape.tireR);
+    this.size = new THREE.Vector3().setScalar(this.shape.tireR / scale);
     gltf.scene.updateMatrixWorld(true);
-    const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, vertexColors: true, envMap, envMapIntensity: 0.85 });
+    const paint = this.paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, vertexColors: true, envMap, envMapIntensity: 0.85 });
     // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
     const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.8, envMap });
     const glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.6, envMap, envMapIntensity: 1.1 });
@@ -69,10 +77,11 @@ export class CarModel {
     const [x, y, z] = this.shape.wheels[key], left = x > 0;
     this.turn.setFromAxisAngle(CarModel.Y, steer + (left ? 0 : Math.PI));
     this.spin.setFromAxisAngle(CarModel.X, left ? roll : -roll);
-    this.m.compose(this.at.set(x, y - drop, z), this.turn.multiply(this.spin), this.size);
+    this.m.compose(this.at.set(x, y - drop, z).divideScalar(this.scale), this.turn.multiply(this.spin), this.size);
     for (const w of this.wheel) { w.setMatrixAt(i, this.m); w.instanceMatrix.needsUpdate = true; }
   }
 
+  setPaint(color: number) { this.paint.color.set(color); }
   setLamps(brake: boolean, reverse: boolean) { this.glow.value.z = brake ? 1 : 0; this.glow.value.w = reverse ? 1 : 0; }
 
   private lampMaterial(): THREE.MeshStandardMaterial {

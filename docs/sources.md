@@ -25,6 +25,7 @@ The /map page shows the first table.
 | Source | Link | License | Date | Credit in the game |
 |---|---|---|---|---|
 | CARLA simulator car models | https://bitbucket.org/carla-simulator/carla-content | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | taken by White City 2026-12-24 and later | "Cars based on models from the CARLA simulator, CC BY 4.0, modified" |
+| White City's trucks | amitagiv/white-city, tools/models/iltrucks.py | our own work, CC0 | copied 2026-12-28 | none needed |
 | Poly Haven, roof, wood, shutter textures and plant scans, through White City | https://polyhaven.com | CC0 | as in White City | "Poly Haven (CC0)" |
 | MakeHuman community assets, the walking person, through White City | https://static.makehumancommunity.org | CC0 | as in White City | "MakeHuman community (CC0)" |
 | ICT-FaceKit, the shape of the player's head, through White City v191 | https://github.com/ICT-VGL/ICT-FaceKit | MIT, © 2020 USC Institute for Creative Technologies | 2026-12-27 | "ICT-FaceKit, MIT License" |
