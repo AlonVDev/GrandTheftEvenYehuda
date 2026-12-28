@@ -13,7 +13,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 
 export class Hud {
   readonly text = new Text();
-  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink') };
+  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat') };
   readonly settings = new Settings();
   /** The two maps; their pictures come once the town is standing. */
   readonly map = new BigMap(el('map'), el('map').querySelector('canvas')!, this.text, this.settings);
@@ -73,6 +73,7 @@ export class Hud {
     el('help').textContent = t.get(`${this.flying ? 'fly' : debug ? 'debug' : this.driving ? 'drive' : 'help'}_${this.device}`);
     el('jump').textContent = t.get(this.flying ? 'up' : this.driving ? 'handbrake' : 'jump');
     el('fly').hidden = !debug; el('fly').textContent = t.get(this.flying ? 'land' : 'fly'); el('sink').hidden = !this.flying;
+    el('seat').hidden = !this.driving;
     el('use').textContent = t.get(this.driving ? 'leave' : 'enter');
     el('use').hidden = !this.driving && !this.near;
     const key = this.device === 'gamepad' ? 'Y' : 'F';

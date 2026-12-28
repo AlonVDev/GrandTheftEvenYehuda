@@ -1,0 +1,77 @@
+// What makes the streets alive: people, traffic, getting in and out, and everything that breaks. Puts these pieces together and moves them on.
+import * as THREE from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { PropField } from '../render/propfield.ts';
+import { Puffs } from '../render/puffs.ts';
+import type { Physics } from '../world/physics.ts';
+import type { World } from '../world/query.ts';
+import type { RoadGraph } from '../world/roadgraph.ts';
+import { Boarding } from './boarding.ts';
+import type { Car } from './car.ts';
+import { Crowd } from './crowd.ts';
+import { Debris } from './debris.ts';
+import type { Garage } from './garage.ts';
+import type { Person } from './person.ts';
+import { Street } from './street.ts';
+import { Traffic } from './traffic.ts';
+
+export interface Parts {
+  scene: THREE.Scene; physics: Physics; world: World; me: Person; garage: Garage; field: PropField;
+  /** How many people and driven cars this device can show, how far the town reaches, and whether people throw shadows. */
+  crowd: number; traffic: number; reach: number; shadows: boolean;
+  /** Whether the town stands at a place (data frame). */
+  there: (x: number, y: number) => boolean;
+  seated: (car: Car) => void; free: () => void;
+}
+
+/** Below these shares of its health a car smokes, and smokes black. */
+const SMOKES = 0.45, BLACK = 0.15;
+
+export class Life {
+  readonly boarding: Boarding;
+  readonly crowd: Crowd;
+  readonly debris: Debris;
+  traffic: Traffic | null = null;
+  private readonly street: Street;
+  private readonly puffs: Puffs;
+  private smoked = 0;
+  private readonly tmp = new THREE.Vector3();
+  private readonly dir = { x: 0, y: 0, z: 0 };
+
+  constructor(private readonly p: Parts) {
+    const { scene, physics, world, me, garage } = p;
+    this.puffs = new Puffs(scene); this.debris = new Debris(physics, scene); this.street = new Street(p.field, physics, this.debris);
+    this.crowd = new Crowd(scene, world, p.crowd, p.shadows, p.there, (x, y, z, dx, dz, far) => { this.dir.x = dx; this.dir.z = dz; return physics.ray(this.tmp.set(x, y, z), this.dir, far, me.rigid) !== null; });
+    this.boarding = new Boarding(me, world, physics, p.seated, p.free, (who, at, heading, from) => this.crowd.fallen(who, at, heading, from));
+    garage.crew = { board: (c) => { c.driver ??= this.crowd.hire(); }, empty: (c) => { if (c.driver) this.crowd.dismiss(c.driver); c.driver = null; } };
+    garage.onReal = (c) => this.know(c);
+    this.know(garage.current);
+  }
+
+  /** The drivers and the walkers have come. */
+  open(graph: RoadGraph, people: GLTF[]) {
+    this.crowd.open(graph, people);
+    this.traffic = new Traffic(graph, this.p.garage, this.p.world, this.p.traffic, this.p.reach, this.p.there, this.crowd.places);
+  }
+
+  private know(c: Car) {
+    c.onCrash = ({ car, at, lost }) => { this.puffs.crash(at, Math.min(1, lost / 14)); this.traffic?.startled(car, lost); };
+    c.onLoose = (part, car) => { const v = car.velocity; this.debris.add(part, part.userData.size as THREE.Vector3, new THREE.Vector3(), 16, new THREE.Vector3(v.x * 0.6, 2.4, v.z * 0.6), new THREE.Vector3(Math.random() * 5, 2, Math.random() * 5)); };
+  }
+
+  /** Before each step of the world. */
+  step(dt: number) { for (const c of this.p.garage.live) if (!c.asleep) this.street.check(c, dt); }
+
+  /** Once a frame, after the cars were put in their places. `riding` is the car the player sits in. */
+  update(dt: number, at: THREE.Vector3, look: THREE.Vector3, riding: Car | null, inside: boolean) {
+    const cars = this.p.garage.live;
+    for (const c of cars) if (c.driver && c.dressed.full) this.boarding.sitting(c.driver, c);
+    this.boarding.update(dt, riding, inside);
+    this.crowd.update(dt, at, look, cars); this.traffic?.update(at, look);
+    this.debris.update(dt); this.puffs.update(dt);
+    if ((this.smoked += dt) > 0.11) {
+      this.smoked = 0;
+      for (const c of cars) if (c.health < SMOKES && c.position.distanceTo(at) < 70) this.puffs.smoke(this.tmp.set(0, c.shape.bb[4] * 0.62, c.shape.bb[5] * 0.7).applyQuaternion(c.turn).add(c.position), c.health < BLACK);
+    }
+  }
+}

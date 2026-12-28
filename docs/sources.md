@@ -27,7 +27,7 @@ The /map page shows the first table.
 | CARLA simulator car models | https://bitbucket.org/carla-simulator/carla-content | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | taken by White City 2026-12-24 and later | "Cars based on models from the CARLA simulator, CC BY 4.0, modified" |
 | White City's trucks | amitagiv/white-city, tools/models/iltrucks.py | our own work, CC0 | copied 2026-12-28 | none needed |
 | Poly Haven, roof, wood, shutter textures and plant scans, through White City | https://polyhaven.com | CC0 | as in White City | "Poly Haven (CC0)" |
-| MakeHuman community assets, the walking person, through White City | https://static.makehumancommunity.org | CC0 | as in White City | "MakeHuman community (CC0)" |
+| MakeHuman community assets, the player and the people in the streets, through White City | https://static.makehumancommunity.org | CC0 | as in White City | "MakeHuman community (CC0)" |
 | ICT-FaceKit, the shape of the player's head, through White City v191 | https://github.com/ICT-VGL/ICT-FaceKit | MIT, © 2020 USC Institute for Creative Technologies | 2026-12-27 | "ICT-FaceKit, MIT License" |
 | Infinite, 3D Head Scan by Lee Perry-Smith, skin pores only, through White City v191 (its townsman M08, made from the scan's face, is not used) | http://www.triplegangers.com | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), changed | 2026-12-27 | "Infinite, 3D Head Scan by Lee Perry-Smith" |
 | CMU Graphics Lab Motion Capture Database, walk and run, through White City | http://mocap.cs.cmu.edu | free for any use | as in White City | "CMU Graphics Lab Motion Capture Database" |

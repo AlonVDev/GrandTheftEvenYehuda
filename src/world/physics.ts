@@ -30,6 +30,14 @@ export class Physics {
     }
   }
 
+  /** A lamp or a sign that was knocked over is no longer in the way. */
+  fell(x: number, z: number) {
+    for (const list of this.tiles.values()) for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i], p = c.translation();
+      if (Math.abs(p.x - x) < 0.05 && Math.abs(p.z - z) < 0.05 && c.shape.type === this.R.ShapeType.Cylinder) { list.splice(i, 1); this.world.removeCollider(c, false); return; }
+    }
+  }
+
   dropTile(key: string) { for (const c of this.tiles.get(key) ?? []) this.world.removeCollider(c, false); this.tiles.delete(key); }
 
   mesh(pos: Float32Array, idx: Uint32Array): Rapier.Collider {

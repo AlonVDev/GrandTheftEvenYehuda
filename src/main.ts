@@ -6,6 +6,7 @@ import { ChaseCamera } from './game/camera.ts';
 import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Travel } from './game/travel.ts';
+import { Life } from './game/life.ts';
 import { Garage, type Spot } from './game/garage.ts';
 import { Person } from './game/person.ts';
 import { type Actions, Input, NO_ACTIONS } from './input/input.ts';
@@ -28,6 +29,7 @@ import { Physics, STEP } from './world/physics.ts';
 import { loadPlan } from './world/plan.ts';
 import { PlayArea } from './world/playarea.ts';
 import { World } from './world/query.ts';
+import type { RoadGraph } from './world/roadgraph.ts';
 import type { WorldIndex } from './world/schema.gen.ts';
 import { installTest } from './test.ts';
 import { Hud } from './ui/hud.ts';
@@ -36,6 +38,8 @@ import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading, in line with the street so that it can drive straight off. */
 const PARKED = [810.7, 274.1, -1.93] as const;
+/** People in the streets, White City's numbers. */
+const WALKERS = ['M02', 'F02', 'M05', 'F06', 'M09', 'F04', 'M12', 'F09'];
 const TEST = new URLSearchParams(location.search).has('test');
 const BASE = import.meta.env.BASE_URL;
 
@@ -74,11 +78,14 @@ async function start() {
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
   scene.add(me.model);
-  let ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
+  const red = new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street); scene.add(red.group);
+  let ride = new Car(physics, world, red.shape, red, SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
   const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
   const garage = new Garage(physics, world, scene, ride, await spots, (x, y) => tiles.under(x, y));
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
+  const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
+  const life = new Life({ scene, physics, world, me, garage, field: town.field, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
   let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0;
@@ -96,22 +103,26 @@ async function start() {
   };
   hud.onMap = () => { document.exitPointerLock?.(); hud.map.show(where()); };
   hud.map.onClose = () => { model.leave(); view.jump(); left = 0; tiles.around(where().x, -player.y); input.lock(); };
-  hud.map.onTravel = (x, y) => travel.go(x, y);
+  hud.map.onTravel = (x, y) => { if (life.boarding.busy) { life.boarding.cancel(); free(); } travel.go(x, y); };
   hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
   const swap = () => {
+    if (life.boarding.busy) return;
     if (ride.driven) {
+      ride.sitInside(false);
+      if (life.boarding.leave(ride)) return;
       const out = ride.exit(); ride.driven = false; me.setPresent(true); me.place(out.x, out.y, out.z, ride.heading);
     } else if (!me.flying) {
       const car = garage.nearest(me.position, CAR.enter);
-      if (car) { garage.enter(car); ride = car; me.setPresent(false); }
+      if (car && Math.abs(car.speed) < CAR.stopped) { garage.ready(car); life.boarding.enter(car); }
     }
   };
 
   /** Debug mode: take off, out of the car if need be, or land. */
   const fly = () => {
     if (me.flying) { const p = me.position; me.setFlying(false); travel.go(p.x, p.z, p.y); return; }
-    if (ride.driven) swap();
+    if (life.boarding.busy) { life.boarding.cancel(); free(); }
+    if (ride.driven) { const out = ride.exit(); ride.sitInside(false); ride.driven = false; me.setPresent(true); me.place(out.x, out.y, out.z, ride.heading); }
     me.setFlying(true);
   };
 
@@ -138,6 +149,7 @@ async function start() {
     const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
     jump ||= a.jump;
     if (a.use) swap();
+    if (a.view && ride.driven) { view.inside = !view.inside; ride.sitInside(view.inside); view.jump(); }
     if (a.map) hud.onMap();
     if (a.fly && hud.settings.get('debug') && !travel.busy) fly();
     if (travel.step()) view.jump();
@@ -150,17 +162,19 @@ async function start() {
       left -= STEP;
       if (still) jump = false;
       else if (me.flying) me.fly(STEP, a, view.yaw, view.pitch, land.at(me.position.x, me.position.z));
-      else if (!ride.driven) { me.step(STEP, { ...a, jump }, view.yaw); jump = false; }
+      else if (!me.busy) { me.step(STEP, { ...a, jump }, view.yaw); jump = false; }
       for (const c of garage.live) c.step(STEP, c.driven ? a : null);
+      if (!still) life.step(STEP);
       physics.world.step();
       for (const c of garage.live) c.read();
     }
     const alpha = left / STEP;
     if (!ride.driven) me.draw(dt, alpha);
-    for (const c of garage.live) c.draw(alpha);
+    for (const c of garage.live) c.draw(alpha, dt);
+    life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null, view.inside);
     const at = ride.driven ? ride.position : me.position;
     if (!travel.busy) garage.update(at);
-    near = !ride.driven && garage.nearest(me.position, CAR.enter) !== null;
+    near = !ride.driven && !me.busy && garage.nearest(me.position, CAR.enter) !== null;
     view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
@@ -170,7 +184,7 @@ async function start() {
     model.showMini();
     hud.update(ride.driven, me.flying, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
@@ -186,9 +200,14 @@ async function start() {
   hud.ready();
   const fleet = async () => {
     const [list, data] = await Promise.all([fetch(`${BASE}cars/fleet${q.suffix}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/fleet${q.suffix}.bin`).then((r) => r.arrayBuffer())]);
-    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
+    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: q.phone ? null : (kind) => assets.late(`cars/${kind}_in.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
   };
-  void Promise.all([town.extras(), fleet()]).then(() => { test.extras = true; }, (e) => console.error(e));
+  if (!q.phone) void assets.late('cars/leon_in.glb').then((g) => red.line(g), (e) => console.error(e));
+  const people = async () => {
+    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.suffix}.glb`)))]);
+    life.open(graph.default as unknown as RoadGraph, files);
+  };
+  void Promise.all([town.extras(), fleet().then(people)]).then(() => { test.extras = true; }, (e) => console.error(e));
   test.ready = true;
 }
 

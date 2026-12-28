@@ -1,0 +1,110 @@
+// People in the streets. They walk along the pavements, jump aside for a fast car, and somebody who was knocked over gets up again and runs.
+// All of them are made-up people from White City (MakeHuman), never a real person.
+import * as THREE from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { XY } from '../world/geom.ts';
+import type { World } from '../world/query.ts';
+import type { RoadGraph } from '../world/roadgraph.ts';
+import type { Car } from './car.ts';
+import { CROWD } from './config.ts';
+import { Figure } from './figure.ts';
+import { lie } from './moves.ts';
+import { lane } from './traffic.ts';
+
+interface Walker { who: Figure; way: XY[]; next: number; x: number; y: number; z: number; h: number; pace: number; speed: number; mode: 'walk' | 'run' | 'down'; t: number; fromX: number; fromZ: number; vx: number; vz: number }
+const DOWN = 3.2, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Crowd {
+  readonly walkers: Walker[] = [];
+  /** Everybody's place, x and z, after the player's: cars stop for them. */
+  readonly places: number[] = [0, 0];
+  private readonly ways: XY[][] = [];
+  private readonly files: GLTF[] = [];
+  private readonly spare: Figure[] = [];
+  private made = 0;
+  private tick = 0;
+
+  constructor(private readonly scene: THREE.Scene, private readonly world: World, private readonly most: number, private readonly shadows: boolean, private readonly there: (x: number, y: number) => boolean, private readonly blocked: (x: number, y: number, z: number, dx: number, dz: number, far: number) => boolean) {}
+
+  open(graph: RoadGraph, files: GLTF[]) {
+    this.files.push(...files);
+    for (const e of graph.edges) if (e.drive && !e.ring && e.len > 25 && e.kind !== 'service' && !e.kind.startsWith('trunk')) for (const side of [1, -1]) this.ways.push(lane(e.pts, side < 0, e.w / 2 + 1.1));
+  }
+
+  /** A body from the pool. */
+  hire(): Figure | null {
+    const old = this.spare.pop();
+    if (old) { old.model.visible = true; return old; }
+    if (!this.files.length || this.made > this.most + 8) return null;
+    const f = new Figure(this.files[this.made++ % this.files.length], true, false, this.shadows);
+    this.scene.add(f.model);
+    return f;
+  }
+  dismiss(f: Figure) { f.model.visible = false; this.spare.unshift(f); }
+
+  /** Somebody was thrown out of a car: lies there, gets up and runs away. */
+  fallen(who: Figure, at: THREE.Vector3, heading: number, from: THREE.Vector3) {
+    this.walkers.push({ who, way: [], next: 0, x: at.x, y: at.y, z: at.z, h: heading, pace: 1.3, speed: 0, mode: 'down', t: 0, fromX: from.x, fromZ: from.z, vx: Math.sin(heading) * 2, vz: Math.cos(heading) * 2 });
+  }
+
+  update(dt: number, at: THREE.Vector3, look: THREE.Vector3, cars: readonly Car[]) {
+    this.places.length = 2; this.places[0] = at.x; this.places[1] = at.z;
+    for (let i = this.walkers.length - 1; i >= 0; i--) {
+      const w = this.walkers[i], d = Math.hypot(w.x - at.x, w.z - at.z);
+      if (d > CROWD.far + 12 || !this.there(w.x, -w.z)) { this.dismiss(w.who); this.walkers.splice(i, 1); continue; }
+      this.live(w, dt, cars); this.places.push(w.x, w.z);
+    }
+    if (++this.tick % 15 || this.walkers.length >= this.most || !this.ways.length) return;
+    for (let n = 0; n < 30; n++) {
+      const way = this.ways[Math.floor(Math.random() * this.ways.length)], i = Math.floor(Math.random() * (way.length - 2)), [x, z] = way[i], dx = x - at.x, dz = z - at.z, d = Math.hypot(dx, dz), seen = dx * look.x + dz * look.z > d * 0.3;
+      if (d > CROWD.far || d < (seen ? CROWD.far * 0.7 : CROWD.near) || !this.there(x, -z)) continue;
+      const y = this.world.ground(x, 200, z, 300);
+      if (y === null || Math.abs(y - (this.world.ground(way[i + 1][0], 200, way[i + 1][1], 300) ?? 0)) > 0.8 || this.blocked(x, y + 0.9, z, 1, 0, 0.6) || this.blocked(x, y + 0.9, z, -1, 0, 0.6)) continue;
+      const who = this.hire();
+      if (who) this.walkers.push({ who, way, next: i + 1, x, y, z, h: Math.atan2(way[i + 1][0] - x, way[i + 1][1] - z), pace: 1.15 + Math.random() * 0.45, speed: 1.2, mode: 'walk', t: Math.random() * 3, fromX: 0, fromZ: 0, vx: 0, vz: 0 });
+      return;
+    }
+  }
+
+  private live(w: Walker, dt: number, cars: readonly Car[]) {
+    const m = w.who.model; w.t += dt;
+    if (w.mode !== 'down') for (const c of cars) {
+      const v = c.velocity, fast = Math.hypot(v.x, v.z), dx = w.x - c.position.x, dz = w.z - c.position.z;
+      if (fast < 2 || Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
+      const ahead = (dx * v.x + dz * v.z) / fast, off = (dx * v.z - dz * v.x) / fast, bb = c.shape.bb;
+      if (ahead > -bb[5] && ahead < bb[5] + 0.3 && Math.abs(off) < bb[3] + 0.25) { w.mode = 'down'; w.t = 0; w.vx = v.x * 0.6 + Math.sign(off) * (v.z / fast) * 2; w.vz = v.z * 0.6 - Math.sign(off) * (v.x / fast) * 2; w.fromX = c.position.x; w.fromZ = c.position.z; w.h = Math.atan2(-v.x, -v.z); break; }
+      if (ahead > 0 && ahead < Math.max(CROWD.scare, fast * 0.9) && Math.abs(off) < bb[3] + 1.3 && fast > 5) { w.mode = 'run'; w.t = 0; const s = Math.sign(off) || 1; w.fromX = w.x - (s * v.z * 3) / fast; w.fromZ = w.z + (s * v.x * 3) / fast; }
+    }
+    if (w.mode === 'down') {
+      const slow = Math.exp(-dt * 3.5); this.step(w, w.vx * dt, w.vz * dt); w.vx *= slow; w.vz *= slow;
+      const up = THREE.MathUtils.smoothstep(w.t, DOWN - 0.9, DOWN), flat = THREE.MathUtils.smoothstep(w.t, 0, 0.35) * (1 - up);
+      w.who.still(); lie(w.who.bones, up); m.position.set(w.x, w.y + 0.14 * flat, w.z); m.rotation.set((-Math.PI / 2) * flat, w.h, 0, 'YXZ');
+      if (w.t > DOWN) { w.mode = 'run'; w.t = 0; m.rotation.order = 'XYZ'; }
+      return;
+    }
+    let to: number;
+    if (w.mode === 'run') { to = Math.atan2(w.x - w.fromX, w.z - w.fromZ); if (w.t > (w.way.length ? 1.6 : 8)) { w.mode = 'walk'; if (!w.way.length) this.join(w); } }
+    else {
+      const [nx, nz] = w.way[w.next] ?? [w.x, w.z]; to = Math.atan2(nx - w.x, nz - w.z);
+      if (Math.hypot(nx - w.x, nz - w.z) < 1.2 && ++w.next >= w.way.length) { w.way = [...w.way].reverse(); w.next = 1; this.join(w); }
+    }
+    w.h += wrap(to - w.h) * Math.min(1, dt * 6); w.speed += ((w.mode === 'run' ? 4.6 : w.pace) - w.speed) * Math.min(1, dt * 4);
+    const s = Math.sin(w.h), c = Math.cos(w.h);
+    // Something in the way: turn back. Checked a few times a second.
+    if (Math.floor(w.t * 3) !== Math.floor((w.t - dt) * 3) && this.blocked(w.x, w.y + 0.9, w.z, s, c, 0.9)) { if (w.mode === 'run') { w.fromX = w.x + s; w.fromZ = w.z + c; } else { w.way = [...w.way].reverse(); w.next = Math.max(1, w.way.length - w.next); } }
+    this.step(w, s * w.speed * dt, c * w.speed * dt); w.who.walk(dt, w.speed); m.position.set(w.x, w.y, w.z); m.rotation.set(0, w.h, 0, 'XYZ');
+  }
+
+  private step(w: Walker, dx: number, dz: number) {
+    const y = this.world.ground(w.x + dx, w.y + 1, w.z + dz, 3);
+    if (y === null || y - w.y > 0.6) return;
+    w.x += dx; w.z += dz; w.y += (y - w.y) * 0.35;
+  }
+
+  /** Walk on along the nearest other way. */
+  private join(w: Walker) {
+    let best: XY[] | null = null, least = 14, from = 0;
+    for (const way of this.ways) if (way !== w.way && Math.hypot(way[0][0] - w.x, way[0][1] - w.z) < 200) for (let i = 0; i < way.length - 3; i += 3) { const d = Math.hypot(way[i][0] - w.x, way[i][1] - w.z) + Math.random() * 6; if (d < least) { least = d; best = way; from = i; } }
+    if (best) { w.way = best; w.next = from + 1; }
+  }
+}

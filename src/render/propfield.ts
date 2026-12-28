@@ -53,6 +53,22 @@ export class PropField {
   }
   remove(tile: string) { for (const m of this.models.values()) m.lists.delete(tile); for (const l of this.waiting.values()) l.delete(tile); this.dirty = true; }
   refresh() { this.dirty = true; }
+
+  /** Every object of the named kinds within `reach` metres of a place (Three.js x and z). */
+  near(names: Record<string, unknown>, x: number, z: number, reach: number, found: (name: string, list: Float32Array, i: number) => void) {
+    for (const name in names) for (const l of this.models.get(name)?.lists.values() ?? []) for (let i = 0; i < l.length; i += ITEM) if (Math.abs(l[i] - x) < reach && Math.abs(l[i + 2] - z) < reach) found(name, l, i);
+  }
+
+  /** Take one object out of the street. It comes back as a shape of its own, and stands there again when its tile is loaded anew. */
+  take(name: string, l: Float32Array, i: number): THREE.Object3D | null {
+    const m = this.models.get(name);
+    if (!m) return null;
+    const out = new THREE.Group();
+    this.matrix.fromArray(matrixAt(this.place, 0, l, i)).decompose(out.position, out.quaternion, out.scale);
+    for (const p of m.levels[0]) { const mesh = new THREE.Mesh(p.geometry, p.material); mesh.castShadow = mesh.receiveShadow = true; out.add(mesh); }
+    l[i + 1] = -9999; this.dirty = true;
+    return out;
+  }
   /** Draw only what stands in the places for which `within` holds (Three.js x and z); null for everything. */
   only(within: ((x: number, z: number) => boolean) | null) { if (within !== this.within) { this.within = within; this.dirty = true; } }
 
