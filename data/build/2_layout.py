@@ -2,6 +2,7 @@
 import math
 
 import details
+import islands
 import outline
 from apart import apart
 from common import DRIVE, NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
@@ -138,14 +139,14 @@ def beside_houses(things, shapes, asphalt, gap):
     return out
 
 
-def off_tar(things, asphalt):
+def off_tar(things, asphalt, reach=2.5):
     """Poles on a road step back to its edge, or go when that is far."""
     out = []
     for q in things:
         p = Point(q[:2])
         if asphalt.has(p.x, p.y):
-            edge = nearest_points(asphalt.near(p, 6).buffer(0.35).boundary, p)[0]
-            if edge.distance(p) > 2.5 or asphalt.has(edge.x, edge.y):
+            edge = nearest_points(asphalt.near(p, 2 * reach).buffer(0.35).boundary, p)[0]
+            if edge.distance(p) > reach or asphalt.has(edge.x, edge.y):
                 continue
             q = [round(edge.x, 2), round(edge.y, 2), *q[2:]]
         out.append(q)
@@ -158,6 +159,7 @@ def main():
     frame = box(a["x0"] - 60, a["y0"] - 60, a["x1"] + 60, a["y1"] + 60)
     asphalt = union([poly(p) for p in d["wc"]["asphalt"]]).intersection(frame)
     sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]]).intersection(frame).difference(asphalt)
+    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"])
     tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
@@ -181,14 +183,15 @@ def main():
     out, again, touching, twice = apart(out, move, tar, move_building, stay)
     move.update({g: (*d, "apart") for g, d in again.items()})
     report += [{"id": a, "why": f"shares {s} m2 with house {b}: look by eye"} for a, b, s in touching]
-    paving = Cells(asphalt.union(sidewalk).buffer(0.14, join_style=2))
+    isles = union([i["shape"] for i in inner])
+    paving = Cells(union([asphalt, sidewalk, isles]).buffer(0.14, join_style=2))
     body = union([poly([b["ring"]]) for b in out])
     # pavement never runs under a house
     sidewalk = sidewalk.difference(body.buffer(0.05, join_style=2))
     shapes, homes = [poly([b["ring"]]) for b in out], []
     tree = STRtree(shapes)
     wholes = [poly([p["ring"]] + (p.get("holes") or [])) for p in d["gey"]["plots"]]
-    near_plots, road = STRtree(wholes), Cells(asphalt.union(sidewalk).buffer(GAP, join_style=2))
+    near_plots, road = STRtree(wholes), Cells(union([asphalt, sidewalk, isles]).buffer(GAP, join_style=2))
     for i, p in enumerate(d["gey"]["plots"]):
         whole = wholes[i]
         inside = [k for k in tree.query(whole) if shapes[k].intersection(whole).area > 0.5 * shapes[k].area and "annexOf" not in out[k]]
@@ -206,7 +209,7 @@ def main():
     ruled = union([asphalt, sidewalk, body])
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
-    step_out("2_layout", {"plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
-                            "places": {k: beside_houses(v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, tar, 0.6)})
+    step_out("2_layout", {"islands": islands.store(inner), "plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
+                            "places": {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, tar, 0.6)})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
     return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {cuts} where the road gave way, {len(again)} set apart, {twice} drawn twice, {len(touching)} still touch, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"

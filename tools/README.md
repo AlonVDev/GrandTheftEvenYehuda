@@ -75,6 +75,9 @@ Run once each; the results are in git. Only needed again to change a model.
 
 - `old_data.mjs`: map data of both old games into data/in/.
 - `wc_page.js`: runs inside White City's page and returns its finished houses and objects.
+- `wc_open.mjs`: opens White City's page (v191, served on port 8191) and keeps it running on port 8192, where
+  the scripts below ask it for things. `wc_street.js` with `street_items.py`: road paint, islands, bumps,
+  bays, signs and guard rails to data/in/wc/street_items.json. `plates.py`: our own traffic signs, as flat shapes.
 - `walls.py`: White City's garden wall bays to data/in/wc/walls.json.
 - `wc_details.js`: runs in White City's page and records plants, poles, wires, wall parts and cracks
   (data/in/wc/details.json). `plants.mjs`: the sizes of the plant models (data/facts/plants.json).

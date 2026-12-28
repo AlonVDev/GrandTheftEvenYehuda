@@ -1,10 +1,11 @@
 // Everything that is placed many times: window frames, fences, lamps, trees. The town keeps the full list as numbers;
 // only what the camera can see now is copied to the graphics card, in one draw call per model and level of detail.
 import * as THREE from 'three';
+import { Batch } from './batch.ts';
 import { ITEM } from '../world/build/mesh.ts';
 
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Simpler shape that throws the shadow instead of this one. */ thrower?: THREE.BufferGeometry; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
-interface Model { name: string; levels: Level[][]; /** One shape per part that throws the shadow of every level: a draw per part and not per level. */ cast: Level[]; caster: THREE.InstancedMesh[]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
+interface Model { name: string; /** Drawn together with other models, level k as shape `ids[k]`. */ batch: Batch | null; ids: number[]; levels: Level[][]; /** One shape per part that throws the shadow of every level: a draw per part and not per level. */ cast: Level[]; caster: THREE.InstancedMesh[]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
 
 /** Things whose soft shadow looks the same from their next simpler shape. */
 const LEAFY = /^(tree_|plant_|bush)/;
@@ -19,6 +20,8 @@ export class PropField {
   private readonly sphere = new THREE.Sphere();
   private readonly lastAt = new THREE.Vector3(Infinity, 0, 0);
   private readonly lastLook = new THREE.Vector3();
+  private readonly batches = new Map<string, Batch>();
+  private readonly place = new Float32Array(16);
   private dirty = true;
   /** Distance of the object looked at last. */
   private d = 0;
@@ -28,14 +31,16 @@ export class PropField {
   /** Objects farther than `shade` metres are outside the near shadow map and are not drawn into it. */
   constructor(private readonly scene: THREE.Scene, private readonly shade: number, private readonly joinShadows: boolean) {}
 
-  /** `levels[i]` lists the parts drawn together at level i, nearest level first. */
-  define(name: string, levels: Level[][]) {
-    const cast = this.joinShadows && levels.length > 1 && levels.every((l) => l.length === levels[0].length && l.every((p, i) => p.material === levels[0][i].material)) ? levels[LEAFY.test(name) ? levels.length - 1 : 1].filter((p) => p.shadow) : [];
+  /** `levels[i]` lists the parts drawn together at level i, nearest level first. Models with the same `family` and material are drawn in one call; for things of which few of a kind are seen. */
+  define(name: string, levels: Level[][], family?: string) {
+    let batch: Batch | null = null;
+    if (family) this.batches.set(family, (batch = this.batches.get(family) ?? new Batch(this.scene, family, levels[0][0].material)));
+    const cast = batch ? [levels[LEAFY.test(name) ? levels.length - 1 : Math.min(1, levels.length - 1)][0]].filter((p) => p.shadow) : this.joinShadows && levels.length > 1 && levels.every((l) => l.length === levels[0].length && l.every((p, i) => p.material === levels[0][i].material)) ? levels[LEAFY.test(name) ? levels.length - 1 : 1].filter((p) => p.shadow) : [];
     if (cast.length) levels = levels.map((l) => l.map((p) => ({ ...p, shadow: false })));
     levels.forEach((parts, k) => parts.forEach((p, i) => { const next = levels[k + 1]?.[i]; if (p.shadow && LEAFY.test(name) && next?.material === p.material) p.thrower = next.geometry; }));
     let size = 1;
     for (const l of levels) for (const p of l) { p.geometry.computeBoundingSphere(); const s = p.geometry.boundingSphere!; size = Math.max(size, s.center.length() + s.radius); }
-    this.models.set(name, { name, levels, cast, caster: [], meshes: levels.map(() => []), throwers: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: this.waiting.get(name) ?? new Map(), count: levels.map(() => 0), near: levels.map(() => 0) });
+    this.models.set(name, { name, batch, ids: batch ? levels.map((l) => batch.add(l[0].geometry)) : [], levels, cast, caster: [], meshes: levels.map(() => []), throwers: levels.map(() => []), reach: levels[levels.length - 1][0].to, size, lists: this.waiting.get(name) ?? new Map(), count: levels.map(() => 0), near: levels.map(() => 0) });
     this.waiting.delete(name); this.dirty = true;
   }
 
@@ -54,7 +59,8 @@ export class PropField {
     if (!this.dirty && p.distanceToSquared(this.lastAt) < STEP * STEP && look.distanceToSquared(this.lastLook) < TURN * TURN) return;
     this.dirty = false; this.lastAt.copy(p); this.lastLook.copy(look);
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const m of this.models.values()) this.pick(m, p);
+    for (const m of this.models.values()) if (!m.batch) this.pick(m, p);
+    for (const b of this.batches.values()) this.together(b, p);
   }
 
   private pick(m: Model, p: THREE.Vector3) {
@@ -77,6 +83,26 @@ export class PropField {
         sendUsed(mesh, mesh.count);
       }
     });
+  }
+
+  /** All models of a batch: how many are in view, then their places. */
+  private together(b: Batch, p: THREE.Vector3) {
+    let need = 0;
+    for (const m of this.models.values()) if (m.batch === b) {
+      m.near.fill(0);
+      for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) if (this.level(m, l, i, p) >= 0) { need++; if (this.d < this.shade) m.near[0]++; }
+    }
+    b.begin(need);
+    for (const m of this.models.values()) if (m.batch === b) {
+      for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) {
+        const k = this.level(m, l, i, p);
+        if (k < 0) continue;
+        const t = m.levels[k][0].tint;
+        b.put(m.ids[k], matrixAt(this.place, 0, l, i), l[i + 8] * (t?.r ?? 1), l[i + 9] * (t?.g ?? 1), l[i + 10] * (t?.b ?? 1));
+      }
+      if (m.cast.length) this.casters(m, p);
+    }
+    b.end();
   }
 
   /** Fills the meshes that only the shadow map sees. */
@@ -116,11 +142,7 @@ export class PropField {
   }
 
   private write(mesh: THREE.InstancedMesh, n: number, l: Float32Array, i: number) {
-    const a = mesh.instanceMatrix.array, o = n * 16, c = Math.cos(l[i + 3]), s = Math.sin(l[i + 3]), sx = l[i + 4], sz = l[i + 6];
-    a[o] = c * sx; a[o + 1] = l[i + 7]; a[o + 2] = -s * sx; a[o + 3] = 0;
-    a[o + 4] = 0; a[o + 5] = l[i + 5]; a[o + 6] = 0; a[o + 7] = 0;
-    a[o + 8] = s * sz; a[o + 9] = 0; a[o + 10] = c * sz; a[o + 11] = 0;
-    a[o + 12] = l[i]; a[o + 13] = l[i + 1]; a[o + 14] = l[i + 2]; a[o + 15] = 1;
+    matrixAt(mesh.instanceMatrix.array as Float32Array, n * 16, l, i);
     const col = mesh.instanceColor!.array, t = mesh.userData.tint as THREE.Color | undefined;
     col[n * 3] = l[i + 8] * (t?.r ?? 1); col[n * 3 + 1] = l[i + 9] * (t?.g ?? 1); col[n * 3 + 2] = l[i + 10] * (t?.b ?? 1);
   }
@@ -141,6 +163,16 @@ export class PropField {
       return mesh;
     });
   }
+}
+
+/** Place, turn, size and slope of object i of a list as the 16 numbers of a matrix. */
+function matrixAt(a: Float32Array, o: number, l: Float32Array, i: number): Float32Array {
+  const c = Math.cos(l[i + 3]), s = Math.sin(l[i + 3]), sx = l[i + 4], sz = l[i + 6];
+  a[o] = c * sx; a[o + 1] = l[i + 7]; a[o + 2] = -s * sx; a[o + 3] = 0;
+  a[o + 4] = 0; a[o + 5] = l[i + 5]; a[o + 6] = 0; a[o + 7] = 0;
+  a[o + 8] = s * sz; a[o + 9] = 0; a[o + 10] = c * sz; a[o + 11] = 0;
+  a[o + 12] = l[i]; a[o + 13] = l[i + 1]; a[o + 14] = l[i + 2]; a[o + 15] = 1;
+  return a;
 }
 
 /** Only the filled part of the lists goes to the graphics card. */

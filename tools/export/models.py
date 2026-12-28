@@ -8,13 +8,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from glb import Glb, triangles, weld_soup  # noqa: E402
+from plates import PLATES, rail  # noqa: E402
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else "out/export"
 OUT = "public"
 LIMIT_MB = {"props/street.glb": 1.2, "props/walls.glb": 0.9, "trees/near.glb": 3, "props/extra.glb": 2.6}
 KINDS = ["ficus", "olive", "jacaranda", "citrus", "eucalyptus", "pine"]
 STREET = ["lamp_green", "lamp_modern", "bus_stop", "bench_green", "bench_wood", "hoop_rail", "manhole", "manhole_sq", "drain_grate",
-          "sign_pole", "sign_yield", "sign_stop", "crossing_pole", "crossing_sign", "traffic_light", "elec_cabinet", "hydrant", "park_bin", "recycling_point",
+          "sign_pole", "lamp_median", "guard_rail", "traffic_light", "elec_cabinet", "hydrant", "park_bin", "recycling_point",
           "palm_trunk", "palm_crown", "ey_cypress", "ey_cypress2", "trash_bag"]
 WALLS = ["ey_fen3_rail", "ey_fen3_slat", "ey_fen3_mesh", "ey_fen3_post", "door_frame", "door_apt", "door_leaf", "door_leaf_2", "door_leaf_3", "door_leaf_4",
          "ac_unit", "solar_heater", "roof_tank"]
@@ -90,11 +91,14 @@ def main():
     ok = True
     # props/extra is what the game loads after its start
     extra, green = json.load(open(f"{RAW}/details_raw.json")), json.load(open(f"{RAW}/plants_raw.json"))
-    props = json.load(open(f"{RAW}/props_raw.json"))
+    props = {**json.load(open(f"{RAW}/props_raw.json")), **json.load(open(f"{RAW}/street_more_raw.json"))}
+    props["guard_rail"] = [props["guard_rail"][0], rail()]
     for phone, end in ((False, ""), (True, "_s")):
         a, b = Glb(), Glb()
         for n in STREET:
             levels(a, n, props[n], "leaf" if n in ("palm_crown", "ey_cypress2", "ey_cypress") else "metal", phone)
+        for n, make in PLATES.items():
+            a.mesh(f"{n}~0", [(make(), "metal")])
         for n in [k for k in props if k.startswith("kit_") and not k.startswith("kit_h78")] + WALLS:
             levels(b, n, props[n], "paint", phone)
         ok &= save(a, f"props/street{end}.glb") and save(b, f"props/walls{end}.glb")

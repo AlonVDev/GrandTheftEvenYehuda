@@ -1,9 +1,11 @@
 """Step 3: ground heights and what covers the ground, one grid for the whole area."""
 import numpy as np
-from common import Ground, read, step_in, step_out
+from common import Ground, poly, read, step_in, step_out, union
+from shapely import contains_xy, prepare
 
 STEP = 4     # metres between heights
 COVER = 2    # metres per cover cell
+LAWN = 1
 RUN = "ABCDEFGH"
 LAND_END = 1856  # east of this White City has sea; the land goes on as a mirror image instead
 
@@ -41,6 +43,10 @@ def main():
         y = a["y0"] + (j + 0.5) * COVER
         r = min(max(int((oy - y) / s), 0), src["h"] - 1)
         cover.append([int(C[r, min(max(int((a["x0"] + (i + 0.5) * COVER - ox) / s), 0), src["w"] - 1)]) for i in range(cw)])
+    beds = union([poly(p) for i in step_in("2_layout")["islands"] for p in i.get("bed", [])]).buffer(COVER)
+    prepare(beds)
+    X, Y = np.meshgrid(a["x0"] + (np.arange(cw) + 0.5) * COVER, a["y0"] + (np.arange(ch) + 0.5) * COVER)
+    cover = np.where(contains_xy(beds, X, Y), LAWN, cover).tolist()
     step_out("3_ground", {"step": STEP, "nx": nx, "ny": ny, "cm": cm, "coverStep": COVER, "cover": cover, "houses": len(step_in("2_layout")["buildings"])})
     lo, hi = min(map(min, cm)) / 100, max(map(max, cm)) / 100
     return f"{nx}x{ny} heights, {lo:.1f} to {hi:.1f} m"

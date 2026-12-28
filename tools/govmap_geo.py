@@ -1,12 +1,10 @@
 """Tile arithmetic for GovMap's aerial photo. Pure functions: no network, no files."""
 import math
 from dataclasses import dataclass
-
-from pyproj import Transformer
+from functools import cache
 
 TILE_PIXELS = 256
 EARTH_CIRCUMFERENCE = 2 * math.pi * 6378137
-_to_itm = Transformer.from_crs("EPSG:4326", "EPSG:2039", always_xy=True)
 
 Tile = tuple[int, int]
 
@@ -36,9 +34,17 @@ def tile_to_lonlat(x: float, y: float, zoom: int) -> tuple[float, float]:
     return x / count * 360 - 180, lat
 
 
+@cache
+def _to_itm():
+    # Only the download needs this library: the map build, which also runs when the game is published, does without.
+    from pyproj import Transformer
+
+    return Transformer.from_crs("EPSG:4326", "EPSG:2039", always_xy=True)
+
+
 def tile_to_itm(x: float, y: float, zoom: int) -> tuple[float, float]:
     """Israeli grid position, which is what GovMap's API expects."""
-    return _to_itm.transform(*tile_to_lonlat(x, y, zoom))
+    return _to_itm().transform(*tile_to_lonlat(x, y, zoom))
 
 
 def tile_range(area: Area, zoom: int) -> tuple[int, int, int, int]:

@@ -2,13 +2,14 @@
 import math
 
 import details
+import paint
 import tidy
 from common import DRIVE, Cells, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
 from walls import WallTypes, fences
 from scipy.spatial import cKDTree
 from shapely import line_merge, prepare
-from shapely.geometry import LineString, MultiLineString, Point, box
+from shapely.geometry import LinearRing, LineString, MultiLineString, Point, box
 from shapely.ops import nearest_points
 from shapely.strtree import STRtree
 
@@ -47,8 +48,8 @@ def junctions(roads):
     return [k for k, n in ends.items() if n > 2]
 
 
-def crossings(marks, roads, asphalt):
-    """Zebra stripes from kerb to kerb, square to the road."""
+def crossings(marks, roads, street, asphalt):
+    """Zebra stripes from kerb to kerb, square to the road. street: the asphalt with the islands that a crossing runs over."""
     out, used = [], []
     for x, y, *_ in marks:
         n = roads.near(x, y, DRIVE, 9)
@@ -58,7 +59,7 @@ def crossings(marks, roads, asphalt):
         ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
         across = LineString([(c.x - vx * 9, c.y - vy * 9), (c.x + vx * 9, c.y + vy * 9)])
         paved = asphalt.near(across)
-        across = across.intersection(paved)
+        across = across.intersection(street.near(across))
         L = [l for l in lines(across) if LineString(l).distance(c) < 0.2]
         if not L:
             continue
@@ -81,11 +82,12 @@ def nearest(points):
     return lambda x, y: tree.query((x, y))[0] if tree else math.inf
 
 
-def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops):
+def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops, paid):
     """Kerb stones along the pavement edge: red and white near crossings, corners and all along main streets, red and yellow at
-    bus stops. Plain stretches are joined into long pieces where the line and the ground are straight."""
-    out, runs = [], []
+    bus stops, blue and white beside paid bays. Plain stretches are joined into long pieces where the line and the ground are straight."""
+    out = []
     to_cross, to_joint, to_stop = nearest(cross), nearest(joints), nearest([p[:2] for p in stops])
+    to_paid = nearest(paid)
     edge = asphalt.shape.boundary
     prepare(edge)
     for l in lines(line_merge(MultiLineString(lines(edge.intersection(sidewalk.buffer(0.06))))), 0.2):
@@ -104,7 +106,7 @@ def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops):
             nx, ny = nx * side, ny * side
             r = roads.near(mx, my, DRIVE, 14)
             red = to_cross(mx, my) < 9 or to_joint(mx, my) < 15 or (r is not None and r[0]["w"] >= 10)
-            paint = (1 + 2 * (k % 2)) if to_stop(mx, my) < 14 else (1 + k % 2) if red else 0
+            paint = (1 + 2 * (k % 2)) if to_stop(mx, my) < 14 else (1 + k % 2) if red else (2 + 2 * (k % 2)) if to_paid(mx, my) < 3 else 0
             q = [a.x, a.y, T.at(a.x, a.y), b.x, b.y, T.at(b.x, b.y), nx, ny, paint]
             p = out[-1] if out else None
             if paint == 0 and p and p[8] == 0 and p[3] == q[0] and p[4] == q[1] and p[6] * nx + p[7] * ny > 0.9995:
@@ -117,6 +119,23 @@ def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops):
     return [[round(v, 2) for v in q] for q in out]
 
 
+def island_kerbs(islands, T):
+    """Every island has painted stones all round: black and white on a median, red and white elsewhere."""
+    out = []
+    for i in islands:
+        dark = 5 if i["kind"] == "median" else 1
+        ring = LineString([*i["shape"][0], i["shape"][0][0]])
+        n = max(8, round(ring.length / (1.5 if dark == 5 else 0.75)) // 2 * 2)
+        P = [ring.interpolate(k / n, normalized=True) for k in range(n)]
+        turn = 1 if LinearRing(i["shape"][0]).is_ccw else -1
+        for k in range(n):
+            a, b = P[k], P[(k + 1) % n]
+            d = a.distance(b)
+            if d > 0.05:
+                out.append([round(v, 2) for v in (a.x, a.y, T.at(a.x, a.y), b.x, b.y, T.at(b.x, b.y), -(b.y - a.y) / d * turn, (b.x - a.x) / d * turn, 2 if k % 2 else dark)])
+    return out
+
+
 def main():
     a, d, lay = read("data/config/area.json"), step_in("1_import"), step_in("2_layout")
     T, B = Terrain(a, step_in("3_ground")), step_in("4_buildings")
@@ -125,8 +144,14 @@ def main():
     pit = poly([read("data/facts/karaso.json")["pit"]])
     sidewalk = sidewalk.difference(pit)
     roads = Roads(d["wc"]["roads"])
-    stripes, used = crossings(d["wc"]["crossings"], roads, Cells(asphalt))
-    K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []))
+    items, isles = d["wc"]["items"], lay["islands"]
+    shapes = [{**i, "shape": poly(i["shape"])} for i in isles]
+    small = union([i["shape"] for i in shapes if i["kind"] == "splitter"])
+    stripes, used = crossings(d["wc"]["crossings"], roads, Cells(asphalt.union(small)), Cells(asphalt))
+    K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []), [q[2:4] for q in items["bays"] if q[5]]) + island_kerbs(isles, T)
+    bumps = paint.fit_bumps(items["bumps"], asphalt, used, shapes)
+    painted, unpainted = paint.lay(items["paint"], asphalt, shapes, used, bumps, roads, DRIVE)
+    sidewalk = sidewalk.union(union([i["shape"] for i in shapes]))
     paving, types, tar, walks = asphalt.union(sidewalk), WallTypes(read("data/in/wc/walls.json")), Cells(asphalt), Cells(sidewalk)
     deep = Cells(sidewalk.buffer(-0.3))
     # ways without asphalt stay free for a car
@@ -149,7 +174,7 @@ def main():
     plants, cut = details.with_room(lay["plants"], taken)
     plants, aside, none_left = details.behind_walls(plants, F, [poly([b["ring"]]) for b in B])
     plants, again = details.with_room(plants, taken)
-    step_out("5_street", {"crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
+    step_out("5_street", {"paint": painted, "bumps": [[*b, round(T.at(b[0], b[1]), 2)] for b in bumps], "crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
                           "paths": [rings(q) for q in pieces(walk, 0.2)], "wires": details.cables(lay["poles"], lay["spans"], B, Cells(asphalt), T),
                           "plants": plants, "doors": changed, "steps": [rings(q) for s in stairs for q in pieces(s)], "cracks": details.stand_apart(d["wc"]["details"]["cracks"], Cells(asphalt.difference(pit)), [c[:2] for c in used])})
-    return f"{len(used)} crossings, {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut + again + none_left} had no room, {aside} moved or cut to stay behind their wall), {on_road} wall bays were on a road, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"
+    return f"{len(used)} crossings, {len(isles)} islands, {len(bumps)} speed bumps, {sum(map(len, painted.values()))} painted shapes ({unpainted} had no room), {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut + again + none_left} had no room, {aside} moved or cut to stay behind their wall), {on_road} wall bays were on a road, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"

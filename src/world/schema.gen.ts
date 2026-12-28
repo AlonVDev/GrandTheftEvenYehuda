@@ -20,6 +20,15 @@ export interface WorldIndex {
   spawn: number[];
   landmarks: Landmark[];
 }
+/** A blue board on a post; dx dy is the direction of the street */
+export interface StreetName {
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+}
 export type Numbers = number[];
 export interface Heights {
   step: number;
@@ -117,12 +126,12 @@ export interface Tile {
   heights: Heights;
   cover: Cover;
   layers: Record<string, Layer>;
-  /** ax ay az bx by bz, unit direction to the pavement, paint (0 plain, 1 red, 2 white, 3 yellow) */
+  /** ax ay az bx by bz, unit direction to the pavement or island, paint (0 plain, 1 red, 2 white, 3 yellow, 4 blue, 5 black) */
   kerbs: Numbers[];
   buildings: Building[];
   fences: Fence[];
   gates: Gate[];
-  /** model name to [x, y, z, yaw, scale] */
+  /** model name to [x, y, z, yaw, scale]; guard_rail: scale is its length, and rise per metre follows */
   props: Record<string, Numbers[]>;
   /** x, y, z, kind, width scale, height scale, yaw */
   trees: Numbers[];
@@ -132,6 +141,9 @@ export interface Tile {
   plants: string;
   /** x, y, z of the middle, direction, width, length, cell of the crack picture, mirrored (1 across, 2 along) */
   cracks: Numbers[];
+  /** Speed bumps: x, y, direction of the street, both ends across it, ground height */
+  bumps: Numbers[];
+  names: StreetName[];
   shops: Shop[];
 }
 export interface FarHouse {

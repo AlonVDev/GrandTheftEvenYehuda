@@ -5,7 +5,8 @@ Updated 2026-12-28.
 - Play: https://alonvdev.github.io/GrandTheftEvenYehuda/ (`?fps` shows the frame rate,
   `?quality=desktop`, `strong` or `phone` forces a version, `?lang=en` starts in English).
 - Works now: the whole town inside GEY's border, from both maps: houses, garden walls,
-  fences, streets, trees, shop signs, the Karaso centre with furniture. You walk and drive
+  fences, streets with their markings, roundabouts, planted medians, speed bumps, guard rails and
+  street-name signs, trees, shop signs, the Karaso centre with furniture. You walk and drive
   through all of it; squares of the map load on the way and the rest stands in the distance.
   One person, one car, on keyboard, touch and gamepad. A mini-map in the corner and a big
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style.
@@ -16,14 +17,14 @@ Updated 2026-12-28.
 - Light, sky and clouds are our own; cars and window panes mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
-- Next: the other menus.
+- Next: the gaps below, then the other menus.
 - To look at by eye: 78 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
 - Houses in the half of the town with aerial photos were checked by eye: 414 moved, 266 got the outline seen
   in the photo, 21 removed. Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
   596, 1740, 1817 and 2786, which only Alon or Amit can tell.
-- Known gaps: the mall's outside, parks and playgrounds, planted medians, awnings, lane lines on Route 4,
-  the Karaso centre's east stairs (they stop short). The strong
+- Known gaps, coming from White City in this order: parks and playgrounds, the mall's outside, Hadassim's paths and
+  the cemetery, house parts (numbers, seating, pergolas, carports), bins, flags and pylons. Also awnings and the Karaso centre's east stairs (they stop short). The strong
   version was not run on a real phone or graphics card here.
 - Waiting: GovMap's list of layers (does it have roads and street names?).
 - Running: a daily download of GovMap's aerial photo of the whole town (tools/README.md),

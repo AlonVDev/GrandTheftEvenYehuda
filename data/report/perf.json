@@ -1,104 +1,104 @@
 {
  "desktop": {
-  "downloadMB": 18.1,
+  "downloadMB": 18.22,
   "places": {
    "street": {
-    "calls": 489,
-    "triangles": 2905234,
-    "scriptMs": 0.69,
-    "textures": 53,
-    "geometries": 404
+    "calls": 372,
+    "triangles": 2958858,
+    "scriptMs": 0.78,
+    "textures": 68,
+    "geometries": 304
    },
    "above": {
-    "calls": 451,
-    "triangles": 2390818,
-    "scriptMs": 0.67,
-    "textures": 60,
-    "geometries": 533
+    "calls": 423,
+    "triangles": 2468280,
+    "scriptMs": 0.8,
+    "textures": 76,
+    "geometries": 439
    },
    "karaso": {
-    "calls": 474,
-    "triangles": 2714782,
-    "scriptMs": 0.56,
-    "textures": 60,
-    "geometries": 561
+    "calls": 409,
+    "triangles": 2738716,
+    "scriptMs": 0.62,
+    "textures": 76,
+    "geometries": 458
    },
    "strip": {
-    "calls": 432,
-    "triangles": 2500111,
-    "scriptMs": 0.91,
-    "textures": 60,
-    "geometries": 569
+    "calls": 379,
+    "triangles": 2539252,
+    "scriptMs": 0.62,
+    "textures": 77,
+    "geometries": 463
    }
   },
-  "heapMB": 148
+  "heapMB": 157
  },
  "phone": {
-  "downloadMB": 4.69,
+  "downloadMB": 4.72,
   "places": {
    "street": {
-    "calls": 192,
-    "triangles": 421590,
-    "scriptMs": 0.38,
-    "textures": 45,
-    "geometries": 176
+    "calls": 156,
+    "triangles": 424058,
+    "scriptMs": 0.36,
+    "textures": 60,
+    "geometries": 145
    },
    "above": {
-    "calls": 130,
-    "triangles": 322566,
-    "scriptMs": 0.32,
-    "textures": 50,
-    "geometries": 199
+    "calls": 128,
+    "triangles": 321854,
+    "scriptMs": 0.26,
+    "textures": 66,
+    "geometries": 166
    },
    "karaso": {
-    "calls": 161,
-    "triangles": 373662,
-    "scriptMs": 0.34,
-    "textures": 54,
-    "geometries": 219
+    "calls": 148,
+    "triangles": 375863,
+    "scriptMs": 0.2,
+    "textures": 70,
+    "geometries": 179
    },
    "strip": {
-    "calls": 108,
-    "triangles": 286422,
-    "scriptMs": 0.39,
-    "textures": 54,
-    "geometries": 220
+    "calls": 109,
+    "triangles": 289538,
+    "scriptMs": 0.22,
+    "textures": 70,
+    "geometries": 179
    }
   },
-  "heapMB": 72
+  "heapMB": 64
  },
  "strong": {
-  "downloadMB": 18.1,
+  "downloadMB": 18.22,
   "places": {
    "street": {
-    "calls": 318,
-    "triangles": 1622490,
-    "scriptMs": 0.64,
-    "textures": 54,
-    "geometries": 305
+    "calls": 259,
+    "triangles": 1632572,
+    "scriptMs": 0.6,
+    "textures": 70,
+    "geometries": 258
    },
    "above": {
-    "calls": 285,
-    "triangles": 1297785,
-    "scriptMs": 0.59,
-    "textures": 61,
-    "geometries": 384
+    "calls": 266,
+    "triangles": 1290293,
+    "scriptMs": 0.63,
+    "textures": 77,
+    "geometries": 334
    },
    "karaso": {
-    "calls": 311,
-    "triangles": 1572896,
-    "scriptMs": 0.57,
-    "textures": 61,
-    "geometries": 402
+    "calls": 267,
+    "triangles": 1583881,
+    "scriptMs": 0.8,
+    "textures": 77,
+    "geometries": 345
    },
    "strip": {
-    "calls": 255,
-    "triangles": 1300371,
-    "scriptMs": 0.4,
-    "textures": 61,
-    "geometries": 405
+    "calls": 218,
+    "triangles": 1299937,
+    "scriptMs": 0.37,
+    "textures": 78,
+    "geometries": 348
    }
   },
-  "heapMB": 131
+  "heapMB": 157
  }
 }

@@ -46,14 +46,14 @@ class Mesh:
     """Welded triangles with the values every surface needs."""
 
     def __init__(self, terrain, lift, turned=False):
-        self.T, self.lift, self.turned = terrain, lift, turned
+        self.T, self.lift, self.turned = terrain, lift if callable(lift) else lambda x, y: lift, turned
         self.v, self.keys, self.i = [], {}, []
 
     def point(self, x, y, extra=()):
         k = (round(x, 2), round(y, 2)) + tuple(extra)
         if k not in self.keys:
             self.keys[k] = len(self.v)
-            self.v.append((k[0], k[1], self.T.at(x, y) + self.lift, *self.T.normal(x, y), *extra))
+            self.v.append((k[0], k[1], self.T.at(x, y) + self.lift(x, y), *self.T.normal(x, y), *extra))
         return self.keys[k]
 
     def tri(self, a, b, c, extra=()):
