@@ -119,7 +119,7 @@ async function start() {
   };
   const model = new TownModel3D({
     renderer, camera, far, built, index, quality: q, landmark: town.centre, land,
-    world: (at) => { tiles.around(at.x, -at.z); tiles.step(); camera.getWorldDirection(view.look); show(at, 0); return !tiles.complete; },
+    world: (at) => { tiles.around(at.x, -at.z); tiles.step(8); camera.getWorldDirection(view.look); show(at, 0); return !tiles.complete; },
   });
 
   /** Advance the game by dt seconds and draw it. */
@@ -132,13 +132,13 @@ async function start() {
     if (travel.step()) view.jump();
     hud.travelling(travel.busy);
     // Nobody moves while the ground under them is still loading.
-    const here = ride.driven ? ride.position : me.position, still = travel.busy || (!me.flying && !tiles.under(here.x, -here.z));
-    ride.hold(!tiles.under(ride.position.x, -ride.position.z));
+    const wheels = ride.rigid.translation(), here = ride.driven ? wheels : me.position, still = travel.busy || (!me.flying && !tiles.under(here.x, -here.z));
+    ride.hold(travel.busy || !tiles.under(wheels.x, -wheels.z));
     left = Math.min(left + dt, 0.1);
     while (left >= STEP) {
       left -= STEP;
-      if (still) continue;
-      if (me.flying) me.fly(STEP, a, view.yaw, view.pitch, land.at(me.position.x, me.position.z));
+      if (still) jump = false;
+      else if (me.flying) me.fly(STEP, a, view.yaw, view.pitch, land.at(me.position.x, me.position.z));
       else if (!ride.driven) { me.step(STEP, { ...a, jump }, view.yaw); jump = false; }
       ride.step(STEP, ride.driven ? a : null);
       physics.world.step();
@@ -151,7 +151,7 @@ async function start() {
     near = !ride.driven && me.position.distanceTo(ride.position) < CAR.enter;
     view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
-    tiles.step();
+    tiles.step(travel.busy ? 20 : 0);
     test.pose?.(camera, view.look);
     show(at, dt);
     hud.where(where());

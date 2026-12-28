@@ -174,7 +174,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid.pos[1], own, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }

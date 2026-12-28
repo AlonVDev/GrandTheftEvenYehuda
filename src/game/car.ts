@@ -22,6 +22,7 @@ export class Car {
   private readonly from = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private readonly to = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private steer = 0;
+  private held = false;
   private readonly tmp = new THREE.Vector3();
 
   constructor(private readonly physics: Physics, private readonly world: World, readonly model: CarModel, at: THREE.Vector3, heading: number) {
@@ -51,6 +52,7 @@ export class Car {
   get heading() { this.tmp.set(0, 0, 1).applyQuaternion(this.turn); return Math.atan2(this.tmp.x, this.tmp.z); }
 
   step(dt: number, a: Actions | null) {
+    if (this.held) return;
     const v = this.vehicle, speed = v.currentVehicleSpeed(), abs = Math.abs(speed);
     let engine = 0, brake = CAR.rolling, hand = 0;
     if (a) {
@@ -92,7 +94,11 @@ export class Car {
   }
 
   /** A car stands still while the street under it is not loaded. */
-  hold(on: boolean) { if (this.body.isEnabled() === on) this.body.setEnabled(!on); }
+  hold(on: boolean) {
+    if (on === this.held) return;
+    this.held = on; this.body.setGravityScale(on ? 0 : 1, true);
+    if (on) { this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+  }
 
   /** Put on its wheels at another place. */
   place(x: number, y: number, z: number) {

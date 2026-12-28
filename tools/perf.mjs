@@ -10,13 +10,16 @@ const old = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}
 
 async function measure(b, url, size) {
   const g = await open(b, url, size), out = { downloadMB: +(g.bytes() / 1e6).toFixed(2), places: {} };
+  // Playing, so that the small map is drawn too; the look turns a little, or it would keep its last picture.
+  await g.page.evaluate(async () => { const t = window.__test; t.play(); for (let i = 0; i < 200 && !document.querySelector('#mini.model'); i++) { t.frame(1 / 60); await new Promise((r) => setTimeout(r, 50)); } });
   for (const n of used) {
     await pose(g.page, places[n]);
     out.places[n] = await g.page.evaluate(() => {
       const t = window.__test, r = t.renderer, i = r.info;
-      t.frame(1 / 60); const calls = i.render.calls, triangles = i.render.triangles, real = r.render;
+      let calls = 0, triangles = 0; const real = r.render;
+      for (let k = 0; k < t.town.q.map.every; k++) { t.view.yaw += 0.02; t.frame(1 / 60); calls = Math.max(calls, i.render.calls); triangles = Math.max(triangles, i.render.triangles); }
       // The game's own work per frame, without drawing.
-      r.render = () => {}; const t0 = performance.now(); for (let k = 0; k < 60; k++) t.frame(1 / 60); const ms = (performance.now() - t0) / 60; r.render = real;
+      r.render = () => {}; const t0 = performance.now(); for (let k = 0; k < 60; k++) { t.view.yaw += 0.02; t.frame(1 / 60); } const ms = (performance.now() - t0) / 60; r.render = real;
       return { calls, triangles, scriptMs: +ms.toFixed(2), textures: i.memory.textures, geometries: i.memory.geometries };
     });
   }

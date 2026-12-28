@@ -9,9 +9,13 @@ import type { FarTown } from './far.ts';
 import type { Quality } from './quality.ts';
 
 const LOOK = { land: '#f2efe9', cream: '#efe9df', fov: 45, toSun: new THREE.Vector3(-0.45, 1, 0.35).normalize(), mini: { reach: 330, haze: [230, 330] } };
+const QUAD = new THREE.PlaneGeometry(2, 2);
 const CLEAR = new THREE.Color(LOOK.land), BLACK = new THREE.Color(0);
 /** A colour whose numbers are used as they are written. */
 const raw = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
+const MATRIX = new THREE.Matrix4();
+const tile = (i: number, j: number) => (i + 500) * 1000 + j + 500;
+const buffer = (g: THREE.BufferGeometry) => (g.getAttribute('at') as THREE.InterleavedBufferAttribute).data;
 /** Crown: half width and height of each kind in metres, for a tree of size 1. */
 const CROWN = /* glsl */ `vec2(2.3,2.1)`;
 
@@ -23,7 +27,7 @@ attribute vec4 color; varying vec3 vColor; uniform vec3 cream;
 void main(){
   vec4 p = viewMatrix*modelMatrix*vec4(position,1.); vFar = length(p.xyz); vec3 n = normalize(mat3(modelMatrix)*normal);
   #ifdef LINEAR
-  vec3 c = mix(pow(color.rgb,vec3(.45)),cream,.3);
+  vec3 c = mix(pow(color.rgb,vec3(.45)),vec3(.80,.77,.72),.5);
   #else
   vec3 c = color.rgb;
   #endif
@@ -101,14 +105,19 @@ export class TownModel3D implements TownModel {
   private readonly scene = new THREE.Scene();
   private readonly shared = { toSun: { value: LOOK.toSun }, haze: { value: raw(LOOK.land) }, hazeAt: { value: new THREE.Vector2() }, cream: { value: raw(LOOK.cream) } };
   private readonly ground = { ...this.shared, tTown: { value: null as THREE.Texture | null }, tSheet: { value: null as THREE.Texture | null }, town: { value: new THREE.Vector4() }, sheet: { value: new THREE.Vector4() }, have: { value: new THREE.Vector2() } };
-  private readonly houses: { mesh: THREE.Mesh; idx: Uint32Array; ranges: Int32Array }[] = [];
+  private readonly pieces: { mesh: THREE.Mesh; idx: Uint32Array; ranges: Int32Array; shown: string }[] = [];
+  /** All trees, tile after tile; `from` tells where a tile's trees begin and end. The small map draws those in view from a list of its own. */
+  private readonly trees: { all: THREE.Mesh; near: THREE.Mesh; from: Map<number, [number, number]>; shown: string };
   private readonly picture = new THREE.WebGLRenderTarget(4, 4, { samples: 4, generateMipmaps: false });
   private readonly screen = new THREE.Scene();
   private readonly nowhere = new THREE.Camera();
   private readonly frame = new THREE.Vector4();
   private readonly at = new THREE.Vector3();
-  /** Round which place the houses were picked, NaN for all of them. */
-  private readonly chosen = new THREE.Vector2(Infinity, 0);
+  /** Many small things at the Karaso centre, for the big map only. */
+  private readonly fine: THREE.Mesh[] = [];
+  private readonly view = new THREE.Frustum();
+  private readonly box = new THREE.Box3();
+  private readonly inView = new Set<number>();
   private shown = false;
   private saved: { near: number; fov: number } | null = null;
 
@@ -120,36 +129,19 @@ export class TownModel3D implements TownModel {
     this.scene.background = null;
     const make = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, toneMapped: false, ...more });
     const house = make(HOUSE_V, HOUSE_F, this.shared, { defines: { WINDOWS: 1 }, side: THREE.DoubleSide }), land = make(LAND_V, LAND_F, this.ground), tree = make(TREE_V, TREE_F, this.shared), marked = make(HOUSE_V, HOUSE_F, this.shared, { defines: { LINEAR: 1 }, side: THREE.DoubleSide });
-    for (const { geometry: g, from } of far.pieces('far houses')) {
+    for (const [name, material, parts] of [['far houses', house, ['position', 'normal', 'color']], ['far land', land, ['position', 'normal']]] as const) for (const { geometry: g, from } of far.pieces(name)) {
       const own = new THREE.BufferGeometry(), order = new THREE.BufferAttribute(new Uint32Array(from.idx.length), 1);
-      for (const k of ['position', 'normal', 'color']) own.setAttribute(k, g.getAttribute(k));
+      for (const k of parts) own.setAttribute(k, g.getAttribute(k));
       order.setUsage(THREE.DynamicDrawUsage); own.setIndex(order); own.boundingSphere = g.boundingSphere;
-      const mesh = new THREE.Mesh(own, house); this.houses.push({ mesh, idx: from.idx, ranges: from.ranges }); this.scene.add(mesh);
+      const mesh = new THREE.Mesh(own, material); this.pieces.push({ mesh, idx: from.idx, ranges: from.ranges, shown: '' }); this.scene.add(mesh);
     }
-    for (const { geometry: g, from } of far.pieces('far land')) {
-      const own = new THREE.BufferGeometry();
-      for (const k of ['position', 'normal']) own.setAttribute(k, g.getAttribute(k));
-      own.setIndex(new THREE.BufferAttribute(from.idx, 1)); own.boundingSphere = g.boundingSphere;
-      this.scene.add(new THREE.Mesh(own, land));
-    }
-    const quad = new THREE.PlaneGeometry(2, 2);
-    for (const list of built.trees) {
-      const n = list.length / FAR_TREE, at = new Float32Array(n * 4), size = new Float32Array(n * 2), g = new THREE.InstancedBufferGeometry(), box = new THREE.Box3(), v = new THREE.Vector3();
-      for (let i = 0; i < n; i++) {
-        const [x, y, z, , w, h] = list.subarray(i * FAR_TREE, (i + 1) * FAR_TREE);
-        at.set([x, y, z, (Math.abs(x) * 7.3) % 1], i * 4); size.set([w, h], i * 2); box.expandByPoint(v.set(x, y, z));
-      }
-      g.index = quad.index; g.setAttribute('position', quad.getAttribute('position'));
-      g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('size', new THREE.InstancedBufferAttribute(size, 2));
-      g.boundingSphere = box.expandByScalar(9).getBoundingSphere(new THREE.Sphere());
-      this.scene.add(new THREE.Mesh(g, tree));
-    }
+    this.trees = this.forest(built.trees, tree);
     p.landmark.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.geometry.hasAttribute('color') || !/^(slab|paint|wood)/.test(m.name)) return;
-      const copy = new THREE.Mesh(m.geometry, marked); copy.matrixAutoUpdate = false; copy.matrix.copy(m.matrixWorld); this.scene.add(copy);
+      if (!m.isMesh || !m.geometry.hasAttribute('color') || !/^(slab|paint)/.test(m.name)) return;
+      const copy = new THREE.Mesh(m.geometry, marked); copy.matrixAutoUpdate = false; copy.matrix.copy(m.matrixWorld); this.scene.add(copy); if (m.name.startsWith('paint')) this.fine.push(copy);
     });
-    const blit = new THREE.Mesh(quad, make('varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t,v).rgb,1.); }', { t: { value: this.picture.texture } }, { depthTest: false, depthWrite: false }));
+    const blit = new THREE.Mesh(QUAD, make('varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy,0.,1.); }', 'varying vec2 v; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t,v).rgb,1.); }', { t: { value: this.picture.texture } }, { depthTest: false, depthWrite: false }));
     blit.frustumCulled = false; this.screen.add(blit);
   }
 
@@ -163,20 +155,55 @@ export class TownModel3D implements TownModel {
     const t = (u.value = new THREE.CanvasTexture(c)); t.anisotropy = this.p.quality.anisotropy; t.userData = { w: c.width, h: c.height };
   }
 
-  /** Which houses are drawn: those within `reach` metres of a place, or all. */
-  private choose(x: number, z: number, reach: number) {
-    if (reach === Infinity ? Number.isNaN(this.chosen.x) : Math.hypot(x - this.chosen.x, z - this.chosen.y) < 40) return;
-    this.chosen.set(reach === Infinity ? NaN : x, z);
-    const s = this.p.index.size, last = reach === Infinity && !this.p.quality.phone ? WINDOWS : BODY;
-    for (const { mesh, idx, ranges: r } of this.houses) {
-      const out = mesh.geometry.index!; let n = 0;
-      for (let i = 0; i < r.length; i += 5) {
-        const a = r[i] * s, b = r[i + 1] * s, d = Math.hypot(Math.max(a - x, 0, x - a - s), Math.max(b + z, 0, -z - b - s));
-        if (r[i + 2] <= last && (reach === Infinity || d < reach)) { (out.array as Uint32Array).set(idx.subarray(r[i + 3], r[i + 4]), n); n += r[i + 4] - r[i + 3]; }
+  private forest(lists: readonly Float32Array[], material: THREE.Material) {
+    const size = this.p.index.size, tiles = new Map<number, number[][]>(), from = new Map<number, [number, number]>();
+    for (const list of lists) for (let i = 0; i < list.length; i += FAR_TREE) {
+      const [x, y, z, , w, h] = list.subarray(i, i + FAR_TREE), k = tile(Math.floor(x / size), Math.floor(-z / size));
+      let l = tiles.get(k); if (!l) tiles.set(k, (l = []));
+      l.push([x, y, z, (Math.abs(x) * 7.3) % 1, w, h]);
+    }
+    const flat: number[] = [];
+    for (const [k, l] of tiles) { from.set(k, [flat.length, flat.length + l.length * 6]); for (const t of l) flat.push(...t); }
+    const make = (usage: THREE.Usage, data: number[] | number) => {
+      const g = new THREE.InstancedBufferGeometry(), b = new THREE.InstancedInterleavedBuffer(typeof data === 'number' ? new Float32Array(data) : Float32Array.from(data), 6);
+      b.setUsage(usage); g.index = QUAD.index; g.setAttribute('position', QUAD.getAttribute('position'));
+      g.setAttribute('at', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('size', new THREE.InterleavedBufferAttribute(b, 2, 4));
+      const m = new THREE.Mesh(g, material); m.frustumCulled = false; this.scene.add(m); return m;
+    };
+    return { all: make(THREE.StaticDrawUsage, flat), near: make(THREE.DynamicDrawUsage, flat.length), from, shown: '' };
+  }
+
+  /** What is drawn: the tiles a camera sees, with the plain bodies of their houses, or everything. */
+  private choose(camera: THREE.PerspectiveCamera | null) {
+    const s = this.p.index.size, seen = this.inView, last = camera || this.p.quality.phone ? BODY : WINDOWS;
+    if (camera) {
+      const { x, z } = camera.position, reach = Math.ceil(camera.far / s), ci = Math.floor(x / s), cj = Math.floor(-z / s);
+      this.view.setFromProjectionMatrix(MATRIX.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); seen.clear();
+      for (let i = ci - reach; i <= ci + reach; i++) for (let j = cj - reach; j <= cj + reach; j++) {
+        const low = this.land.at((i + 0.5) * s, -(j + 0.5) * s);
+        this.box.min.set(i * s - 6, low - 12, -(j + 1) * s - 6); this.box.max.set((i + 1) * s + 6, low + 32, -j * s + 6);
+        if (this.view.intersectsBox(this.box)) seen.add(tile(i, j));
       }
+    }
+    for (const p of this.pieces) {
+      const { mesh, idx, ranges: r } = p;
+      let shown = '';
+      for (let i = 0; i < r.length; i += 5) shown += r[i + 2] <= last && (!camera || seen.has(tile(r[i], r[i + 1]))) ? '1' : '0';
+      if (shown === p.shown) continue;
+      p.shown = shown;
+      const out = mesh.geometry.index!; let n = 0;
+      for (let i = 0, k = 0; i < r.length; i += 5, k++) if (shown[k] === '1') { (out.array as Uint32Array).set(idx.subarray(r[i + 3], r[i + 4]), n); n += r[i + 4] - r[i + 3]; }
       mesh.visible = n > 0; mesh.geometry.setDrawRange(0, n);
       if (n) { out.clearUpdateRanges(); out.addUpdateRange(0, n); out.needsUpdate = true; }
     }
+    for (const m of this.fine) m.visible = !camera;
+    const t = this.trees, shown = camera ? [...seen].join() : t.shown;
+    t.all.visible = !camera; t.near.visible = !!camera;
+    if (shown === t.shown) return;
+    t.shown = shown;
+    const g = t.near.geometry as THREE.InstancedBufferGeometry, b = buffer(g), all = buffer(t.all.geometry).array as Float32Array; let n = 0;
+    for (const k of seen) { const f = t.from.get(k); if (f) { (b.array as Float32Array).set(all.subarray(f[0], f[1]), n); n += f[1] - f[0]; } }
+    g.instanceCount = n / 6; b.clearUpdateRanges(); b.addUpdateRange(0, n); b.needsUpdate = true;
   }
 
   drawBig(eye: Eye): boolean {
@@ -188,7 +215,7 @@ export class TownModel3D implements TownModel {
       view.look(eye, camera);
       return this.p.world(this.at.set(eye.x, this.land.at(eye.x, eye.y), eye.y));
     }
-    this.leave(); this.choose(0, 0, Infinity);
+    this.leave(); this.choose(null);
     const c = view.camera; c.aspect = view.width / view.height; c.near = Math.max(1, eye.distance * 0.03); c.far = eye.distance * 5 + 4000;
     this.shared.hazeAt.value.set(eye.distance * 2 + 2500, eye.distance * 4 + 4000);
     view.look(eye);
@@ -204,10 +231,10 @@ export class TownModel3D implements TownModel {
     if (w !== this.picture.width || h !== this.picture.height) this.picture.setSize(w, h);
     this.frame.set(frame.left, innerHeight - frame.bottom, frame.width, frame.height); this.shown = true;
     view.width = frame.width; view.height = frame.height;
-    this.choose(eye.x, eye.y, LOOK.mini.reach);
     c.aspect = frame.width / frame.height; c.near = 5; c.far = eye.distance + LOOK.mini.reach;
     this.shared.hazeAt.value.set(eye.distance * 0.5 + LOOK.mini.haze[0], eye.distance * 0.5 + LOOK.mini.haze[1]);
     view.look(eye);
+    this.choose(c);
     this.render(c, this.picture);
   }
 
