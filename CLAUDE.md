@@ -76,7 +76,9 @@
   street and its neighbours.
 - "It looks wrong" is a reason to check, not to change. Compare it with the aerial first,
   and with a photo or a measurement for what the aerial can't show. If it is wrong, correct it to what they show and no further.
-- Models stay loyal to the aerial. You may search the web for photos of places in town and work
+- Alon's and Amit's photos and videos, and Google Street View, may be used to build a more
+  realistic model of a whole house or landmark, inside its outline in the aerial.
+- Models stay loyal to the aerial. You may search the web for other photos of places in town and work
   out where they were taken, but use them only for what the aerial can't show, such as heights
   and walls. Record each one used in data/photos.json.
 - How to correct one: .claude/rules/map-data.md, and .claude/rules/sources.md for photos. Read them first.
@@ -93,7 +95,8 @@
 - Crimes or fights aimed at a real, named business, person or place.
 - Real shop logos. Real shop names on signs are fine, drawn in our own lettering.
 - Secrets or tokens in git, chat or logs.
-- Getting around a login, a block or a site's terms. Stop and report it.
+- Getting around a login, a block or a site's terms. Stop and report it. One exception to
+  the terms, decided by Alon: Google Street View, as .claude/rules/sources.md describes.
 - A source that isn't listed in .claude/rules/sources.md, without a yes first.
 - Raw imagery from any source in git or in the shipped game. Exceptions, for the
   /map page only: GovMap's tiles in public/map/photos/, and photos we may copy in public/map/found/.
