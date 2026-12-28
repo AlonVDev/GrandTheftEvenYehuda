@@ -15,6 +15,7 @@ from built import FLOOR, Built, cover_with
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
 from drape import Mesh, Terrain
 from houseparts import HouseParts
+from scipy.spatial import cKDTree
 from shapely import prepare
 from shapely.geometry import LineString, Point, box
 from tidy import put_door
@@ -30,6 +31,8 @@ CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led":
            "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield",
            **{k: k for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv", "kit_gas", "kit_gset")}}
 POLES = {0: "wood", 1: "concrete", 2: "steel"}
+FLAT = {"manhole", "manhole_sq", "drain_grate"}
+TRUNK = 0.5  # metres from the middle of a trunk to the next thing
 SOIL, PAVING = 4, 5  # classes of the ground cover
 COVERS = {"lawn": 1, "soil": SOIL, "sand": 3, "paved": PAVING}
 TRAFO = (0.48, 6.25)  # how far behind its pole a transformer hangs, and how high
@@ -82,6 +85,7 @@ class Town:
         self.stones = {self.built.roads[r["id"]]: Cells(LineString(r["pts"]).buffer(r["w"] / 2 + 2).intersection(asphalt).difference(others)) for r in roads if r["id"] in self.built.roads}
         self.beds = Cells(union([poly(q) for i in lay["islands"] for q in i.get("bed", [])]))
         self.islands = Cells(union([poly(i["shape"]) for i in lay["islands"]]))
+        self.rounds = Cells(union([poly(i["shape"]) for i in lay["islands"] if i["kind"] == "round"]))
         self.edging = Cells(self.islands.shape.buffer(-0.15).difference(self.beds.shape))
         self.rise = islands.rise([i["dome"] for i in lay["islands"] if "dome" in i])
         self.bodies = Cells(union([poly([b["ring"]]) for b in self.buildings] + [poly([self.karaso["ring"]])]).buffer(0.5))
@@ -97,15 +101,22 @@ class Town:
         parts = HouseParts([b for b in self.buildings if b["id"] not in self.built.replaced], d["wc"]["buildings"], self.T, Cells(union([asphalt, sidewalk])), street, doorstep, self.trees)
         self.house_parts, patios = parts, Cells(union(parts.slabs).buffer(0.25))
         self.places.update(parts.places)
+        self.trees = self.with_room([*parts.slabs, *(s.buffer(0.3) for s in self.built.sails), *(w.buffer(0.4) for w in self.built.noises)], lay["poles"])
         self.built.rest(parts.boxes)
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", street, lambda f: f["pts"][len(f["pts"]) // 2]),
                                    ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", parts.plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
-                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
+                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2]) and not self.edging.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)
                 self.by.setdefault((kind, int(p[0] // self.size), int(p[1] // self.size)), []).append(q)
+
+    def with_room(self, shapes, poles):
+        """Trees whose trunk does not come through a patio, a shade sail, a noise wall or something else that stands there."""
+        things = [q[:2] for k, v in [*self.places.items(), *self.built.props.items()] if k not in FLAT for q in v] + [p[:2] for p in poles]
+        taken, near = Cells(union(shapes)), cKDTree(things)
+        return [t for t in self.trees if near.query(t[:2])[0] > TRUNK and not taken.has(*t[:2])]
 
     def names(self, signs):
         """Boards with street names on their own posts; none on a road or in a house."""
@@ -180,7 +191,7 @@ class Town:
                 x, y = q[:2]
                 if not (x0 <= x < x0 + self.size and y0 <= y < y0 + self.size):
                     continue
-                if CLASSES[k] in ON_PAVING and (self.asphalt.has(x, y) or self.pit.contains(Point(x, y))):
+                if CLASSES[k] in ON_PAVING and (self.asphalt.has(x, y) or self.pit.contains(Point(x, y)) or k == "hoop_rail" and self.rounds.has(x, y)):
                     continue
                 out.setdefault(CLASSES[k], []).append([round(x, 2), round(y, 2), q[2] if k == "kit_gset" else round(self.T.at(x, y) + self.lift(x, y), 2), round(q[3], 3), round(q[4] if len(q) > 4 else 1, 3)])
         for x, y, turn, kind, cable, box_ in self.by.get(("poles", int(x0 // self.size), int(y0 // self.size)), []):

@@ -115,6 +115,20 @@ export class Solid {
     for (let i = 0; i < idx.length; i++) this.idx.push(first + idx[i]);
   }
   pack() { return { pos: new Float32Array(this.pos), idx: new Uint32Array(this.idx) }; }
+  /** The same triangles in pieces of at most `most`, each with only its own corners, so that no single one takes the physics long. */
+  pieces(most: number) {
+    const out: { pos: Float32Array; idx: Uint32Array }[] = [];
+    for (let from = 0; from < this.idx.length; from += most * 3) {
+      const pos: number[] = [], seen = new Map<number, number>();
+      const idx = this.idx.slice(from, from + most * 3).map((k) => {
+        let n = seen.get(k);
+        if (n === undefined) { seen.set(k, (n = seen.size)); pos.push(this.pos[k * 3], this.pos[k * 3 + 1], this.pos[k * 3 + 2]); }
+        return n;
+      });
+      out.push({ pos: new Float32Array(pos), idx: new Uint32Array(idx) });
+    }
+    return out;
+  }
 }
 
 /** Numbers per placed object: x, y, z (Three.js frame), turn, size x y z, rise per metre along x, linear r g b. */

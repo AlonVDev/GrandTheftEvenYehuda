@@ -18,7 +18,10 @@ export class Tiles {
   private failures = 0;
   /** The town round the start is there. */
   private started = false;
-  onTile: (t: BuiltTile) => void = () => {};
+  /** The parts still to do of the tile that is being put into the game. */
+  private parts: (() => void)[] = [];
+  /** Gives back the work of putting the tile into the game, in parts. */
+  onTile: (t: BuiltTile) => (() => void)[] = () => [];
   onDrop: (key: string) => void = () => {};
   private onFar: (f: BuiltFar) => void = () => {};
   /** Loading before the start failed for good. Later failures are only tried again. */
@@ -58,10 +61,17 @@ export class Tiles {
     }
   }
 
-  /** Put at most one finished tile into the game per frame, so no frame gets long. */
-  step() {
-    const t = this.queue.shift();
-    if (t) { this.ready.add(t.key); this.onTile(t); this.started ||= this.complete; }
+  /** One part of a finished tile per frame, so no frame gets long; more as long as `ms` allows. */
+  step(ms = 0) {
+    const until = performance.now() + ms;
+    do {
+      if (!this.parts.length) {
+        const t = this.queue.shift();
+        if (!t) return;
+        this.parts = [...this.onTile(t), () => { this.ready.add(t.key); this.started ||= this.complete; }];
+      }
+      this.parts.shift()!();
+    } while (performance.now() < until);
   }
 
   get complete() { return this.ready.size > 0 && this.ready.size === this.wanted.size; }
