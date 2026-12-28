@@ -14,7 +14,8 @@ paths:
 - Sources in data/sources/ are never edited. Corrections by hand go in data/facts/.
 - Winner per fact: our correction, then measured, photo, GovMap aerial, old data
   (such as OpenStreetMap), rule. Photos count only for what the aerial can't show; for
-  everything it does show (outline, place, roof shape, roads), the aerial beats them. Store the source with every fact. A guess is marked as a guess.
+  everything it does show (outline, place, roof shape, roads), the aerial beats them. Inside
+  that outline, Alon's and Amit's photos and videos and Google Street View may shape the whole model. Store the source with every fact. A guess is marked as a guess.
 - A building's size, height, outline, place, roof and model change only when they are
   wrong against the aerial, a photo or a measurement, never for taste (CLAUDE.md,
   "Buildings stay as they are"). To correct one:

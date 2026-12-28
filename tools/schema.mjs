@@ -62,6 +62,7 @@ export function checkPhotos(list = JSON.parse(readFileSync('data/photos.json', '
     no(!p.used.length, 'say what it was used for');
     no(p.copy && p.from === 'web' && p.licence === 'unknown', 'no copy without a known licence');
     no(p.copy && p.from === 'web' && !p.licenceLink?.startsWith('https://'), 'a copy needs licenceLink');
+    no(p.copy && /google|goo\.gl/.test(p.page ?? ''), 'no copy of a Google Street View picture');
     no(p.copy && !existsSync(`public/map/found/${p.copy}`), `public/map/found/${p.copy} is missing`);
   }
   return out;

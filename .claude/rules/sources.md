@@ -14,9 +14,9 @@ what it adds that the list can't give. Log each one in docs/sources.md and credi
 | Source | Use it for |
 |---|---|
 | GovMap (Survey of Israel) | positions, outlines, roofs, plots, road and sidewalk widths, crossings, trees |
-| Photos and videos by Amit, or by Alon | walls, doors, fences, heights, materials |
+| Photos and videos by Amit, or by Alon | whole models of houses, landmarks and anything else: see "Alon's and Amit's photos and videos" |
 | Photos found online by Claude | only what the aerial can't show: walls, doors, heights, materials. See "Photos found online" |
-| Google Street View | people looking around only: see below |
+| Google Street View | models of houses, landmarks and anything else: see below |
 
 ## Allowed for assets
 Our own work first. Then Poly Haven (textures), MakeHuman (people) and the CMU motion
@@ -37,6 +37,16 @@ a link to the license and a note that we changed the models. Remove or cover mak
   changed names with Amit.
 - Leave behind: GlobalBuildingAtlas heights.
 
+## Alon's and Amit's photos and videos
+- Use them to build realistic models of whole houses, landmarks and everything else in town,
+  not only for small corrections (Alon, 2026-12-28): the shape of the front, floors, balconies,
+  roof edges, windows, doors, materials, colours, yard and fence.
+- The model still fits the building's outline in the aerial. Position, outline and
+  size on the ground come from there, also when a photo seems to show something else.
+- Replacing a plain model with one that is closer to the real building is a correction, so
+  "Buildings stay as they are" in CLAUDE.md allows it. Compare it with the photo, side by side.
+- Record each one used in data/photos.json, as below.
+
 ## Photos found online
 Claude may search the web for photos of places in Even Yehuda, work out where each one
 was taken, and correct houses, landmarks, other models and heights from it (Alon, 2026-12-28).
@@ -45,7 +55,7 @@ was taken, and correct houses, landmarks, other models and heights from it (Alon
   or a tree. Outline, position, size on the ground, roof shape and roads come from the aerial.
   If a photo disagrees with it there, the aerial wins.
 - Look at public pages only, through normal search. No logins, no bulk downloads, no way
-  round a block or a site's terms. Nothing from Google Street View: its own rules are below.
+  round a block or a site's terms. Google Street View has its own rules below.
 - Look for places, not people. Skip photos of people, of the inside of homes, and of
   private albums. Never write down who lives somewhere.
 - Find the place from the picture itself: signs, street names, roof shapes, trees and the
@@ -66,11 +76,20 @@ was taken, and correct houses, landmarks, other models and heights from it (Alon
   can be read. Otherwise `copy` is null and the page shows a link and the credit.
 
 ## Google Street View
-- For looking around only (Alon, 2026-12-25). Alon and Amit may browse it to get to
-  know a place.
-- Nothing from it goes into the game or its data: no screenshots, textures, tracing,
-  measurements or lists of what stands where.
-- Agents don't open it. If a fact is missing, ask Amit for a photo or video.
+- Alon allows it for building models of houses, landmarks and everything else in town, not
+  only for looking around (2026-12-28). He decided this knowing that Google's guidelines forbid
+  creating data from Street View images: this is his decision, not Google's permission.
+- What it is used for, and the outline: the same as Alon's and Amit's own photos. Prefer
+  their photos and videos where both show the place, and check the date of the picture.
+- Work through the town in the order of the /map page's priority list
+  (`tools/photo_rank.py next`), unless Alon or Amit names a place (Alon, 2026-12-28).
+- Look at it as a person does: in the normal viewer, one place at a time. No bulk download, no script
+  that collects pictures, no way round a login, a block or a "not a robot" page: stop and report it.
+- Its pictures are never saved in git, copied to the /map page or used as a texture. The /map page
+  may show Street View live for a clicked tile, only through Google's own embed or a link. In
+  data/photos.json: `from` is "web", `page` is the link to the view, `author` and `licence` are
+  "Google Street View", and `copy` is null.
+- No faces, plates or residents' names.
 
 ## GovMap
 - Alon confirmed on 2026-12-25 that this game has permission.
