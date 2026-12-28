@@ -6,7 +6,7 @@ import numpy as np
 import shapely
 from common import Cells, pieces, poly, read, union
 from shapely import affinity, contains_xy, prepare
-from shapely.geometry import MultiPoint, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.strtree import STRtree
 
 SOURCES = ["parks", "mall", "campus", "irus", "yard", "boards"]
@@ -15,6 +15,7 @@ WATER = 0.07   # the pond over its lowest bank
 SINK = 0.13    # White City lays its loose paving 0.19 over the ground, we lay it 0.06
 LOW = 0.35     # a kerb: each piece lies on the ground by itself
 APRON = 3      # gaps of up to twice this between a pavement and a building are paved
+SAIL = 6       # square metres: cloth larger than this is a shade sail
 TOUCH = 0.3    # pieces this close move up or down together
 CREASE = 0.75  # edges sharper than about 40 degrees stay sharp
 GATE_BACK = 9  # metres
@@ -65,7 +66,9 @@ def cover_with(cover, shape, x0, y0, step, cls):
 class Built:
     def __init__(self, T, keep_out, asphalt, houses):
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
-        self.floors(src, keep_out)
+        for q in read("data/fixes/built.json")["shift"]:
+            self.shift(src[SOURCES.index(q["source"])], *q["at"], *q["by"])
+        self.floors(src, keep_out, houses)
         raised = lambda q, x, y, z: round(z + (T.at(x, y) - q["land"] if q.get("land") is not None else 0), 2)
         self.signs = [{**{k: v for k, v in s.items() if k != "land"}, "z": raised(s, s["x"], s["y"], s["z"])} for d in src for s in d.get("signs", [])]
         gates = [self.gate(g, keep_out, asphalt, houses) for d in src for g in d.get("gates", [])]
@@ -80,15 +83,16 @@ class Built:
         self.standing = {k: v for d in src for k, v in d.get("standing", {}).items()}
         self.replaced = {k for d in src for k in d.get("replaces", [])}
         self.boxes, self.shells, self.props, self.block = {}, {}, {}, Polygon()
+        self.sails, self.noises = [], []
         for d in src:
-            self.stand(d.get("boxes", {}), d.get("rigid"))
-            self.stand(d.get("each", {}), each=True)
+            self.stand(d.get("boxes", {}), d.get("rigid"), asphalt)
+            off = self.loose(d.get("each", {}), asphalt, keep_out)
             self.rest([("paint", b[:3] + b[4:]) for b in d.get("roofs", [])])
-            self.noise(d.get("noise", []))
+            self.noise(d.get("noise", []), houses)
             self.rest([q for g in gates for q in g[0]] if "gates" in d else [])
             for q in d.get("sheets", []):
-                self.sheet(q)
-            moved = [self.shell(s, d.get("rigid")) for s in d.get("shells", [])]
+                self.sheet(q, asphalt, off)
+            moved = [self.shell(s, d.get("rigid")) for s in d.get("shells", []) if d.get("rigid") or not asphalt.has(*np.mean(s["v"], 0)[:2])]
             if d.get("rigid"):
                 self.block = union([self.block, *(m[0] for m in moved)])
             for name, items in d.get("props", {}).items():
@@ -97,13 +101,23 @@ class Built:
             for x, y, _, yaw, small in d.get("swings", []):
                 self.props.setdefault("swing_baby" if small else "swing_seat", []).append([x, y, round(T.at(x, y) + FLOOR + 2.24, 2), yaw, 1])
 
-    def floors(self, src, keep_out):
+    def shift(self, d, x, y, r, dx, dy):
+        """Move the shells and boards of one place, and keep their height over the ground."""
+        for s in d["shells"]:
+            if math.dist(np.mean(s["v"], 0)[:2], (x, y)) < r:
+                s["v"] = [[a + dx, b + dy, c] for a, b, c in s["v"]]
+        for s in d["signs"]:
+            if math.dist((s["x"], s["y"]), (x, y)) < r:
+                up = self.T.at(s["x"] + dx, s["y"] + dy) - self.T.at(s["x"], s["y"])
+                s.update(x=s["x"] + dx, y=s["y"] + dy, z=s["z"] + up)
+
+    def floors(self, src, keep_out, houses):
         """What was laid last lies on top; everything below is cut away, so nothing flickers."""
         top, by, self.pond = [], {}, []
         for d in src:
             items = [(f["kind"], f["color"], poly([f["ring"]])) for f in d.get("floors", [])] + [("floor", "#eceae2", poly(r)) for r in d.get("lines", [])]
             for kind, color, p in reversed(items):
-                free = p.difference(union([q for q in top if q.intersects(p)])).difference(keep_out.near(p))
+                free = p.difference(union([q for q in top if q.intersects(p)])).difference(union([keep_out.near(p), houses.near(p)]))
                 top.append(p)
                 if kind == "water":
                     self.pond.append((free, round(min(self.T.at(*c) for c in p.exterior.coords) + WATER, 2)))
@@ -122,15 +136,14 @@ class Built:
     def tile(self, x, y):
         return int(x // 128), int(y // 128)
 
-    def stand(self, by, rigid=False, each=False):
-        """Boxes that touch are one thing and keep their shape; only kerbs follow the ground one by one."""
-        rows = [(s, b) for s, v in by.items() for b in v]
-        low = [b[2] + b[6] - b[3] < LOW for _, b in rows]
+    def stand(self, by, rigid, asphalt):
+        """Boxes that touch are one thing and keep their shape; only kerbs follow the ground one by one, and end at a road."""
+        is_low = lambda b: b[2] + b[6] - b[3] < LOW
+        rows = [(s, b) for s, v in by.items() for b in v if rigid or not (is_low(b) and asphalt.has(b[0], b[1]))]
+        low = [is_low(b) for _, b in rows]
         big = [k for k, q in enumerate(low) if not q]
         gap = [self.T.at(b[0], b[1]) - b[3] for _, b in rows]
-        if each:
-            pass
-        elif rigid:
+        if rigid:
             gap = [0] * len(rows)
         elif big:
             group, mean = together([footprint(rows[k][1]) for k in big]), {}
@@ -138,6 +151,23 @@ class Built:
                 mean.setdefault(g, []).append(gap[k])
             for k, g in zip(big, group):
                 gap[k] = sum(mean[g]) / len(mean[g])
+        self.set_down(rows, gap)
+
+    def loose(self, by, asphalt, paving):
+        """Things that each stand on the ground by themselves. A ring of kerb stones that reaches into a road goes as a whole, and a site fence stops at the pavement. Gives back where a ring was left out."""
+        rows = [(s, b) for s, v in by.items() for b in v]
+        low = [r for r in rows if r[1][6] < LOW]
+        feet = [footprint(b) for _, b in low]
+        rings = {}
+        for r, foot, g in zip(low, feet, together(feet) if low else []):
+            rings.setdefault(g, []).append((r, foot))
+        away = [q for q in rings.values() if any(asphalt.has(*r[1][:2]) for r, _ in q)]
+        gone = {id(r) for q in away for r, _ in q}
+        keep = [r for r in rows if id(r) not in gone and (r[1][6] < LOW or not paving.has(*r[1][:2]))]
+        self.set_down(keep, [self.T.at(b[0], b[1]) - b[3] for _, b in keep])
+        return union([union([f for _, f in q]).convex_hull for q in away])
+
+    def set_down(self, rows, gap):
         for (s, b), up in zip(rows, gap):
             self.boxes.setdefault(self.tile(b[0], b[1]), {}).setdefault(s, []).append([round(b[0], 2), round(b[1], 2), round(b[2] + up, 2), b[4], b[5], b[6], b[7], *b[8:]])
 
@@ -159,8 +189,8 @@ class Built:
         rows += [("paint", [*at(b), round(b[2] + float(self.T.at(*at(b))) - g["land"], 2), *b[4:]]) for b in g["each"] if clear(*at(b), 1.7)]
         return rows, [{**s, "x": at([s["x"], s["y"]])[0], "y": at([s["x"], s["y"]])[1], "z": round(s["z"] + up, 2)} for s in g["signs"]]
 
-    def noise(self, pieces):
-        """A wall against traffic noise: bays of blocks between concrete posts, each level with its highest ground."""
+    def noise(self, pieces, houses):
+        """A wall against traffic noise: bays of blocks between concrete posts, each level with its highest ground. None goes through a house."""
         for k in range(0, len(pieces) - 2, 3):
             a, b = pieces[k], pieces[k + 2]
             if math.dist(pieces[k][2:4], pieces[k + 1][:2]) + math.dist(pieces[k + 1][2:4], b[:2]) > 0.1:
@@ -168,15 +198,21 @@ class Built:
             x, y, l, yaw = (a[0] + b[2]) / 2, (a[1] + b[3]) / 2, math.dist(a[:2], b[2:4]), math.atan2(b[3] - a[1], b[2] - a[0])
             low, high = sorted((self.T.at(*a[:2]), self.T.at(*b[2:4])))
             row = lambda px, py, foot, length, thick, top, color: [round(px, 2), round(py, 2), round(foot, 2), round(length, 2), thick, round(top - foot, 2), round(yaw, 3), color]
+            bay = LineString([a[:2], b[2:4]])
+            if houses.near(bay).intersects(bay):
+                continue
+            self.noises.append(bay)
             self.rest([("stone", row(x, y, low - 0.4, l + 0.05, 0.22, high + a[4] - 0.4, NOISE[0])), ("paint", row(*a[:2], low - 0.4, 0.32, 0.32, high + a[4] - 0.25, NOISE[1]))])
 
-    def sheet(self, s):
-        """Loose paving follows our ground; where White City raises it on a terrace it keeps its height, with a soft change between."""
+    def sheet(self, s, asphalt, off):
+        """Loose paving ends at a road and follows our ground; where White City raises it on a terrace it keeps its height, with a soft change between."""
         v = np.array(s["v"], float)
         near = np.clip(1 - (v[:, 2] - v[:, 3] - 0.37) / 0.5, 0, 1)
         v[:, 2] += near * (np.array([self.T.at(x, y) for x, y in v[:, :2]]) - v[:, 3]) - SINK
         tris = v[np.array(s["idx"]).reshape(-1, 3)][:, :, :3]
         mid = tris.mean(1)
+        stay = [k for k, m in enumerate(mid) if not asphalt.has(*m[:2]) and not off.covers(Point(m[:2]))]
+        tris, mid = tris[stay], mid[stay]
         at = [self.tile(x, y) for x, y in mid[:, :2]]
         for t in sorted(set(at)):
             self.shells.setdefault((*t, s["surface"]), []).append((tris[[k for k, q in enumerate(at) if q == t]], rgb(s["color"])))
@@ -189,7 +225,10 @@ class Built:
         x, y = v[:, 0].mean(), v[:, 1].mean()
         for surface, color, idx in s["parts"]:
             self.shells.setdefault((*self.tile(x, y), surface), []).append((v[np.array(idx).reshape(-1, 3)], rgb(color)))
-        return MultiPoint(v[:, :2]).convex_hull, up
+        hull = MultiPoint(v[:, :2]).convex_hull
+        if s["parts"][0][0] == "cloth" and hull.area > SAIL:
+            self.sails.append(hull)
+        return hull, up
 
     def put(self, name, q, moved):
         x, y, z, yaw, size = q[:5]

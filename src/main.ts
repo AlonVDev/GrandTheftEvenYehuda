@@ -27,8 +27,8 @@ import { Hud } from './ui/hud.ts';
 import type { Player } from './ui/minimap.ts';
 import { START_FAILED } from './ui/text.ts';
 
-/** The car waits at the kerb: x, y (data frame) and heading. */
-const PARKED = [810.7, 277.8, -1.91] as const;
+/** The car waits at the kerb: x, y (data frame) and heading, in line with the street so that it can drive straight off. */
+const PARKED = [810.7, 277.8, -1.85] as const;
 const TEST = new URLSearchParams(location.search).has('test');
 const BASE = import.meta.env.BASE_URL;
 
@@ -51,14 +51,14 @@ async function start() {
   const town = new Town(scene, assets, q, index), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, new PlayArea(playArea.ring as XY[]));
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
-  tiles.onTile = (t) => { town.add(t); physics.addTile(t); if (map) map.stale = true; };
+  tiles.onTile = (t) => [() => { town.add(t); if (map) map.stale = true; }, ...physics.addTile(t)];
   tiles.onDrop = (k) => { town.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
   const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
   const far = town.far(await distant, picture);
   physics.mesh(solid.pos, solid.idx);
-  while (!tiles.complete) { tiles.step(); await new Promise((r) => setTimeout(r, 0)); }
+  while (!tiles.complete) { tiles.step(20); await new Promise((r) => setTimeout(r, 0)); }
   physics.world.step();
   const grass = map && new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, index.landmarks[0].street);
 

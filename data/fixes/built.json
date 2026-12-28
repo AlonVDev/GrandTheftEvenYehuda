@@ -1,0 +1,17 @@
+{
+ "note": "Things White City stood where our map has a road, moved to where they belong. at: x, y and radius of what moves; by: metres. The campus gate stands across the brick path, which starts behind the bend of the road.",
+ "shift": [
+  {
+   "source": "campus",
+   "at": [
+    608,
+    1980.8,
+    6
+   ],
+   "by": [
+    0,
+    41.7
+   ]
+  }
+ ]
+}

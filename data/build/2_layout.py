@@ -16,7 +16,9 @@ from shapely.strtree import STRtree
 MOVE_MAX = 4.0  # a longer move needs a look by eye: the house stays and is listed in the report
 GAP = 3.0  # metres between a plot and the pavement that are only a difference between the two maps
 SEEN = {"aerial", "photo", "measured"}
+STREETSIDE = {"lamp_green", "lamp_modern", "lamp_led", "lamp_walk", "sign_stop", "sign_yield", "sign_pole", "crossing_pole", "hydrant", "elec_cabinet"}
 IN_ROAD = {"manhole", "manhole_sq", "drain_grate", "lamp_median"}  # they belong on the asphalt
+CLEAR = 0.3  # metres between the road and the middle of a lamp or sign
 PAVEMENT = 2.2  # metres of pavement beside a street traced from the photo, at least
 HUT = 36  # square metres; anything smaller has one floor
 LANE = 1.6  # metres a house keeps from the middle of a road with traffic
@@ -165,13 +167,13 @@ def set_right(places, moved):
 
 
 def off_tar(things, asphalt, reach=2.5):
-    """Poles on a road step back to its edge, or go when that is far."""
+    """Poles on a road or right at its edge step back from it, or go when that is far."""
     out = []
     for q in things:
         p = Point(q[:2])
-        if asphalt.has(p.x, p.y):
+        if asphalt.tree.query(p, "dwithin", CLEAR).size:
             edge = nearest_points(asphalt.near(p, 2 * reach).buffer(0.35).boundary, p)[0]
-            if edge.distance(p) > reach or asphalt.has(edge.x, edge.y):
+            if edge.distance(p) > reach + CLEAR or asphalt.has(edge.x, edge.y):
                 continue
             q = [round(edge.x, 2), round(edge.y, 2), *q[2:]]
         out.append(q)
@@ -196,7 +198,7 @@ def main():
     seen = {g["id"]: g["ring"] for g in d["gey"]["buildings"]}
     wc = [outline.fit(b, seen[fixes["outline"][str(b["id"])]]) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"]]
     move, report = shifts(wc, d["gey"]["buildings"], tar, {**fixes["move"], **dict.fromkeys(fixes["outline"], (0, 0))})
-    out = extra(d, wc, tar)
+    out = [b for b in extra(d, wc, tar) if b["id"] not in skip]
     for b in wc:
         m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
         q = move_building(b, m[0], m[1])
@@ -242,7 +244,7 @@ def main():
     ruled = union([asphalt, sidewalk, body])
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
-    places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in set_right(d["wc"]["places"], redraw["moved"]).items()}
+    places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else off_tar(v, tar) if k in STREETSIDE else v, shapes, tar, 0.3) for k, v in set_right(d["wc"]["places"], redraw["moved"]).items()}
     trees = beside_houses(d["wc"]["trees"] + read("data/fixes/trees.json")["add"], shapes, tar, 0.6)
     drawn = Cells(union([poly([s["area"]]) for s in redraw["streets"]]))
     aside = lambda v: [t for t in v if not drawn.has(*t[:2])] + off_tar([t for t in v if drawn.has(*t[:2])], tar, 5)
