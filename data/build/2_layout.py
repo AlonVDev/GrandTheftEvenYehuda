@@ -206,7 +206,7 @@ def main():
         m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
         q = move_building(b, m[0], m[1])
         q["posSource"] = m[2]
-        if "annexOf" not in b and q["floors"] > 1 and poly([b["ring"]]).area < HUT:
+        if "annexOf" not in b and q["floors"] > 1 and (poly([b["ring"]]).area < HUT or b["id"] in fixes["low"]):
             q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
         out.append(q)
     for b in out:
