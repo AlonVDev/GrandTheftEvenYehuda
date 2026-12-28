@@ -62,7 +62,8 @@ Tests: `.venv/bin/pytest tools`.
   The same order, with numbers, is on the /map page.
 - `look` puts our streets, islands, crossings, houses, walls and trees over the photo. Correct what is wrong in
   data/fixes/, build the map, look again, and only then add the photo to data/report/photo_done.json.
-- data/fixes/islands.json: small islands in the road, and places where the map has too little asphalt.
+- data/fixes/streets.json: streets, islands and roundabouts drawn from the photo; its note says what each part does.
+  data/fixes/trees.json: trees to remove and to add.
 
 ## map_page.py: data of the /map page
 

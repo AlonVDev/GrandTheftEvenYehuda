@@ -22,7 +22,8 @@ Updated 2026-12-28.
   (data/report/moves.json).
 - Houses in the half of the town with aerial photos were checked by eye: 414 moved, 266 got the outline seen
   in the photo, 21 removed. There too: 226 crossings stand where the photo shows them, 18 roofs and 202
-  trees were corrected (tools/photo_read.py), and the two junctions beside Karaso have their islands (data/fixes/islands.json). Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
+  trees were corrected (tools/photo_read.py), and the street from Karaso to the mall roundabout is redrawn (data/fixes/streets.json). The rest of
+  the photos wait in the order on the /map page (tools/photo_rank.py). Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
   596, 1740, 1817 and 2786, which only Alon or Amit can tell.
 - Known gaps, coming from White City in this order: Hadassim's paths and
   the cemetery, house parts (numbers, seating, pergolas, carports), bins, flags and pylons. Also awnings and the Karaso centre's east stairs (they stop short). The strong

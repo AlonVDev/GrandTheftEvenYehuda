@@ -8,6 +8,7 @@ from shapely.strtree import STRtree
 
 ZEBRA = 1.1        # metres round a crossing without other paint
 BUMP = 1.6         # half length of a speed bump
+DASH, GAP = 2.2, 1.1  # metres of a broken centre line, as in the photo
 ISLAND = 0.3       # metres of clear asphalt round an island
 
 
@@ -19,6 +20,24 @@ def polygon(flat):
 
 def turned(x, y, dx, dy, half_long, half_wide):
     return affinity.translate(affinity.rotate(box(-half_long, -half_wide, half_long, half_wide), math.degrees(math.atan2(dy, dx)), origin=(0, 0)), x, y)
+
+
+def dashed(line, half=0.06):
+    """A broken centre line as single dashes, in the form of the other paint."""
+    l, out = LineString(line), []
+    for k in range(int(l.length // (DASH + GAP))):
+        a, b = (l.interpolate(k * (DASH + GAP) + d) for d in (0, DASH))
+        q = LineString([a, b]).buffer(half, cap_style="flat")
+        out.append([[v for p in q.exterior.coords[:-1] for v in p]])
+    return out
+
+
+def redrawn(paint, streets):
+    """In a street traced from the aerial photo the photo's centre lines replace White City's lines, which follow the old edges."""
+    areas = Cells(union([Polygon(s["area"]) for s in streets]))
+    mine = [d for s in streets for line in s["dashes"] for d in dashed(line)]
+    out = {c: shapes if c == "tar" else [s for s in shapes if not areas.has(*polygon(s).representative_point().coords[0])] for c, shapes in paint.items()}
+    return {**out, "white": out["white"] + mine}
 
 
 def lay(paint, asphalt, islands, crossings, bumps):

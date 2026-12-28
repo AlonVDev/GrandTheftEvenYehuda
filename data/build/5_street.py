@@ -164,7 +164,7 @@ def main():
     stripes, used, lying = crossings(d["wc"]["crossings"], read("data/fixes/crossings.json"), roads, Cells(asphalt.union(small)), Cells(asphalt))
     K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []), [q[2:4] for q in items["bays"] if q[5]]) + island_kerbs(isles, T)
     bumps = paint.fit_bumps(items["bumps"], asphalt, used, shapes)
-    painted, unpainted = paint.lay(items["paint"], asphalt, shapes, lying, bumps)
+    painted, unpainted = paint.lay(paint.redrawn(items["paint"], read("data/fixes/streets.json")["streets"]), asphalt, shapes, lying, bumps)
     sidewalk = sidewalk.union(union([i["shape"] for i in shapes]))
     paving, types, tar, walks = asphalt.union(sidewalk), WallTypes(read("data/in/wc/walls.json")), Cells(asphalt), Cells(sidewalk)
     deep = Cells(sidewalk.buffer(-0.3))
