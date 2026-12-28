@@ -232,7 +232,8 @@ def main():
     move, report = shifts(wc, d["gey"]["buildings"], tar, {**fixes["move"], **dict.fromkeys(fixes["outline"], (0, 0))})
     out = [b for b in extra(d, wc, tar) if b["id"] not in skip]
     for b in wc:
-        m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
+        # an annex goes with its house, unless its own outline was drawn from the photo
+        m = (0, 0, "eye") if str(b["id"]) in fixes["outline"] else move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
         q = move_building(b, m[0], m[1])
         q["posSource"] = m[2]
         n = fixes["floors"].get(str(b["id"]), 1 if poly([b["ring"]]).area < HUT else q["floors"])
@@ -274,7 +275,7 @@ def main():
             kinds = {out[k]["kind"] for k in inside if shapes[k].intersects(part)}
             homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": bool(kinds) and kinds <= HOME})
     more = d["wc"]["details"]
-    go = lambda b: move.get(b.get("annexOf", b["id"]), (0, 0))[:2]
+    go = lambda b: (0, 0) if str(b["id"]) in fixes["outline"] else move.get(b.get("annexOf", b["id"]), (0, 0))[:2]
     ruled = union([asphalt, sidewalk, body])
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))

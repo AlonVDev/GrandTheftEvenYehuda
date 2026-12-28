@@ -28,12 +28,13 @@ Updated 2026-12-28.
 - Next: the gaps below, then the other menus.
 - To look at by eye: 78 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
-- The map is being fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). Landmarks
-  are done, known places well over half. Houses moved, redrawn or removed, and 11 added that were missing
-  (data/fixes/buildings.json, "add": their floors are estimates); streets, junctions, roundabouts, car parks and
-  medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The Karaso centre is at its real size
-  (tools/export/karaso_size.py). Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
-  596, 1740, 1817 and 2786, which only Alon or Amit can tell.
+- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). Every photo saved
+  so far was looked at once: 692 house outlines redrawn, 231 false houses removed (pools, lawns, shade sails, parked
+  things) and 96 added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
+  junctions, roundabouts, car parks and medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The
+  Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 2,152
+  houses and went through every redrawn or added one again. New photos arrive daily until early January.
+  Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
 - Known gaps: awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
