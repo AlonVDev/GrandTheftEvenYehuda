@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-27.
+Updated 2026-12-28.
 
 - Play: https://alonvdev.github.io/GrandTheftEvenYehuda/ (`?fps` shows the frame rate,
   `?quality=desktop`, `strong` or `phone` forces a version, `?lang=en` starts in English).
@@ -16,6 +16,8 @@ Updated 2026-12-27.
 - Next: the other menus.
 - To look at by eye: 251 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
+- Proposed, not applied: 447 houses to move, 285 to get GEY's outline and 17 to remove, from the aerial
+  photo of the half of the town saved so far (tools/photo_check.py, data/report/photo_check.json).
 - Known gaps: the mall's outside, parks and playgrounds, planted medians, awnings, lane lines on Route 4,
   the Karaso centre's east stairs (they stop short). The strong
   version was not run on a real phone or graphics card here.

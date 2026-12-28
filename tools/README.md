@@ -20,6 +20,20 @@ Tests: `.venv/bin/pytest tools`.
 - It starts at the town centre and works outwards. Run only one download at a time.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
 
+## photo_check.py: our map against the aerial photo
+
+    .venv/bin/python data/build/run.py 1_import 2_layout
+    .venv/bin/python tools/photo_check.py run
+    .venv/bin/python tools/photo_check.py look move --shuffle 1 --count 25
+
+- It only reports. The proposal for the houses is data/report/photo_check.json (in git), the
+  rest and the picture sheets are in out/photo_check/ (not in git: they show the photo).
+- Run it again after a new batch of tiles. Decisions made by eye are in
+  data/report/photo_seen.json and win over the script.
+- Checked by eye in samples of 25: "ok" 25 right, "shape" about 23, "move" about 22. Houses
+  marked "look" are not decided. Not to be trusted yet: roads (parked cars and brick
+  pavements fool it) and missing trees (weeds and crops); about a quarter of the pools are wrong.
+
 ## map_page.py: data of the /map page
 
     python3 tools/map_page.py photos <folder with ortho/>   after each day's download
