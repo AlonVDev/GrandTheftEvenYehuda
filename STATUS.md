@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-27.
+Updated 2026-12-28.
 
 - Play: https://alonvdev.github.io/GrandTheftEvenYehuda/ (`?fps` shows the frame rate,
   `?quality=desktop`, `strong` or `phone` forces a version, `?lang=en` starts in English).
@@ -12,7 +12,9 @@ Updated 2026-12-27.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, map data). New photos are added after each night's download. Alon will make the
   repository private once the running work is finished.
-- The look, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
+- Light, sky and clouds are our own; cars and window panes mirror a drawn street, not the real
+  surroundings.
+- The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
 - Next: the other menus.
 - To look at by eye: 251 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).

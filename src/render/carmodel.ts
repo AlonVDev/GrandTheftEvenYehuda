@@ -24,17 +24,17 @@ export class CarModel {
   private static readonly X = new THREE.Vector3(1, 0, 0);
   private static readonly Y = new THREE.Vector3(0, 1, 0);
 
-  constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far') {
+  constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture) {
     const file = gltf.parser.json as { extras?: CarShape; asset?: { extras?: CarShape } };
     this.shape = (file.extras ?? file.asset?.extras)!;
     // Wheels are stored with a radius of one.
     this.size = new THREE.Vector3().setScalar(this.shape.tireR);
     gltf.scene.updateMatrixWorld(true);
-    const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.5, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.05, vertexColors: true, envMapIntensity: 0.4 });
+    const paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, vertexColors: true, envMap, envMapIntensity: 0.85 });
     // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
-    const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.8 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.55, envMapIntensity: 1.6 });
-    const lens = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.35, depthWrite: false });
+    const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.8, envMap });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.6, envMap, envMapIntensity: 1.1 });
+    const lens = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.35, envMap, depthWrite: false });
     const groups = new Map<THREE.Material, THREE.BufferGeometry[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>(), lamps = this.lampMaterial();
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;

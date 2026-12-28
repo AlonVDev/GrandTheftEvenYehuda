@@ -42,6 +42,13 @@ Tests: `.venv/bin/pytest tools`.
 | `npm run perf -- street` | draw calls, triangles, download and frame time beside the saved numbers; `--save` keeps the new ones |
 | `npm run map` | the whole map build, from data/in/ to public/world/, in about two minutes. The result is not in git: run it once after cloning and whenever data/ changed |
 
+## clouds.py: the clouds of the sky
+
+    .venv/bin/python tools/clouds.py
+
+Run it again after moving the sun in src/render/light.ts: the clouds are lit from there. It writes
+public/tex/clouds.webp and clouds_s.webp in half a minute.
+
 ## export/: files taken from the old games
 
 Run once each; the results are in git. Only needed again to change a model.
