@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import playArea from '../data/in/gey/playarea.json';
 import { Car } from './game/car.ts';
 import { ChaseCamera } from './game/camera.ts';
+import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Travel } from './game/travel.ts';
 import { Person } from './game/person.ts';
@@ -68,7 +69,7 @@ async function start() {
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
   scene.add(me.model);
-  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), put(PARKED[0], PARKED[1]), PARKED[2]);
+  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), SPECS.hatch, put(PARKED[0], PARKED[1]), PARKED[2]);
   scene.add(ride.model.group);
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
