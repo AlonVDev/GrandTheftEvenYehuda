@@ -23,7 +23,7 @@ export class Figure {
       const m = o as THREE.SkinnedMesh;
       if (two && (o.name === 'person' || o.name === 'person_far')) o.visible = (o.name === 'person_far') === far;
       if (!m.isMesh) return;
-      m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = !own;
+      m.castShadow = shadow && (own || !/opacity|hair/.test((m.material as THREE.Material).name)); m.receiveShadow = true; m.frustumCulled = !own;
       // Room for every pose, so that nobody off the screen is drawn.
       if (!own) (m as THREE.SkinnedMesh).boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
       const mat = m.material as THREE.MeshStandardMaterial;

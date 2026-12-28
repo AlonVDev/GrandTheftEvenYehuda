@@ -19,7 +19,7 @@ Updated 2026-12-28.
   A tapped square offers Google's Street View of the place. New photos
   are added after each night's download, houses first. Alon will make the
   repository private once the running work is finished.
-- Light, sky and clouds are our own; cars and window panes mirror a drawn street, not the real
+- Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
 - Next: the gaps below, then the other menus.

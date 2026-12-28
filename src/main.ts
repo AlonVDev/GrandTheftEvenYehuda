@@ -18,6 +18,7 @@ import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
 import { LIGHT } from './render/light.ts';
+import { Mirror } from './render/mirror.ts';
 import { Sky, patchSunShadows } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
 import { Town } from './render/town.ts';
@@ -86,6 +87,7 @@ async function start() {
   view.behind(me.heading);
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
   const life = new Life({ scene, physics, world, me, garage, field: town.field, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
+  const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
   const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
   let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0;
@@ -182,9 +184,12 @@ async function start() {
     show(at, dt);
     hud.where(where());
     model.showMini();
+    const drawn = renderer.info.render.calls;
     hud.update(ride.driven, me.flying, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+    // The mirror waits while the small map is drawn: together they are too much for one frame.
+    if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, mirror, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
@@ -204,7 +209,7 @@ async function start() {
   };
   if (!q.phone) void assets.late('cars/leon_in.glb').then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {
-    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.suffix}.glb`)))]);
+    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.joined || q.phone ? '_s' : ''}.glb`)))]);
     life.open(graph.default as unknown as RoadGraph, files);
   };
   void Promise.all([town.extras(), fleet().then(people)]).then(() => { test.extras = true; }, (e) => console.error(e));

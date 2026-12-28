@@ -1,6 +1,7 @@
 // Sky, sun, soft light from the sky and the two shadow maps.
 import * as THREE from 'three';
 import { type FarTown, SHADOW_LAYER } from './far.ts';
+import { MIRROR_LAYER } from './mirror.ts';
 import { LIGHT } from './light.ts';
 import type { Quality } from './quality.ts';
 
@@ -103,6 +104,7 @@ export class Sky {
     fs.camera.left = fs.camera.bottom = -reach; fs.camera.right = fs.camera.top = reach; fs.camera.near = 1; fs.camera.far = 900;
     fs.bias = -0.0006; fs.normalBias = ((reach * 2) / q.shadow.far) * 1.5; fs.radius = 1.6;
     f.layers.enable(SHADOW_LAYER); this.nowhere.layers.set(SHADOW_LAYER); this.nowhere.position.y = 5000; this.nowhere.updateMatrixWorld();
+    for (const o of [this.sun, f, this.dome]) o.layers.enable(MIRROR_LAYER);
     scene.add(this.sun, this.sun.target, f, f.target);
     this.right.set(LIGHT.toSun.z, 0, -LIGHT.toSun.x).normalize();
     this.up.crossVectors(LIGHT.toSun, this.right);
