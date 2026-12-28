@@ -2,7 +2,7 @@
 import type { Tile } from '../schema.gen.ts';
 import ROWS from '../../../data/facts/plants.json' with { type: 'json' };
 import type { Items } from './mesh.ts';
-import { bytes } from './street.ts';
+import { bytes } from './mesh.ts';
 
 export interface PlantRow { kind: string; leaf: number[]; flower: number[]; /** Part of the flowers that is open. */ share: number; /** Cell of the plant picture with the leaves. */ cell: number; /** Usual width and height of a bush; the others are modelled plants. */ bush?: number[]; /** Cell and corners of the flower in the plant picture. */ head?: number[] }
 export const PLANT_ROWS = ROWS as PlantRow[];

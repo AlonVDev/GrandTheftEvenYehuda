@@ -1,8 +1,7 @@
 // The ground and paving that the map build already cut to shape, the kerb stones and the overhead wires.
 import type { Layer, Tile } from '../schema.gen.ts';
-import { type Items, type Meshes, type Packed, Part, type RGB, type Solid, type V3, rgb } from './mesh.ts';
+import { type Items, type Meshes, type Packed, Part, type RGB, type Solid, type V3, bytes, rgb } from './mesh.ts';
 
-export const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const KERB = [rgb('#b9b4a8'), rgb('#9c4a3f'), rgb('#ddd8cc'), rgb('#cda23c'), rgb('#2f5f9e'), rgb('#33342f')];
 const KERB_TOP = 0.165, KERB_WIDTH = 0.16;
 
@@ -10,13 +9,13 @@ const KERB_TOP = 0.165, KERB_WIDTH = 0.16;
 export const PAVING_STYLES = ['herringbone', 'mixed', 'dusty', 'salmon', 'cream', 'yellow', 'deepred'];
 
 /** A flat layer from the map file, in the Three.js frame. `extra` goes in the fourth colour value. */
-export function layer(t: Tile, l: Layer, color: RGB, skirt = 0): { mesh: Packed; pos: Float32Array; idx: Uint32Array } {
+export function layer(t: Tile, l: Layer, color: RGB, skirt = 0, extra = 0): { mesh: Packed; pos: Float32Array; idx: Uint32Array } {
   const p = new Int16Array(bytes(l.pos).buffer), n = new Int8Array(bytes(l.nrm).buffer), raw = bytes(l.idx).buffer;
   const idx = l.wide ? new Uint32Array(raw) : Uint32Array.from(new Uint16Array(raw)), turn = l.turn ? new Int16Array(bytes(l.turn).buffer) : null;
   const part = new Part(), at = (i: number): V3 => [t.x0 + p[i * 3] / 100, t.y0 + p[i * 3 + 1] / 100, p[i * 3 + 2] / 100];
   const count = p.length / 3;
   for (let i = 0; i < count; i++) {
-    const a = turn ? (((turn[i] / 100) % Math.PI) + Math.PI) % Math.PI / Math.PI : 0;
+    const a = turn ? (((turn[i] / 100) % Math.PI) + Math.PI) % Math.PI / Math.PI : extra;
     part.vertex(at(i), [n[i * 3] / 127, n[i * 3 + 1] / 127, n[i * 3 + 2] / 127], color, a);
   }
   for (const i of idx) part.idx.push(i);
@@ -95,6 +94,7 @@ export function bumps(t: Tile, m: Meshes, solid: Solid) {
   if (!t.bumps.length) return;
   const ground = heights(t), { length, height, steps, tooth, gap } = BUMP;
   for (const [x, y, dx, dy, ax, ay, bx, by] of t.bumps) {
+    m.foot = ground(x, y);
     const w = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / w, uy = (by - ay) / w, u0 = (ax - x) * ux + (ay - y) * uy;
     const at = (u: number, v: number, lift = 0): V3 => {
       const px = x + ux * (u0 + u) + dx * (v - length / 2), py = y + uy * (u0 + u) + dy * (v - length / 2);
@@ -126,11 +126,13 @@ function heights(t: Tile): (x: number, y: number) => number {
 }
 
 /** Plates that hang on a post of their own; the map keeps the foot of the post. */
+const TALL = 'sail_mast';
 const SIGNS = new Set(['sign_yield', 'sign_stop']);
 export function props(t: Tile, items: Items) {
   for (const n of t.names) items.put('sign_pole', n.x, n.y, n.z, 0);
   for (const [name, list] of Object.entries(t.props)) for (const [x, y, z, yaw, scale, slope] of list) {
     if (name === 'guard_rail') { items.put(name, x, y, z, yaw, scale, 1, 1, slope); continue; }
+    if (name === TALL) { items.put(name, x, y, z, yaw, 1, scale, 1); continue; }
     if (name === 'sign_round') { items.put('sign_yield', x, y, z + 2.1, yaw); items.put('sign_pole', x, y, z, yaw); }
     if (name === 'crossing_pole') items.put('crossing_sign', x, y, z, yaw);
     items.put(name, x, y, SIGNS.has(name) ? z + 2.1 : z, yaw, scale);

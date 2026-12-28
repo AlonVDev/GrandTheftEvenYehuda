@@ -38,6 +38,7 @@ def main():
             "roads": [r for r in st["roads"] if touches(r["pts"])],
             "asphalt": [p for p in st["asphalt"] if touches(p[0])],
             "sidewalk": [p for p in st["sidewalk"] if touches(p[0])],
+            "dirt": [p for p in st["dirt"] if touches(p[0])],
             "paths": [p for p in st["paths"] if touches(p[0])],
             "crossings": [c for c in read("data/in/wc/marks.json")["crossings"] if inside(c[0], c[1])],
             "items": {**{k: [q for q in v if inside(*first(q)[:2])] for k, v in items.items() if k not in ("note", "paint")}, "paint": {k: [q for q in v if inside(*q[0][:2])] for k, v in items["paint"].items()}},

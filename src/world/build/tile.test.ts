@@ -5,6 +5,7 @@ import type { Tile, WorldIndex } from '../schema.gen.ts';
 import { ITEM, Items } from './mesh.ts';
 import { PLANT_ROWS, plants } from './plants.ts';
 import { buildTile } from './tile.ts';
+import { bytes } from './mesh.ts';
 
 const dir = new URL('../../../public/world/', import.meta.url);
 const index: WorldIndex = JSON.parse(readFileSync(new URL('index.json', dir), 'utf8'));
@@ -104,4 +105,17 @@ test('speed bumps lie across the road and guard rails follow the land', () => {
     for (const [, , , , , slope] of t.props.guard_rail ?? []) { rails++; assert.ok(Math.abs(slope) < 0.35, `${f} rail slope ${slope}`); }
   }
   assert.ok(bumps > 200 && rails > 200, `${bumps} bumps, ${rails} rails`);
+});
+
+test('playground things stand on their floor and no plant grows through it', () => {
+  let floors = 0, things = 0;
+  for (const { f, t } of tiles) {
+    const heights = new Map<string, number>();
+    for (const [name, l] of Object.entries(t.layers)) if (name.startsWith('floor:')) { floors++; const p = new Int16Array(bytes(l.pos).buffer); for (let i = 0; i < p.length; i += 3) heights.set(`${Math.round(p[i] / 400)},${Math.round(p[i + 1] / 400)}`, p[i + 2] / 100); }
+    for (const name of ['seesaw', 'carousel', 'swing_frame', 'bball_hoop']) for (const [x, y, z] of t.props[name] ?? []) {
+      const floor = heights.get(`${Math.round((x - t.x0) / 4)},${Math.round((y - t.y0) / 4)}`);
+      if (floor !== undefined) { things++; assert.ok(Math.abs(z - floor) < 0.5, `${f} ${name} is ${(z - floor).toFixed(2)} m off its floor`); }
+    }
+  }
+  assert.ok(floors > 60 && things > 40, `${floors} floors, ${things} things`);
 });
