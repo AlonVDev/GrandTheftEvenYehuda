@@ -15,6 +15,9 @@ export interface Packed {
   idx: Uint32Array;
 }
 
+/** The numbers of a base64 field of a map file. */
+export const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
 const cache = new Map<string, RGB>();
 /** CSS hex colour to linear RGB. */
 export function rgb(css: string): RGB {
@@ -78,14 +81,14 @@ export class Meshes {
   }
 
   /** An upright box: centre (x, y), bottom and top, half sizes, direction of its long side. */
-  box(s: Surface, x: number, y: number, z0: number, z1: number, hx: number, hy: number, ux: number, uy: number, color: RGB, bottom = false) {
+  box(s: Surface, x: number, y: number, z0: number, z1: number, hx: number, hy: number, ux: number, uy: number, color: RGB, bottom = false, top = color) {
     const at = (u: number, v: number, z: number): V3 => [x + ux * u - uy * v, y + uy * u + ux * v, z];
     const c: [number, number][] = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]];
     for (let i = 0; i < 4; i++) {
       const p = c[i], q = c[(i + 1) % 4];
       this.face(s, [at(p[0], p[1], z0), at(q[0], q[1], z0), at(q[0], q[1], z1), at(p[0], p[1], z1)], color);
     }
-    this.face(s, c.map(([u, v]) => at(u, v, z1)), color, [0, 0, 1]);
+    this.face(s, c.map(([u, v]) => at(u, v, z1)), top, [0, 0, 1]);
     if (bottom) this.face(s, [...c].reverse().map(([u, v]) => at(u, v, z0)), color, [0, 0, -1]);
   }
 }

@@ -86,7 +86,9 @@ vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = t
 col = max(g+(g-vec3(.083,.079,.071))*.05, .012)*vec3(1.84,1.86,1.90)*(1.+(we.r-.5)*.1+big*.16); col *= 1.-.16*smoothstep(.55,.85,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
 bump = (n1.xy-.5)*1.5;`,
   mark: /* glsl */ `
-float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); col = mix(col*(1.+(we.r-.5)*.3), vec3(.09), worn*.65);`,
+float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); 
+// Rubber and court floors carry a mark in the fourth value: fine grain and dust instead of worn paint.
+col = above > 2. ? col*(1.+(rnd(floor(vPlace.xz*90.))-.5)*.3*(1.-smoothstep(.004,.02,px)))*(1.+(we.r-.5)*.22+big*.2) : mix(col*(1.+(we.r-.5)*.3), vec3(.09), worn*.65);`,
   path: /* glsl */ `
 vec2 p = q/.4, c = floor(p), f = fract(p); float h = rnd(c), e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); vec3 a = texture2D(tPlaster,q*1.6+h).rgb;
 col *= mix(vec3(.50,.45,.37),vec3(.40,.37,.32),h)*(1.+(a.b-.5)*.5+(we.r-.5)*.3); col *= mix(.55,1.,smoothstep(.008,.02+px*2.,e)); bump = (a.rg-.5)*.6;`,

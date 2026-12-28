@@ -50,3 +50,5 @@ One line each. Replace a line when it changes; git keeps the history.
   for its steps moves to a lower free place on the same house (session, 2026-12-27).
 - Small models of which few of a kind are in view (window frames, signs, garden plants) are drawn together in one
   call per material, src/render/batch.ts (session, 2026-12-28).
+- Playgrounds, courts and other places White City models piece by piece are one list of floors, boxes and loose
+  shapes per tile (data/build/built.py); their equipment loads after Play (session, 2026-12-28).

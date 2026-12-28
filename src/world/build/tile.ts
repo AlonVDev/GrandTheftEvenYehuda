@@ -1,10 +1,11 @@
 // Turns one map file into meshes, placed objects and solid triangles. Runs in the worker.
+import { blocks, boxes, shells } from './built.ts';
 import type { Shop, StreetName, Tile } from '../schema.gen.ts';
 import { fence, gate } from './fence.ts';
 import { house } from './house.ts';
-import { Items, Meshes, type Packed, type RGB, Solid, type Surface, rgb } from './mesh.ts';
+import { Items, Meshes, type Packed, type RGB, Solid, type Surface, bytes, rgb } from './mesh.ts';
 import { plants } from './plants.ts';
-import { PAVING_STYLES, bumps, bytes, cracks, kerbs, layer, props, wires } from './street.ts';
+import { PAVING_STYLES, bumps, cracks, kerbs, layer, props, wires } from './street.ts';
 
 export interface BuiltTile {
   key: string;
@@ -35,9 +36,9 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   const add = (s: Surface, p: Packed) => { const l = meshes.get(s); if (l) l.push(p); else meshes.set(s, [p]); };
   for (const [name, l] of Object.entries(t.layers)) {
     const [base, style] = name.split(':');
-    const surface = (base === 'paint' ? 'mark' : base) as Surface, k = PAVING_STYLES.indexOf(style ?? '');
+    const surface = (base === 'paint' || base === 'floor' ? 'mark' : base) as Surface, k = PAVING_STYLES.indexOf(style ?? '');
     // The paving shader reads the style from the red channel and the direction from the fourth value.
-    const built = layer(t, l, base === 'paving' ? [(k + 0.5) / PAVING_STYLES.length, 1, 1] : base === 'paint' ? PAINTS[style] : WHITE, base === 'paving' ? 0.3 : base === 'path' ? 0.1 : 0);
+    const built = layer(t, l, base === 'paving' ? [(k + 0.5) / PAVING_STYLES.length, 1, 1] : base === 'paint' ? PAINTS[style] : base === 'floor' ? rgb(style) : WHITE, base === 'paving' ? 0.3 : base === 'path' || base === 'floor' ? 0.1 : 0, base === 'floor' ? 1 : 0);
     add(surface, built.mesh);
     if (base !== 'paint') solid.add(built.pos, built.idx);
   }
@@ -49,6 +50,9 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   plants(t, items);
   cracks(t, m);
   bumps(t, m, solid);
+  boxes(t, m, solid);
+  shells(t, m, solid);
+  blocks(t, solid);
   for (const [x, y, z, yaw, share, slope] of t.props.guard_rail ?? []) {
     const dx = Math.cos(yaw) * RAIL.half * share, dy = Math.sin(yaw) * RAIL.half * share, rise = slope * RAIL.half * share;
     solid.wall(x - dx, y - dy, x + dx, y + dy, RAIL.thick, z - 1, z - rise + RAIL.height, z + rise + RAIL.height);

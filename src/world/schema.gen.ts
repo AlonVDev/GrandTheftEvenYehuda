@@ -48,6 +48,8 @@ export interface Layer {
   idx: string;
   wide: boolean;
   turn?: string;
+  /** Colour of every corner, three bytes */
+  col?: string;
 }
 export interface Building {
   id: number;
@@ -144,6 +146,10 @@ export interface Tile {
   /** Speed bumps: x, y, direction of the street, both ends across it, ground height */
   bumps: Numbers[];
   names: StreetName[];
+  /** By surface: x, y, z of the foot, length, width, height, direction of the length, colour, colour of the top where it differs */
+  boxes: Record<string, (number | string)[][]>;
+  /** Loose shapes by surface; cloth is seen from both sides */
+  shells: Record<string, Layer>;
   shops: Shop[];
 }
 export interface FarHouse {

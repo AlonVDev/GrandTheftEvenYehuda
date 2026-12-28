@@ -21,6 +21,8 @@ WALLS = ["ey_fen3_rail", "ey_fen3_slat", "ey_fen3_mesh", "ey_fen3_post", "door_f
          "ac_unit", "solar_heater", "roof_tank"]
 
 
+PARK = ["play_big0", "play_big1", "play_tower0", "play_tower1", "swing_frame", "swing_seat", "swing_baby", "spring_rider0", "spring_rider1", "rope_net", "seesaw", "sandbox", "carousel",
+        "drink_fountain", "bball_hoop", "goal_big", "goal_mini", "tennis_net", "volley_net", "dog_agility", "sail_mast", "mast_foot", "reeds", "water_tower"]
 POLES = ["pole_wood", "pole_wood_twisted", "pole_concrete", "pole_concrete_twisted", "pole_steel", "pole_steel_twisted"]
 ON_PHONES = ("elec", "water", "hose", "drain", "lamp")
 
@@ -105,6 +107,13 @@ def main():
         c = plants(green, phone)
         details(extra, c, phone)
         ok &= save(c, f"props/extra{end}.glb")
+    # the playgrounds, courts and what else stands in the parks: also after the start
+    park = json.load(open(f"{RAW}/built_raw.json"))["models"]
+    for phone, end in ((False, ""), (True, "_s")):
+        g = Glb()
+        for n in PARK:
+            levels(g, n, park[n], "paint", phone)
+        ok &= save(g, f"props/park{end}.glb")
     T = json.load(open(f"{RAW}/trees_raw.json"))
     # one file per distance: desktops load all three, phones only the farthest
     for lv, name in enumerate(("near", "mid", "far")):

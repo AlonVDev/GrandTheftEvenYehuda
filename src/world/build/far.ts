@@ -5,7 +5,7 @@ import type { FarHouse, FarTown, WorldIndex } from '../schema.gen.ts';
 import { walls } from './house.ts';
 import { Meshes, type Part, type RGB, type V3, rgb } from './mesh.ts';
 import { PARAPET, roof } from './roof.ts';
-import { bytes } from './street.ts';
+import { bytes } from './mesh.ts';
 
 /** What a range of triangles shows; the game leaves the later ones out in the distance. */
 export const BODY = 0, WINDOWS = 1, WALLS = 2;

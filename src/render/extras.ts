@@ -15,12 +15,11 @@ const PLANT_STEPS = [0.14, 0.42, 1], PHONE_PLANT_STEPS = [0, 0.2, 1], JOINED_PLA
 const FLAT_BEDS = /^plant_bed/;
 
 export async function loadExtras(assets: Assets, field: PropField, q: Quality, crack: THREE.MeshStandardMaterial) {
-  const [{ scene }, picture, cracks] = await Promise.all([assets.late(`props/extra${q.suffix}.glb`), assets.latePicture('plants'), assets.latePicture('cracks')]);
+  const [{ scene }, park, picture, cracks] = await Promise.all([assets.late(`props/extra${q.suffix}.glb`), assets.late(`props/park${q.suffix}.glb`), assets.latePicture('plants'), assets.latePicture('cracks')]);
   crack.map = cracks; crack.visible = true; crack.needsUpdate = true;
   const rows = rowTexture(), leaf = plantMaterial(picture, rows, q.phone, false), any = plantMaterial(picture, rows, q.phone, true), body = bodyMaterial(picture, rows), solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-  const models = new Map<string, [number, THREE.Mesh][]>();
-  scene.traverse((o) => { const m = o as THREE.Mesh, k = o.name.match(/^(.*)~(\d)$/); if (m.isMesh && k) models.set(k[1], [...(models.get(k[1]) ?? []), [Number(k[2]), m]]); });
-  for (const [name, list] of models) {
+  playground(field, q, versions(park.scene), solid);
+  for (const [name, list] of versions(scene)) {
     const kind = name.split('_')[0], all = list.sort((a, b) => a[0] - b[0]);
     // One version is enough for the few metres phones show wall parts.
     const pole = q.joined && kind === 'pole' && all.length > 2;
@@ -31,6 +30,23 @@ export async function loadExtras(assets: Assets, field: PropField, q: Quality, c
       geometry: bake(mesh), material: kind === 'bush' ? body : name === 'coat_any' ? any : kind === 'coat' || kind === 'plant' ? leaf : solid,
       to: i === used.length - 1 ? reach : reach * steps[l], shadow: kind === 'pole' || (!q.phone && (kind === 'bush' || kind === 'plant') && !(q.joined && FLAT_BEDS.test(name))),
     }]), kind === 'bush' || name === 'coat_any' ? undefined : kind === 'coat' || kind === 'plant' ? 'plants' : 'parts');
+  }
+}
+
+/** Models named like name~0, name~1: how detailed each version is, with its mesh. */
+function versions(scene: THREE.Object3D) {
+  const models = new Map<string, [number, THREE.Mesh][]>();
+  scene.traverse((o) => { const m = o as THREE.Mesh, k = o.name.match(/^(.*)~(\d)$/); if (m.isMesh && k) models.set(k[1], [...(models.get(k[1]) ?? []), [Number(k[2]), m]]); });
+  return models;
+}
+
+/** Metres at which the equipment of parks and courts is out of sight; the tower and goals are seen from farther away than a drinking fountain. */
+const PLAY_REACH: Record<string, number> = { water: 900, goal: 230, sail: 210, play: 190, swing: 150, bball: 150, rope: 140, volley: 130, tennis: 120, seesaw: 110, carousel: 110, dog: 110, sandbox: 100, spring: 90, reeds: 90, drink: 70, mast: 45 };
+const PLAY_STEPS = [0.2, 0.5, 1];
+function playground(field: PropField, q: Quality, models: ReturnType<typeof versions>, material: THREE.Material) {
+  for (const [name, list] of models) {
+    const all = list.sort((a, b) => a[0] - b[0]), reach = PLAY_REACH[name.split('_')[0]] * (q.phone ? 0.7 : 1);
+    field.define(name, all.map(([l, mesh], i): Level[] => [{ geometry: bake(mesh), material, to: i === all.length - 1 ? reach : reach * PLAY_STEPS[l], shadow: !q.phone && !/^(mast|reeds|sandbox)/.test(name) }]), 'park');
   }
 }
 
