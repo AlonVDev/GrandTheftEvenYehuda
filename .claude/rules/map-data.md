@@ -14,6 +14,16 @@ paths:
 - Sources in data/sources/ are never edited. Corrections by hand go in data/facts/.
 - Winner per fact: our correction, then measured, photo, GovMap aerial, old data
   (such as OpenStreetMap), rule. Store the source with every fact. A guess is marked as a guess.
+- A building's size, height, outline, place, roof and model change only when they are
+  wrong against the aerial, a photo or a measurement, never for taste (CLAUDE.md,
+  "Buildings stay as they are"). To correct one:
+  1. Write down what is wrong, by how much, and what shows it. No proof, no change.
+  2. Change only that building and only that fact, in data/fixes/buildings.json or its
+     file in data/facts/. Never scale a model or a group of buildings to make it fit.
+     Change a build step only when the step itself is the mistake.
+  3. Run `npm run map`, then look at it beside the aerial: walls, doors, shop fronts,
+     pavement and the houses next to it must still meet.
+  4. Put the proof in the commit message, with the old and new size or place.
 - Every shop with a real name goes on the protected list, which gameplay checks so
   that no crime, fight or mission targets it. A test proves it.
 - Each shop has a `major` flag. The map view shows only major shops.
