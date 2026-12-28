@@ -8,6 +8,8 @@ One line each. Replace a line when it changes; git keeps the history.
   still slow after a fix (Alon, 2026-12-25).
 - One session by default, helpers only when asked (Alon, 2026-12-25).
 - Finished work goes straight to main (Alon, 2026-12-25).
+- Amit's sessions open a pull request for each finished piece and merge it themselves once `npm run check` and
+  `npm run smoke` pass. Alon's way of working stays as it is (Amit, 2026-12-28).
 - Every plan is approved before building starts (Alon, 2026-12-25).
 - Automate mechanical work with scripts, to use fewer tokens (Alon, 2026-12-25).
 - Sources for the town: GovMap, and photos and videos by Amit or Alon. Google Street
