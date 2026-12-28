@@ -54,8 +54,7 @@ def carve(asphalt, sidewalk, items, roads, seen):
         low, more, high = DOME
         out.append({"kind": "round", "shape": disc, "bed": c.buffer(min(bed, r - KERB), 24), "dome": [x, y, round(bed, 2), round(min(high, low + bed * more), 2)]})
         taken.append(around)
-    for line in items["medians"]:
-        p = median(line)
+    for p in [*map(Polygon, seen["medians"]), *map(median, items["medians"])]:
         for q in pieces(p.difference(union(taken)) if taken else p, 2):
             asphalt, sidewalk = asphalt.difference(q), sidewalk.difference(q)
             out.append({"kind": "median", "shape": q, "bed": q.buffer(-KERB, join_style=2)})
