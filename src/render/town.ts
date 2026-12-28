@@ -22,7 +22,7 @@ import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
 /** Surfaces that lie on the ground and throw no shadow. */
 const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack']);
 /** Thin parts whose shadows cost phones more than they show. */
-const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood']);
+const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood', 'brick']);
 /** Of these the shadow of a whole tile is one sheet when draws are joined. */
 const SHEETED = new Set<Surface>(['glass', 'shop', 'shutter', 'plaster', 'stone']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;

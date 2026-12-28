@@ -6,16 +6,17 @@ import numpy as np
 import shapely
 from common import Cells, pieces, poly, read, union
 from shapely import affinity, contains_xy, prepare
-from shapely.geometry import MultiPoint, Point, box
+from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.strtree import STRtree
 
-SOURCES = ["parks"]
+SOURCES = ["parks", "mall"]
 FLOOR = 0.055  # how high a playground floor lies over the ground
 WATER = 0.07   # the pond over its lowest bank
 LOW = 0.35     # a kerb: each piece lies on the ground by itself
+APRON = 3      # gaps of up to twice this between a pavement and a building are paved
 TOUCH = 0.3    # pieces this close move up or down together
 CREASE = 0.75  # edges sharper than about 40 degrees stay sharp
-SMOOTH = {"cloth"}
+EDGES = {"cloth": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
 
 
 def b64(a):
@@ -62,10 +63,14 @@ class Built:
     def __init__(self, T, keep_out):
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
         self.floors(src, keep_out)
-        self.boxes, self.shells, self.props = {}, {}, {}
+        self.signs = [s for d in src for s in d.get("signs", [])]
+        self.replaced = {k for d in src for k in d.get("replaces", [])}
+        self.boxes, self.shells, self.props, self.block = {}, {}, {}, Polygon()
         for d in src:
-            self.stand(d.get("boxes", {}))
-            moved = [self.shell(s) for s in d.get("shells", [])]
+            self.stand(d.get("boxes", {}), d.get("rigid"))
+            moved = [self.shell(s, d.get("rigid")) for s in d.get("shells", [])]
+            if d.get("rigid"):
+                self.block = union([self.block, *(m[0] for m in moved)])
             for name, items in d.get("props", {}).items():
                 for q in items:
                     self.put(name, q, moved)
@@ -76,7 +81,7 @@ class Built:
         """What was laid last lies on top; everything below is cut away, so nothing flickers."""
         top, by, self.pond = [], {}, []
         for d in src:
-            items = [(f["kind"], f["color"], poly([f["ring"]])) for f in d["floors"]] + [("floor", "#eceae2", poly(r)) for r in d.get("lines", [])]
+            items = [(f["kind"], f["color"], poly([f["ring"]])) for f in d.get("floors", [])] + [("floor", "#eceae2", poly(r)) for r in d.get("lines", [])]
             for kind, color, p in reversed(items):
                 free = p.difference(union([q for q in top if q.intersects(p)])).difference(keep_out.near(p))
                 top.append(p)
@@ -86,19 +91,26 @@ class Built:
                     by.setdefault(f"{kind}:{color}", []).append(free)
         self.floor, self.all = {k: Cells(union(v)) for k, v in sorted(by.items())}, Cells(union(top))
 
+    def apron(self, sidewalk):
+        """The pavement reaches the wall of a building that stands close to it."""
+        near = sidewalk.intersection(self.block.buffer(9))
+        return union([self.block, near]).buffer(APRON).buffer(-APRON).difference(self.block).buffer(-0.02).buffer(0.02)
+
     def lift(self, x, y):
         return FLOOR if self.all.has(x, y) else 0
 
     def tile(self, x, y):
         return int(x // 128), int(y // 128)
 
-    def stand(self, by):
+    def stand(self, by, rigid=False):
         """Boxes that touch are one thing and keep their shape; only kerbs follow the ground one by one."""
         rows = [(s, b) for s, v in by.items() for b in v]
         low = [b[2] + b[6] - b[3] < LOW for _, b in rows]
         big = [k for k, q in enumerate(low) if not q]
         gap = [self.T.at(b[0], b[1]) - b[3] for _, b in rows]
-        if big:
+        if rigid:
+            gap = [0] * len(rows)
+        elif big:
             group, mean = together([footprint(rows[k][1]) for k in big]), {}
             for k, g in zip(big, group):
                 mean.setdefault(g, []).append(gap[k])
@@ -107,9 +119,10 @@ class Built:
         for (s, b), up in zip(rows, gap):
             self.boxes.setdefault(self.tile(b[0], b[1]), {}).setdefault(s, []).append([round(b[0], 2), round(b[1], 2), round(b[2] + up, 2), b[4], b[5], b[6], b[7], *b[8:]])
 
-    def shell(self, s):
+    def shell(self, s, rigid=False):
         v = np.array(s["v"], float)
         up = float(np.mean([self.T.at(x, y) for x, y, _ in v])) - s["land"]
+        up = 0 if rigid else up
         v[:, 2] += up
         x, y = v[:, 0].mean(), v[:, 1].mean()
         for surface, color, idx in s["parts"]:
@@ -131,18 +144,18 @@ class Built:
         out = {}
         for (a, b, surface), list_ in sorted(self.shells.items()):
             if (a, b) == (ix, iy):
-                out[surface] = pack(list_, x0, y0, surface in SMOOTH)
+                out[surface] = pack(list_, x0, y0, EDGES.get(surface, CREASE))
         for shape, z in self.pond:
             c = shape.centroid
             if self.tile(c.x, c.y) == (ix, iy):
                 t = np.array([[(*p, z) for p in list(q.exterior.coords)[:3]] for q in shapely.constrained_delaunay_triangles(shape).geoms])
                 turn = (t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0]) < 0
                 t[turn] = t[turn][:, ::-1]
-                out["water"] = pack([(t, rgb("#2c3b26"))], x0, y0, False)
+                out["water"] = pack([(t, rgb("#2c3b26"))], x0, y0, CREASE)
         return out
 
 
-def pack(parts, x0, y0, smooth):
+def pack(parts, x0, y0, crease):
     """Loose triangles as shared corners: whole centimetres from the tile corner, normals and colours in bytes."""
     tris = np.concatenate([p[0] for p in parts])
     col = np.concatenate([np.repeat([p[1]], len(p[0]), 0) for p in parts])
@@ -157,7 +170,7 @@ def pack(parts, x0, y0, smooth):
     v, seen, idx = [], {}, []
     for k, t in enumerate(keys):
         for j, p in enumerate(t):
-            near = [m for m in at[tuple(p)] if unit[m] @ unit[k] > (-1 if smooth else CREASE)]
+            near = [m for m in at[tuple(p)] if unit[m] @ unit[k] > crease]
             s = n[near].sum(0)
             s = np.round(s / (math.sqrt(s @ s) or 1) * 127).astype(int)
             row = (*np.round((tris[k, j] - [x0, y0, 0]) * 100).astype(int), *s, *col[k])

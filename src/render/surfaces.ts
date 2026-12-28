@@ -80,6 +80,12 @@ float s = fract(q.y/.045); col *= mix(.72,1.03,smoothstep(.0,.35,s))*(1.+(we.r-.
   hedge: /* glsl */ `
 vec3 l1 = texture2D(tColor,q*1.1).rgb; vec3 l2 = texture2D(tColor,q.yx*.47+.3).rgb; float lf = dot(l1,vec3(.4,.5,.1))*4.5, lg = dot(l2,vec3(.4,.5,.1))*4.;
 col *= mix(.35,1.5,clamp(lf*.6+lg*.4,0.,1.2))*(1.+big*.5); bump = (texture2D(tBump,q*1.1).rg-.5)*2.6;`,
+  // Bricks of 21 x 6 cm in a running bond, each with its own tone.
+  brick: /* glsl */ `
+float row = floor(q.y/.07), bx = q.x/.22+mod(row,2.)*.5, i = floor(bx), h = rnd(vec2(i,row)); vec2 f = vec2(fract(bx)*.22, q.y-row*.07); vec3 a = texture2D(tPlaster,q*2.1+h*3.).rgb;
+float e = min(min(f.x,.22-f.x),min(f.y,.07-f.y)), jt = (1.-smoothstep(.005-px,.005+px,e))*min(1.,.012/max(px,1e-4));
+col *= mix(vec3(.30,.125,.07),vec3(.42,.20,.115),h)*(1.+(a.b-.5)*.6+(we.r-.5)*.25+big*.2); col = mix(col, paint0*vec3(.42,.36,.29), jt*.8);
+bump = (a.rg-.5)*.6;`,
   asphalt: /* glsl */ `
 q = vPlace.xz; vec2 u = q*.3333, u2 = mat2(.8,-.6,.6,.8)*u*.83+vec2(.37,.71); float bl = smoothstep(.38,.62,texture2D(tWear,q*.037).r);
 vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = texture2D(tBump,u).rgb;

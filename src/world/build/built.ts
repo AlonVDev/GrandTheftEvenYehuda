@@ -28,8 +28,8 @@ export function boxes(t: Tile, m: Meshes, solid: Solid) {
 export function shells(t: Tile, m: Meshes, solid: Solid) {
   for (const [name, s] of Object.entries(t.shells)) {
     const p = new Int16Array(bytes(s.pos).buffer), n = new Int8Array(bytes(s.nrm).buffer), c = bytes(s.col ?? ''), raw = bytes(s.idx).buffer, idx = s.wide ? new Uint32Array(raw) : new Uint16Array(raw);
-    const cloth = name === 'cloth', part = m.part(cloth ? 'paint' : name === 'water' ? 'glass' : (name as Surface));
-    for (const side of cloth ? [1, -1] : [1]) {
+    const cloth = name === 'cloth', twice = cloth || name.endsWith('2'), part = m.part(cloth ? 'paint' : name === 'water' ? 'glass' : (name.replace('2', '') as Surface));
+    for (const side of twice ? [1, -1] : [1]) {
       const first = part.pos.length / 3;
       for (let i = 0; i < s.count; i++) {
         const at: V3 = [t.x0 + p[i * 3] / 100, t.y0 + p[i * 3 + 1] / 100, p[i * 3 + 2] / 100], color = [linear(c[i * 3]), linear(c[i * 3 + 1]), linear(c[i * 3 + 2])] as RGB;

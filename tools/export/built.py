@@ -12,7 +12,10 @@ RAW, OUT = "out/export/built_raw.json", "data/in/wc"
 LIMIT_MB = 3.0
 X, Z = lambda x: round(x - 1779.4, 3), lambda z: round(-(z + 5572.2), 3)
 WATER = "?"
-SURFACE = {"det": "paint", "courtS": "paint", "gwP": "plaster", "sail": "cloth"}  # batch in White City -> surface here
+# batch in White City -> surface here ("2": seen from both sides), and the colour its material adds
+SURFACE = {"det": "paint", "courtS": "paint", "gwP": "plaster", "sail": "cloth", "gpath": "path", "roofF": "paint", "k_shop": "glass", "fence": "paint",
+           "m_cr": "paint", "m_det": "paint", "m_tb": "paint", "m_dl": "paint", "m_pk": "paint", "m_fl": "paint", "m_gl": "glass", "m_rl": "glass2", "m_brick": "brick"}
+TINT = {"k_shop": "0a0c0f", "m_gl": "03050d", "m_rl": "36444a", "m_dl": "ffd98a"}
 ELSEWHERE = {"park_bin", "tombstone", "orchard_tree", "trash_bag", "recycling_point", "pylon_hv", "kit_gas", "kit_gset", "bin_240", "bin_walk"}
 
 
@@ -22,13 +25,24 @@ def css(linear):
     return "#" + "".join(f"{round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)):02x}" for c in v)
 
 
+def tint(batch, col):
+    return css(TINT[batch] if batch in TINT and col == "ffffff" else col)
+
+
 def boxes(d, tags):
     """By surface: x, y, height of the foot, height of White City's ground there, length, width, height, direction of the length, colour, colour of the top."""
     out = {}
     for (tag, batch, x, y, z, w, h, dep, ry, col, top), land in zip(d["box"], d["under"]["box"]):
         if tags(tag):
-            out.setdefault(SURFACE[batch], []).append([X(x), Z(z), round(y, 3), round(land, 2), w, dep, h, round(ry, 3), css(col)] + ([css(top)] if top and top != col else []))
+            out.setdefault(SURFACE[batch], []).append([X(x), Z(z), round(y, 3), round(land, 2), w, dep, h, round(ry, 3), tint(batch, col)] + ([css(top)] if top and top != col else []))
     return out
+
+
+def facing(a, b, c, n):
+    """The corners in the order in which the triangle is seen from the side White City says is its front."""
+    u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+    k = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2]
+    return [a, b, c] if k >= 0 else [a, c, b]
 
 
 def shells(d, tags, skip=()):
@@ -39,7 +53,7 @@ def shells(d, tags, skip=()):
             tris.append((SURFACE[batch], css(col), land, [a, b, c]))
     for (tag, batch, a, b, c, e, n, col), land in zip(d["face"], d["under"]["face"]):
         if tags(tag) and batch not in skip:
-            tris += [(SURFACE[batch], css(col), land, [a, b, c]), (SURFACE[batch], css(col), land, [a, c, e])]
+            tris += [(SURFACE[batch], tint(batch, col), land, q) for q in (facing(a, b, c, n), facing(a, c, e, n))]
     key, up = lambda p: tuple(round(v * 50) for v in p), {}
 
     def root(k):
@@ -111,9 +125,30 @@ def parks(d):
             "props": {k: v for k, v in d["places"].items() if k not in ELSEWHERE and v and not k.startswith("swing_s")}, "swings": d["swings"], "boards": [[n, X(x), Z(z), round(y, 2), nx, -nz] for n, x, y, z, nx, nz in d["sign"]]}
 
 
+def sign(name, sub, bg, fg, x, y, z, nx, nz, w, h):
+    return {"name": name, "sub": sub, "category": "sign", "bg": bg, "fg": fg, "x": X(x), "y": Z(z), "z": round(y, 2), "nx": round(nx, 4), "ny": round(-nz, 4), "w": w, "h": h, "major": False, "source": "white-city v191"}
+
+
+def mall_signs(d):
+    """Loose letters along the curved canopy (no board behind them), the cinema's board and the name over the door."""
+    on = [q for q in d["letters"] if 2740 < q[1] < 2820 and -5740 < q[3] < -5660]
+    word = {"ה": ("#3d7bff", 1.37), "ד": ("#3d7bff", 1.37), "ר": ("#3d7bff", 1.37), "י": ("#3d7bff", 1.37), "ם": ("#3d7bff", 1.37), **{c: ("#22e08e", 1.16) for c in "city"}}
+    out = [sign(t, "", "", word[t][0], x, y, z, nx, nz, word[t][1], round(word[t][1] * 1.3, 2)) for t, x, y, z, nx, nz in on if t in word]
+    t, x, y, z, nx, nz = next(q for q in on if q[0] == "לב")
+    out.append(sign("לב", "אבן יהודה", "#d8231d", "#ffffff", x, y - 0.21, z, nx, nz, 2.7, 1.9))
+    (name,), w, h, x, y, z, ry, bg, fg = next(b for b in d["board"] if b[0] == ["קניון ההדרים"])
+    return out + [sign(name, "", bg, fg, x, y, z, 0, -1, w, h)]
+
+
+def mall(d):
+    """The mall stands on its own terrace, so it keeps White City's heights. Pools of light for the night are left out."""
+    tags, street = lambda t: t == "mall", lambda t: t == "mallstreet"
+    return {"note": "The outside of the mall (building 1267), by tools/export/built.py", "replaces": [1267], "rigid": True, "boxes": {k: v + boxes(d, street).get(k, []) for k, v in boxes(d, tags).items()}, "shells": shells(d, tags, {"?"}), "signs": mall_signs(d)}
+
+
 def main():
     d = json.load(open(RAW))
-    ok = write("parks", parks(d))
+    ok = all([write("parks", parks(d)), write("mall", mall(d))])
     sys.exit(0 if ok else 1)
 
 
