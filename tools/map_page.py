@@ -135,6 +135,8 @@ def queue():
 
 
 def town():
+    from photo_rank import packed
+
     """Everything is read from the finished map build, so the page shows what the game shows."""
     built = ROOT / "out" / "map"
     if not (built / "5_street.json").exists() or not (ROOT / "public" / "world" / "index.json").exists():
@@ -164,7 +166,7 @@ def town():
         "crossings": ("dot", dots(street["crossings"])),
         "objects": ("dot", dots(objects)),
     }
-    size = save("town.json", {"border": pack(border), "queue": queue(), "layers": [{"id": k, "kind": kind, "items": items} for k, (kind, items) in layers.items()]})
+    size = save("town.json", {"border": pack(border), "queue": queue(), "rank": packed(), "layers": [{"id": k, "kind": kind, "items": items} for k, (kind, items) in layers.items()]})
     counts = ", ".join(f"{len(items) // (2 if kind == 'dot' else 1)} {k}" for k, (kind, items) in layers.items())
     print(f"PASS town.json {size:.1f} MB: {counts}")
 

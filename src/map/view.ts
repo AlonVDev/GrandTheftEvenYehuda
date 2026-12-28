@@ -1,5 +1,5 @@
 // The drawing: pan, zoom, and only the blocks of each layer that are on the screen.
-import { type Block, type Box, type GameSquares, type Kind, type Photos, blocks, boxOf, meets, trace, type Town, unpack, type Waiting, waiting } from './data.ts';
+import { type Block, type Box, type GameSquares, type Kind, type Photos, type Ranking, blocks, boxOf, meets, ranking, trace, type Town, unpack, type Waiting, waiting } from './data.ts';
 import { tileCorner } from './geo.ts';
 import { Pictures } from './pictures.ts';
 
@@ -18,16 +18,23 @@ const LOOK: Record<string, { fill?: string; line?: string; width?: number; metre
 export const COLOUR: Record<string, string> = { photos: '#2a7fb8', squares: '#ffd84d', ...Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v.line && !v.fill ? v.line : v.fill!.slice(0, 7)])) };
 /** Photos still to come: the sooner, the brighter. */
 export const TURN = ['#f0653a', '#a84f38', '#66413a', '#3b3439'];
+/** Photos to correct the map from: the more important, the stronger. The last one is for finished photos. */
+export const RANK = ['#ffd21f', '#3db8ff', '#b06bd6', '#6f7a86', '#37d67a'];
 const OUTSIDE = '#12181d', INSIDE = '#1f2a2f', MISSING = '#ffffff24', BORDER = '#f0a93b', PICKED = '#ffffff';
 /** Fine layers are left out while a dot or a wall would be smaller than this many pixels per metre. */
 const FINE = 0.12, SMALLEST_DOT = 1.4, OVER_PHOTOS = 0.28, FADE_FROM = 0.5, MAX_SCALE = 24;
+/** A photo's place in the order is written on it from this many pixels. */
+const ROOM = 26;
+/** From this many pixels a photo is there to be looked at, so its colour gets thin. */
+const CLOSE_BY = 70;
 /** When a full drawing takes longer than SLOW ms, moving shows the last one shifted, and the full one follows after REST ms. */
 const SLOW = 20, REST = 140;
 
 export class View {
   readonly waiting: Waiting;
+  readonly ranking: Ranking;
   readonly layers: { id: string; kind: Kind; blocks: Block[] }[];
-  readonly on = new Set(['photos', 'queue', 'sidewalks', 'streets', 'buildings']);
+  readonly on = new Set(['rank', 'photos', 'queue', 'sidewalks', 'streets', 'buildings']);
   picked: { photo: [number, number] | null; square: [number, number] | null } = { photo: null, square: null };
   squares: GameSquares | null = null;
   /** Space the panel covers, in screen pixels: the town is fitted beside it. */
@@ -46,6 +53,7 @@ export class View {
     this.ctx = canvas.getContext('2d')!;
     this.pictures = new Pictures(photos, () => this.redraw());
     this.waiting = waiting(town.queue, photos);
+    this.ranking = ranking(town.rank, photos);
     const ring = unpack(town.border);
     trace(this.border, ring, true);
     this.borderBox = boxOf(ring);
@@ -135,6 +143,7 @@ export class View {
       }
     }
     ctx.restore();
+    if (this.on.has('rank')) this.drawRank(seen, px);
     if (this.on.has('squares') && this.squares) {
       const { size, tiles } = this.squares;
       ctx.fillStyle = COLOUR.squares + '1c'; ctx.strokeStyle = COLOUR.squares; ctx.lineWidth = px;
@@ -151,20 +160,44 @@ export class View {
   }
 
   private drawQueue(seen: Box) {
-    const { ctx, waiting: { group }, photos: { rows } } = this, w = rows[0].length;
-    TURN.forEach((colour, g) => {
-      ctx.fillStyle = colour;
-      ctx.beginPath();
-      for (let j = 0; j < rows.length; j++) for (let i = 0; i < w; i++) {
-        if (group[j * w + i] !== g) continue;
-        let n = 1;
-        while (i + n < w && group[j * w + i + n] === g) n++;
-        const b = this.photoBox(i, j, n);
-        if (meets(b, seen)) ctx.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
-        i += n;
-      }
-      ctx.fill();
+    TURN.forEach((colour, g) => { this.squaresPath(this.waiting.group, g, seen); this.ctx.fillStyle = colour; this.ctx.fill(); });
+  }
+
+  /** Saved photos in the colour of their group, and the place in the order once a square has room for it. */
+  private drawRank(seen: Box, px: number) {
+    const { ctx, ranking: { group, place, done } } = this, w = this.photos.rows[0].length;
+    const shown = group.map((g, i) => (done[i] ? RANK.length - 1 : place[i] >= 0 ? g : -1));
+    const one = this.photoBox(0, 0), wide = (one[2] - one[0]) / px, strength = wide < CLOSE_BY ? '90' : '24';
+    RANK.forEach((colour, g) => { this.squaresPath(shown, g, seen); ctx.fillStyle = colour + strength; ctx.fill(); });
+    if (wide < ROOM) return;
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.font = `700 ${Math.min(18, wide / 3)}px system-ui`;
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000000b0'; ctx.lineWidth = 3;
+    place.forEach((p, i) => {
+      if (p < 0) return;
+      const b = this.photoBox(i % w, Math.floor(i / w));
+      if (!meets(b, seen)) return;
+      ctx.save();
+      ctx.translate((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); ctx.scale(px, -px); // text the right way up: the map's y points north
+      ctx.strokeText(String(p + 1), 0, 0); ctx.fillText(String(p + 1), 0, 0);
+      ctx.restore();
     });
+    ctx.restore();
+  }
+
+  /** The photos of one group as a path, joined along each row. */
+  private squaresPath(group: Int8Array, g: number, seen: Box) {
+    const { ctx, photos: { rows } } = this, w = rows[0].length;
+    ctx.beginPath();
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < w; i++) {
+      if (group[j * w + i] !== g) continue;
+      let n = 1;
+      while (i + n < w && group[j * w + i + n] === g) n++;
+      const b = this.photoBox(i, j, n);
+      if (meets(b, seen)) ctx.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+      i += n;
+    }
   }
 
   private drawPhotos(seen: Box, px: number) {

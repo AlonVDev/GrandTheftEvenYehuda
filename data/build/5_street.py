@@ -48,32 +48,46 @@ def junctions(roads):
     return [k for k, n in ends.items() if n > 2]
 
 
-def crossings(marks, roads, street, asphalt):
-    """Zebra stripes from kerb to kerb, square to the road. street: the asphalt with the islands that a crossing runs over."""
-    out, used = [], []
+def crossings(marks, fixes, roads, street, asphalt):
+    """Zebra stripes from kerb to kerb: the ones seen in the aerial photo where they were seen, White City's marks square to
+    the road. street: the asphalt with the islands that a crossing runs over."""
+    out, used, lying = [], [], []
+    gone = {tuple(g) for g in fixes["gone"]}
+    jobs = [(x, y, a, l / 2 + 1.5) for x, y, a, l in sorted(fixes["seen"], key=lambda q: -q[3])]
     for x, y, *_ in marks:
-        n = roads.near(x, y, DRIVE, 9)
-        if not n or any(math.dist((x, y), u) < 8 for u in used):
+        n = None if (x, y) in gone else roads.near(x, y, DRIVE, 9)
+        if n:
+            c = nearest_points(n[2], Point(x, y))[0]
+            jobs.append((c.x, c.y, n[1] + math.pi / 2, None))
+    for x, y, a, half in jobs:
+        # another mark for the same crossing; two seen ones may meet at a corner
+        if half is None and any(math.dist((x, y), u) < 8 for u in used):
             continue
-        a, c = n[1], nearest_points(n[2], Point(x, y))[0]
-        ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
-        across = LineString([(c.x - vx * 9, c.y - vy * 9), (c.x + vx * 9, c.y + vy * 9)])
-        paved = asphalt.near(across)
+        vx, vy, reach = math.cos(a), math.sin(a), half or 9
+        across = LineString([(x - vx * reach, y - vy * reach), (x + vx * reach, y + vy * reach)])
+        paved = asphalt.near(across, 2)
         across = across.intersection(street.near(across))
-        L = [l for l in lines(across) if LineString(l).distance(c) < 0.2]
+        L = [l for l in lines(across) if LineString(l).distance(Point(x, y)) < (1.5 if half else 0.2)]
         if not L:
             continue
-        s = sorted((p[0] - c.x) * vx + (p[1] - c.y) * vy for p in (L[0][0], L[0][-1]))
-        if not 3 < s[1] - s[0] < 15:
+        s = sorted((p[0] - x) * vx + (p[1] - y) * vy for p in (L[0][0], L[0][-1]))
+        if not (2 if half else 3) < s[1] - s[0] < (20 if half else 15):
             continue
-        used.append((c.x, c.y))
+        m = (x + vx * (s[0] + s[1]) / 2, y + vy * (s[0] + s[1]) / 2)
+        place = LineString([(x + vx * s[0], y + vy * s[0]), (x + vx * s[1], y + vy * s[1])]).buffer(1.5, cap_style="flat")
+        others = [(q, b) for q, b in lying if q.intersects(place)]
+        if any(place.intersection(q).area > (0.2 if abs(math.sin(a - b)) < 0.35 else 0.6) * min(place.area, q.area) for q, b in others):
+            continue
+        used.append(m if half else (x, y))
+        lying.append((place, a))
+        paved = paved.difference(union([q for q, _ in others])) if others else paved
         n_ = int((s[1] - s[0] - 0.4) // (2 * STRIPE))
         t0 = (s[0] + s[1]) / 2 - (n_ * 2 - 1) * STRIPE / 2
         for k in range(n_):
             t = t0 + k * 2 * STRIPE
-            q = [(c.x + ux * u + vx * w, c.y + uy * u + vy * w) for u, w in ((-1.5, t), (1.5, t), (1.5, t + STRIPE), (-1.5, t + STRIPE))]
+            q = [(x + vy * u + vx * w, y - vx * u + vy * w) for u, w in ((-1.5, t), (1.5, t), (1.5, t + STRIPE), (-1.5, t + STRIPE))]
             out.append(poly([q]).intersection(paved))
-    return out, used
+    return out, used, [q for q, _ in lying]
 
 
 def nearest(points):
@@ -147,10 +161,10 @@ def main():
     items, isles = d["wc"]["items"], lay["islands"]
     shapes = [{**i, "shape": poly(i["shape"])} for i in isles]
     small = union([i["shape"] for i in shapes if i["kind"] == "splitter"])
-    stripes, used = crossings(d["wc"]["crossings"], roads, Cells(asphalt.union(small)), Cells(asphalt))
+    stripes, used, lying = crossings(d["wc"]["crossings"], read("data/fixes/crossings.json"), roads, Cells(asphalt.union(small)), Cells(asphalt))
     K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []), [q[2:4] for q in items["bays"] if q[5]]) + island_kerbs(isles, T)
     bumps = paint.fit_bumps(items["bumps"], asphalt, used, shapes)
-    painted, unpainted = paint.lay(items["paint"], asphalt, shapes, used, bumps, roads, DRIVE)
+    painted, unpainted = paint.lay(items["paint"], asphalt, shapes, lying, bumps)
     sidewalk = sidewalk.union(union([i["shape"] for i in shapes]))
     paving, types, tar, walks = asphalt.union(sidewalk), WallTypes(read("data/in/wc/walls.json")), Cells(asphalt), Cells(sidewalk)
     deep = Cells(sidewalk.buffer(-0.3))

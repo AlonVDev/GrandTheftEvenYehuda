@@ -6,6 +6,7 @@ import islands
 import outline
 from apart import apart
 from common import DRIVE, NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
+from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import LineString, Point, box
 from shapely.geometry.polygon import orient
@@ -157,9 +158,11 @@ def main():
     d = step_in("1_import")
     a = d["area"]
     frame = box(a["x0"] - 60, a["y0"] - 60, a["x1"] + 60, a["y1"] + 60)
-    asphalt = union([poly(p) for p in d["wc"]["asphalt"]]).intersection(frame)
-    sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]]).intersection(frame).difference(asphalt)
-    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"])
+    seen = read("data/fixes/islands.json")
+    widened = [poly([r]) for r in seen["road"]]
+    asphalt = union([poly(p) for p in d["wc"]["asphalt"]] + widened).intersection(frame)
+    sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]] + [p.buffer(0.6) for p in widened]).intersection(frame).difference(asphalt)
+    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"], seen["islands"])
     tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
@@ -176,6 +179,11 @@ def main():
         if "annexOf" not in b and q["floors"] > 1 and poly([b["ring"]]).area < HUT:
             q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
         out.append(q)
+    for b in out:
+        if str(b["id"]) in fixes["roof"]:
+            code, color = fixes["roof"][str(b["id"])]
+            b.update(roof=code, roofColor=color or b.get("roofColor"))
+            b.pop("wings", None), b.pop("pits", None)
     stay = {int(k) for k in (*fixes["move"], *fixes["replace"], *fixes["outline"])}
     asphalt, cuts = house_wins(out, stay, tar, d["wc"]["roads"])
     tar = Cells(asphalt)
@@ -209,7 +217,12 @@ def main():
     ruled = union([asphalt, sidewalk, body])
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
+    places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}
+    trees = beside_houses(d["wc"]["trees"], shapes, tar, 0.6)
+    bare = cKDTree(read("data/fixes/trees.json")["remove"])
+    grown = lambda v: [t for t in v if bare.query(t[:2])[0] > 0.1]
+    trees, places = grown(trees), {k: grown(v) if k in ("palm_trunk", "ey_cypress") else v for k, v in places.items()}
     step_out("2_layout", {"islands": islands.store(inner), "plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
-                            "places": {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, tar, 0.6)})
+                            "places": places, "trees": trees})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
     return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {cuts} where the road gave way, {len(again)} set apart, {twice} drawn twice, {len(touching)} still touch, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"

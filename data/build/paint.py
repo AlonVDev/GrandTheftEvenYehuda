@@ -6,7 +6,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.strtree import STRtree
 
-ZEBRA = (2.6, 9)   # half length and half width of the place a crossing keeps free of other paint
+ZEBRA = 1.1        # metres round a crossing without other paint
 BUMP = 1.6         # half length of a speed bump
 ISLAND = 0.3       # metres of clear asphalt round an island
 
@@ -21,9 +21,9 @@ def turned(x, y, dx, dy, half_long, half_wide):
     return affinity.translate(affinity.rotate(box(-half_long, -half_wide, half_long, half_wide), math.degrees(math.atan2(dy, dx)), origin=(0, 0)), x, y)
 
 
-def lay(paint, asphalt, islands, crossings, bumps, roads, drive):
+def lay(paint, asphalt, islands, crossings, bumps):
     """Cut the paint to the asphalt. Lines stop at crossings, bumps and islands; an arrow or a word is left out whole."""
-    keep = [turned(x, y, math.cos(n[1]), math.sin(n[1]), *ZEBRA) for x, y in crossings if (n := roads.near(x, y, drive, 9))]
+    keep = [c.buffer(ZEBRA) for c in crossings]
     keep += [turned(b[0], b[1], b[2], b[3], BUMP, math.dist(b[4:6], b[6:8]) / 2 + 0.3) for b in bumps]
     keep += [i["shape"].buffer(ISLAND) for i in islands]
     tree, tar, out, left = STRtree(keep), Cells(asphalt), {}, {}
