@@ -1,0 +1,35 @@
+// Things that were knocked loose: car doors and bonnets, lamps, signs, bins and benches. They fall and roll for a while, then they are cleared away.
+import type * as Rapier from '@dimforge/rapier3d';
+import * as THREE from 'three';
+import type { Physics } from '../world/physics.ts';
+
+/** Collision group of loose things: wheels don't stand on them. The high half is what a thing is, the low half what it touches. */
+export const LOOSE = 0x0002ffff, NOT_LOOSE = 0xfffffffd;
+const MOST = 18, LIFE = 45;
+interface Piece { body: Rapier.RigidBody; look: THREE.Object3D; middle: THREE.Vector3; t: number }
+
+export class Debris {
+  private readonly pieces: Piece[] = [];
+  private readonly v = new THREE.Vector3();
+  constructor(private readonly physics: Physics, private readonly scene: THREE.Scene) {}
+
+  /** `size` is the box round the thing, `middle` its centre in the thing's own frame, `push` its speed at the start. */
+  add(look: THREE.Object3D, size: THREE.Vector3, middle: THREE.Vector3, mass: number, push: THREE.Vector3, spin: THREE.Vector3) {
+    if (this.pieces.length >= MOST) this.remove(this.pieces[0]);
+    const { R, world } = this.physics, p = this.v.copy(middle).applyQuaternion(look.quaternion).add(look.position);
+    const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation(look.quaternion).setLinvel(push.x, push.y, push.z).setAngvel(spin).setLinearDamping(0.2).setAngularDamping(0.8));
+    world.createCollider(R.ColliderDesc.cuboid(Math.max(0.03, size.x / 2), Math.max(0.03, size.y / 2), Math.max(0.03, size.z / 2)).setMass(mass).setFriction(0.8).setRestitution(0.15).setCollisionGroups(LOOSE), body);
+    this.scene.add(look); this.pieces.push({ body, look, middle: middle.clone(), t: 0 });
+  }
+
+  update(dt: number) {
+    for (let i = this.pieces.length - 1; i >= 0; i--) {
+      const p = this.pieces[i], b = p.body.translation(), r = p.body.rotation();
+      p.t += dt;
+      if (p.t > LIFE || b.y < -20) { this.remove(p); continue; }
+      p.look.quaternion.set(r.x, r.y, r.z, r.w); p.look.position.copy(p.middle).negate().applyQuaternion(p.look.quaternion); p.look.position.x += b.x; p.look.position.y += b.y; p.look.position.z += b.z;
+    }
+  }
+  private remove(p: Piece) { this.pieces.splice(this.pieces.indexOf(p), 1); this.scene.remove(p.look); this.physics.world.removeRigidBody(p.body); }
+  get count() { return this.pieces.length; }
+}

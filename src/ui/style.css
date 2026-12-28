@@ -58,5 +58,6 @@ small { opacity: .75; }
 #touch button { position: absolute; inset-inline-end: calc(1.1rem + env(safe-area-inset-right)); padding: 0 1em; height: 60px; min-width: 60px; border-radius: 30px; background: #0f151a99; color: #fff; border: 2px solid #ffffff73; font-size: .9rem; }
 #jump { bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
 #use, #sink { bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
+#touch #seat { bottom: calc(11rem + env(safe-area-inset-bottom)); }
 #touch #fly { inset-inline-end: calc(7rem + env(safe-area-inset-right)); bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }

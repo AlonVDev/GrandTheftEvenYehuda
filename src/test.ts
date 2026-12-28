@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { Car } from './game/car.ts';
 import type { Garage } from './game/garage.ts';
+import type { Life } from './game/life.ts';
 import type { ChaseCamera } from './game/camera.ts';
 import type { Person } from './game/person.ts';
 import type { Actions } from './input/input.ts';
@@ -13,7 +14,7 @@ import type { Hud } from './ui/hud.ts';
 export interface TestHandles {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   me: Person; ride: Car; garage: Garage; view: ChaseCamera; world: World; town: Town; tiles: Tiles;
-  hud: Hud;
+  hud: Hud; life: Life;
   frame: (dt: number, a?: Partial<Actions>) => void; play: () => void;
 }
 
@@ -25,6 +26,8 @@ export interface TestState extends Partial<TestHandles> {
   paused: boolean;
   /** Fixed camera: position, target (Three.js frame) and field of view. */
   shot: { from: [number, number, number]; to: [number, number, number]; fov: number } | null;
+  /** Press the car button and play on until the player sits, or stands, for good. */
+  use?: () => void;
   pose?: (camera: THREE.PerspectiveCamera, look: THREE.Vector3) => void;
 }
 
@@ -39,6 +42,7 @@ export function installTest(h: TestHandles): TestState {
     if (!s) return;
     camera.position.set(...s.from); camera.fov = s.fov; camera.updateProjectionMatrix(); camera.lookAt(...s.to); camera.getWorldDirection(look);
   };
+  state.use = () => { h.frame(1 / 60, { use: true }); for (let i = 0; i < 1000 && h.life.boarding.busy; i++) h.frame(1 / 60, {}); };
   window.__test = state;
   return state;
 }

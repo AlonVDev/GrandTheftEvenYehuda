@@ -48,13 +48,13 @@ const kerbs = async (places) => {
   const t = window.__test, real = t.renderer.render, out = [];
   t.renderer.render = () => {};
   for (const [x, y, dx, dy] of places) {
-    t.tiles.around(x, y);
+    t.me.place(x, 60, -y); t.tiles.around(x, y); // the town loads round the player, so the player goes first
     for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
     t.frame(1 / 60, {}); // new ground counts from the next step on
     const l = Math.hypot(dx, dy), h = Math.atan2(dx, -dy), b = t.ride.rigid, sx = x - (dx / l) * 6, sy = y - (dy / l) * 6;
     b.setTranslation({ x: sx, y: t.world.ground(sx, 300, -sy, 400) + 0.35, z: -sy }, true); b.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     t.me.place(sx - (dx / l) * 6, t.world.ground(sx - (dx / l) * 6, 300, -sy + (dy / l) * 6, 400) + 0.1, -sy + (dy / l) * 6); t.frame(1 / 60, {});
-    t.ride.driven = true;
+    t.ride.driven = true; t.ride.health = 1; // the run before may have ended in a wall
     for (let i = 0; i < 150; i++) t.frame(1 / 60, { moveY: 1 });
     out.push(+Math.hypot(t.ride.position.x - sx, -t.ride.position.z - sy).toFixed(1));
   }
@@ -97,16 +97,45 @@ const maps = async () => {
 /** The car park south of the Karaso centre: most kinds of car stand there; one of them is entered and driven off. */
 const carPark = async () => {
   const t = window.__test, G = t.garage, wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = t.renderer.render, x = 853, z = -172.5; t.renderer.render = () => {};
-  if (t.ride.driven) t.frame(1 / 60, { use: true });
+  if (t.ride.driven) t.use();
   const ground = () => t.world.ground(x, 200, z, 300);
   for (let i = 0; i < 1500 && !(t.tiles.complete && t.tiles.under(x, -z) && G.live.length > 1 && G.parked.size > 20); i++) { if (i % 60 === 0) t.me.place(x, (ground() ?? 60) + 0.1, z); t.frame(1 / 60); if (i % 3 === 0) await wait(20); }
   const out = { kinds: new Set([...G.parked].map((p) => p.kind)).size }, car = G.live.find((c) => c !== G.current);
   if (car) {
     const p = car.position, side = p.clone().set(1.7, 0.3, 0).applyQuaternion(car.turn); t.me.place(p.x + side.x, p.y + side.y, p.z + side.z); t.frame(1 / 60);
-    t.frame(1 / 60, { use: true }); out.kind = t.ride.kind; out.inside = t.ride.driven && t.ride.kind !== 'leon'; const from = t.ride.position.clone();
+    t.use(); out.kind = t.ride.kind; out.inside = t.ride.driven && t.ride.kind !== 'leon'; const from = t.ride.position.clone();
     let far = 0; for (const moveY of [1, -1]) for (let i = 0; i < 80; i++) { t.frame(1 / 60, { moveY }); far = Math.max(far, t.ride.position.distanceTo(from)); } out.far = far;
-    t.frame(1 / 60, { use: true });
+    t.use();
   }
+  t.renderer.render = real;
+  return out;
+};
+
+/** Others drive and walk about; a driven car is stolen, crashed into a wall of its own and dented, a lamp falls, the driver's own view works. */
+const streets = async () => {
+  const t = window.__test, L = t.life, real = t.renderer.render, wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {}; t.renderer.render = () => {};
+  if (t.ride.driven) t.use();
+  t.life.traffic.most = 4;
+  t.tiles.around(810, 274); t.me.place(815, 70, -281);
+  for (let i = 0; i < 3000 && !(t.tiles.complete && t.tiles.under(815, 281)); i++) { t.tiles.step(); await wait(5); }
+  t.me.place(815, t.world.ground(815, 200, -281, 300) + 0.1, -281);
+  const went = new Map(); let cars = 0, people = 0;
+  for (let i = 0; i < 1500; i++) { t.frame(1 / 60, {}); if (i % 25 === 0) await wait(4); for (const { car } of L.traffic.pilots) went.set(car, (went.get(car) ?? 0) + Math.abs(car.speed) / 60); cars = Math.max(cars, L.traffic.pilots.length); people = Math.max(people, L.crowd.walkers.length); }
+  Object.assign(out, { cars, people, went: Math.max(0, ...went.values()) });
+  // Stolen from its left side, on the crossing of a straight street.
+  L.traffic.most = 0; const V = t.me.position.constructor, h = -1.93, at = new V(806, 0, -272.4); at.y = t.world.ground(at.x, 200, at.z, 300) + 0.05;
+  for (const c of [...t.garage.live]) if (c.position.distanceTo(at) < 25) { c.pilot = null; c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); }
+  const c = t.garage.make('micra', 0x5f7890, at, h); c.pilot = () => ({ moveX: 0, moveY: 0, jumpHeld: true }); c.driver = L.crowd.hire();
+  const p = at.clone().set(1.5, 0, -0.6).applyQuaternion(c.turn).add(at); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z); t.frame(1 / 60, {});
+  t.use(); Object.assign(out, { stolen: t.ride === c && c.driven && !c.pilot, thrown: L.crowd.walkers.some((w) => w.mode !== 'walk') });
+  const { R, world } = L.p.physics, f = new V(0, 0, 1).applyQuaternion(c.turn), wall = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(c.position.x + f.x * 5, c.position.y + 1, c.position.z + f.z * 5).setRotation(c.turn)); world.createCollider(R.ColliderDesc.cuboid(3, 2, 0.2), wall); t.frame(1 / 60, {});
+  c.rigid.setLinvel({ x: f.x * 13, y: 0, z: f.z * 13 }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, {});
+  Object.assign(out, { dents: c.hits.length, deep: Math.max(0, ...c.hits.map((x) => x.depth)), health: c.health }); world.removeRigidBody(wall);
+  t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eye = t.camera.position.distanceTo(c.position); t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
+  // The nearest lamp: the car stands before it and drives into it.
+  let lamp = null, least = 1e9; t.town.field.near({ lamp_green: 1, lamp_modern: 1 }, at.x, at.z, 150, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (d < least) { least = d; lamp = [l[i], l[i + 1], l[i + 2]]; } });
+  if (lamp) { const n = L.debris.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.debris.count - n; }
+  t.use(); out.left = !t.ride.driven && !t.me.busy;
   t.renderer.render = real;
   return out;
 };
@@ -131,9 +160,9 @@ const debug = async () => {
   out.far = Math.hypot(m.position.x - start.x, m.position.z - start.z);
   t.frame(1 / 60, { fly: true }); await settle(); out.landed = [m.flying, gap(m.position)];
   await go(t.ride.position.x, t.ride.position.z);
-  for (let i = 0; i < 3 && !t.ride.driven; i++) { m.place(t.ride.position.x + 2, t.ride.position.y + 0.3, t.ride.position.z); t.frame(1 / 60); t.frame(1 / 60, { use: true }); }
+  for (let i = 0; i < 3 && !t.ride.driven; i++) { m.place(t.ride.position.x + 2, t.ride.position.y + 0.3, t.ride.position.z); t.frame(1 / 60); t.use(); }
   await go(700, 400); out.car = [t.ride.driven, away(t.ride.position, 700, 400), gap(t.ride.position)];
-  t.frame(1 / 60, { use: true });
+  t.use();
   el('#mini').click(); el('[data-switch=debug]').click(); el('[data-do=close]').click();
   t.renderer.render = real;
   return out;
@@ -152,14 +181,15 @@ async function play(b, url, size) {
       // The game is stepped here, not timed, so a slow machine gives the same answer. Only the last step of each part is drawn.
       const real = t.renderer.render; let draws = false;
       t.renderer.render = (...a) => { if (draws) real.apply(t.renderer, a); };
+      t.life.traffic.most = 0; // an empty street for the first part
       const go = (n, a) => { for (let i = 0; i < n; i++) t.frame(1 / 60, a); };
       go(30, {});
       const a = at(t.me); go(120, { moveY: 1 }); const b = at(t.me); go(120, { moveY: 1, run: true }); const c = at(t.me);
       const ground = t.world.ground(c[0], c[1] + 1, c[2], 5);
       const door = { x: t.ride.position.x + 1.3, z: t.ride.position.z + 1.6 };
-      t.me.place(door.x, t.world.ground(door.x, 200, door.z, 300) + 0.05, door.z); go(5, {}); t.frame(1 / 60, { use: true });
+      t.me.place(door.x, t.world.ground(door.x, 200, door.z, 300) + 0.05, door.z); go(5, {}); t.use();
       const inside = t.ride.driven, d = at(t.ride), y0 = t.ride.position.y; go(240, { moveY: 1 }); const e = at(t.ride), speed = t.ride.speed;
-      go(240, { moveY: -1 }); go(30, {}); t.frame(1 / 60, { use: true }); go(10, {});
+      go(240, { moveY: -1 }); go(30, {}); t.use(); go(10, {});
       draws = false; const seen = (0, eval)('(' + check + ')')(); draws = true; go(1, {}); const calls = t.renderer.info.render.calls;
       return { walk: far(a, b), run: far(b, c), gap: ground === null ? 99 : Math.abs(c[1] - ground), inside, drive: far(d, e), speed, drop: Math.abs(e[1] - y0), out: !t.ride.driven, calls, ...seen };
     }, vanished.toString());
@@ -168,11 +198,13 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), life = await page.evaluate(streets);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
+      ['others drive and walk', life.cars > 1 && life.people > 1 && life.went > 25, JSON.stringify(life)], ['a car is stolen, its driver thrown out', life.stolen && life.thrown, JSON.stringify(life)], ['a crash dents the car', life.dents > 0 && life.deep > 0.1 && life.health < 1, JSON.stringify(life)],
+      ["the driver's view", life.eye < 1.8, life.eye], ['a lamp falls', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],

@@ -5,7 +5,7 @@ import type { Actions } from '../input/input.ts';
 import type { Physics } from '../world/physics.ts';
 import { VIEW } from './config.ts';
 
-export interface Chased { heading: number; speed: number; velocity: THREE.Vector3; size: { long: number; high: number } }
+export interface Chased { heading: number; speed: number; velocity: THREE.Vector3; size: { long: number; high: number }; position: THREE.Vector3; turn: THREE.Quaternion; shape: { eye: readonly number[]; bb: readonly number[] } }
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class ChaseCamera {
@@ -25,6 +25,11 @@ export class ChaseCamera {
   private back = 0;
   private lean = 0;
   private faced = 0;
+  /** Out of the driver's eyes; how far the head is turned and bowed. */
+  inside = false;
+  private neck = { yaw: 0, pitch: 0 };
+  private readonly spin = new THREE.Quaternion();
+  private readonly nod = new THREE.Euler(0, 0, 0, 'YXZ');
 
   constructor(readonly camera: THREE.PerspectiveCamera, private readonly physics: Physics) {}
 
@@ -35,6 +40,8 @@ export class ChaseCamera {
   behind(heading: number) { this.yaw = heading + Math.PI; this.fresh = true; }
 
   update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: Chased | null, through = false) {
+    if (car && this.inside) { this.seat(dt, a, car); return; }
+    if (this.camera.near !== VIEW.near) { this.camera.near = VIEW.near; this.camera.updateProjectionMatrix(); this.fresh = true; }
     const v = car ? VIEW.car : VIEW.foot;
     this.yaw -= a.lookX;
     this.pitch = THREE.MathUtils.clamp(this.pitch + a.lookY, -0.45, 1.35);
@@ -55,6 +62,19 @@ export class ChaseCamera {
     this.camera.getWorldDirection(this.look);
     const fov = v.fov + (car ? Math.min(6, Math.abs(car.speed) * 0.16) : 0);
     if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 7); this.camera.updateProjectionMatrix(); }
+  }
+
+  /** The driver's own view: moves with the car, and the head turns as far as a neck can. */
+  private seat(dt: number, a: Actions, car: Chased) {
+    const h = this.neck, S = VIEW.seat, c = this.camera, e = car.shape.eye, roof = car.shape.bb[4];
+    this.idle = a.lookX || a.lookY ? 0 : this.idle + dt;
+    h.yaw = THREE.MathUtils.clamp(h.yaw - a.lookX, -S.yaw, S.yaw); h.pitch = THREE.MathUtils.clamp(h.pitch - a.lookY, S.down, S.up);
+    if (this.idle > 1.6 && Math.abs(car.speed) > 2) { const k = Math.exp(-dt * 3); h.yaw *= k; h.pitch *= k; }
+    if (c.near !== S.near || c.fov !== S.fov) { c.near = S.near; c.fov = S.fov; c.updateProjectionMatrix(); }
+    // The file's point is the crown of the head in a low car, and the eyes in a high one.
+    c.position.set(e[0], roof - e[1] > 0.75 ? e[1] + 0.1 : roof - 0.21, e[2] + 0.02).applyQuaternion(car.turn).add(car.position);
+    c.quaternion.copy(car.turn).multiply(this.spin.setFromEuler(this.nod.set(h.pitch, h.yaw + Math.PI, 0)));
+    c.getWorldDirection(this.look); this.yaw = car.heading + Math.PI + h.yaw; this.pitch = VIEW.car.pitch;
   }
 
   /** The view follows where the car goes rather than where it points, gently at once and firmly when nobody looks around. */
