@@ -4,6 +4,8 @@ out/
 data/raw/
 public/world/
 src/map/data/town.json
+src/map/data/used.json
+src/map/data/used/
 .env*
 __pycache__/
 target/

@@ -2,10 +2,13 @@
 
 Log each source here before using it.
 
+Photos used to correct one place each have a record in data/photos.json instead.
+The /map page shows the first table.
+
+## The town map
+
 | Source | Link | License | Date | Credit in the game |
 |---|---|---|---|---|
-| CARLA simulator car models | https://bitbucket.org/carla-simulator/carla-content | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | taken by White City 2026-12-24 and later | "Cars based on models from the CARLA simulator, CC BY 4.0, modified" |
-| White City's trucks | amitagiv/white-city, tools/models/iltrucks.py | our own work, CC0 | copied 2026-12-28 | none needed |
 | GovMap aerial photo 2026 (`orto2026me`, 0.13 m per pixel), by `tools/govmap_aerial.py` through GovMap's official API | https://www.govmap.gov.il | Permission from the Survey of Israel, confirmed by Alon 2026-12-25; raw tiles stay out of the game and are in git only for the /map page (Alon, 2026-12-27) | photographed 2026-11-11 (as recorded in GEY); first fetched 2026-12-26 | "Aerial photo and map data: Survey of Israel / GovMap" |
 | Photos of places in Even Yehuda found online, and Alon's and Amit's own | one record each in data/photos.json | per photo, in its record | per photo | per photo, on the /map page |
 | White City (Amit), houses, street objects, trees, materials, shop list, ground heights | https://github.com/amitagiv/white-city, commit 491586d (v191); the outline of one house on Irus HaArgaman from f042245 (v193) | our own work; the third-party parts have their own rows here | copied 2026-12-26 and 2026-12-27 | "White City by Amit" |
@@ -13,6 +16,16 @@ Log each source here before using it.
 | OpenStreetMap, only what was already in the two old maps | https://www.openstreetmap.org/copyright | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), also for the map tiles in public/ | as in the old games | "Map data © OpenStreetMap contributors (ODbL)" |
 | Overture Maps, building outlines and shop names already in White City | https://docs.overturemaps.org/attribution/ | ODbL (buildings), CDLA-Permissive-2.0 (places) | as in White City | "Buildings: Overture Maps Foundation" |
 | Ground heights already in White City (AWS terrain tiles) | https://registry.opendata.aws/terrain-tiles/ | per source, see the link | as in White City | listed here |
+| Tree heights already in White City (Meta and WRI canopy height maps, 1 m) | https://registry.opendata.aws/dataforgood-fb-forestsv2/ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | as in White City | "Tree heights: Meta and World Resources Institute, CC BY 4.0" |
+| KartaView street photos, looked at for White City's garden walls, pavements and house colours; no picture is kept here (places: data/in/wc/photo_spots.json) | https://kartaview.org | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | photographed 2017 to 2026, used by White City in December 2026 | listed here and on the /map page |
+| Videos by Amit, looked at for White City's walls, streets, Karaso centre, mall and campus; no picture is kept here (places: data/in/wc/photo_spots.json) | https://github.com/amitagiv/white-city | our own | December 2026 | "White City by Amit" |
+
+## Models, textures and movement
+
+| Source | Link | License | Date | Credit in the game |
+|---|---|---|---|---|
+| CARLA simulator car models | https://bitbucket.org/carla-simulator/carla-content | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | taken by White City 2026-12-24 and later | "Cars based on models from the CARLA simulator, CC BY 4.0, modified" |
+| White City's trucks | amitagiv/white-city, tools/models/iltrucks.py | our own work, CC0 | copied 2026-12-28 | none needed |
 | Poly Haven, roof, wood, shutter textures and plant scans, through White City | https://polyhaven.com | CC0 | as in White City | "Poly Haven (CC0)" |
 | MakeHuman community assets, the walking person, through White City | https://static.makehumancommunity.org | CC0 | as in White City | "MakeHuman community (CC0)" |
 | ICT-FaceKit, the shape of the player's head, through White City v191 | https://github.com/ICT-VGL/ICT-FaceKit | MIT, © 2020 USC Institute for Creative Technologies | 2026-12-27 | "ICT-FaceKit, MIT License" |

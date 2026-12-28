@@ -1,6 +1,6 @@
 // Dated copies of the old maps' data, in our frame. Reads two reference checkouts, never changes them:
 //   node tools/export/old_data.mjs <white-city at 491586d> <GrandEvenYehuda at acd86b3>
-// Writes data/in/wc/{streets,landuse,marks,ground_classes}.json and data/in/gey/*.json.
+// Writes data/in/wc/{streets,landuse,marks,ground_classes,photo_spots}.json and data/in/gey/*.json.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const [wc, gey] = process.argv.slice(2);
@@ -41,3 +41,15 @@ for (const k of ['buildings', 'plots', 'crossings', 'bus_stops']) save(`data/in/
 const area = JSON.parse(readFileSync(`${gey}/data/config/playarea.geojson`, 'utf8')).features[0].properties;
 save('data/in/gey/playarea.json', { ring: area.local_m, decision: area.decision, ring_m: area.ring_m });
 save('data/in/gey/roads_graph.json', JSON.parse(readFileSync(`${gey}/data/chunks/roads_graph.json`, 'utf8')));
+
+// Where the street photos were taken that White City's garden walls and pavements were read from. The photos stay out.
+const town = readFileSync(`${wc}/src/evenyehuda.js`, 'utf8'), list = (n) => new Function(`return ${town.match(new RegExp(`\\b${n}=(\\[\\[.*?\\]\\])`, 's'))[1]}`)();
+const walk = new Function('window', `${readFileSync(`${wc}/src/ext/eywalkl.js`, 'utf8')};return window.__WALKL`)({});
+/** White City's world (after its map shift) to ours, and the way the camera looks in degrees clockwise from north. */
+const spot = (q) => [...pt(q[0] + 1500, q[1] + 4800), Math.round((Math.atan2(q[2], -q[3]) * 180) / Math.PI + 360) % 360];
+save('data/in/wc/photo_spots.json', {
+  note: 'Places and directions (x, y, degrees clockwise from north) of the street photos and video frames that White City read its garden walls and pavements from. No pictures.',
+  kartaview: [...list('KVL'), ...load('eyfacts.js', 'EYKV2')].map(spot),
+  amit_walk: walk.map(spot),
+  amit_bus: list('BUSL').filter((q) => !walk.some((w) => Math.hypot(w[0] - q[0], w[1] - q[1]) < 14)).map(spot),
+});

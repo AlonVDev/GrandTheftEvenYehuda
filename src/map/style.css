@@ -35,6 +35,24 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: start; font
 #lang { padding: .4em 1em; }
 summary { padding: .4em 0; cursor: pointer; }
 #credits { display: grid; gap: 6px; font-size: .8rem; opacity: .85; text-align: left; padding-top: 4px; }
+a { color: var(--sun); overflow-wrap: anywhere; }
+#used { border-top: 1px solid #ffffff2e; padding-top: 6px; font-size: .92rem; }
+#used > summary { font-weight: 700; }
+#used details { padding-inline-start: 6px; }
+#used h3 { font-size: .92rem; margin: 10px 0 2px; }
+#used p { margin-bottom: 6px; }
+#used label, .file p { display: flex; align-items: center; gap: 9px; min-height: 30px; margin: 0; flex: 1; }
+.file p { padding-inline-start: 49px; }
+#used label b, .file b { margin-inline-start: auto; font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; }
+.file { display: flex; align-items: center; gap: 4px; }
+.file a { padding: 6px 8px; text-decoration: none; }
+.photos, .sources { padding: 0; }
+.photos li, .sources li { display: grid; gap: 2px; padding: 8px; border-radius: 9px; }
+.photos li.picked { background: #ffffff1f; }
+.photos img { width: 100%; max-height: 180px; object-fit: cover; border-radius: 7px; }
+.photos button { text-align: start; font-weight: 700; padding: .3em .6em; }
+.sources li + li { border-top: 1px solid #ffffff1f; border-radius: 0; }
+.sources { text-align: left; }
 #zoom { position: fixed; inset-inline-end: auto; right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 6px; }
 [dir=rtl] #zoom { right: auto; left: calc(12px + env(safe-area-inset-left)); }
 #zoom button { width: 44px; height: 44px; font-size: 1.3rem; background: #161d23f2; }
@@ -44,7 +62,7 @@ summary { padding: .4em 0; cursor: pointer; }
   #panel { inset: auto 0 0; width: auto; max-height: 55%; border-radius: 14px 14px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
   #picked { order: -1; }
   #zoom { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
-  label { min-height: 38px; }
+  label, #used label { min-height: 38px; }
   #layers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
   ul { grid-column: 1 / -1; }
 }

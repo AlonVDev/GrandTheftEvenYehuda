@@ -76,6 +76,10 @@ Tests: `.venv/bin/pytest tools`.
   page shows blue squares.
 - `town` packs the finished map of the game (houses, streets, plots, walls, trees, objects) and the
   download queue into town.json. That file is not in git: every publish builds it again.
+- `town` also runs `map_sources.py`, which fills the page's closed section "Images and data the map is made
+  from": every file in data/in, data/fixes and data/facts, the photos in data/photos.json (copies in
+  public/map/found/) and the table "The town map" of docs/sources.md. It fails on a data file it doesn't
+  know: add the file to `FILES` there, and its name in both languages to src/ui/text.used.ts.
 
 ## The game's commands
 

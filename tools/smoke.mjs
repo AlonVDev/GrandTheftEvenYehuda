@@ -183,6 +183,22 @@ async function play(b, url, size) {
   } finally { await g.close(); }
 }
 
+/** "Images and data" on the /map page, with one made-up photo: a tap on its name brings the map there, a switch draws its file. */
+async function usedSection(page) {
+  const picture = () => page.evaluate(() => document.getElementById('map').toDataURL());
+  const closed = await page.evaluate(() => !document.getElementById('used').open && document.querySelectorAll('#used details').length === 0);
+  await page.click('#used > summary');
+  await page.waitForSelector('#used .photos button');
+  await page.click('#used .photos button');
+  await page.waitForTimeout(400);
+  const before = await picture();
+  await page.click('#used details:nth-of-type(2) > summary');
+  await page.check('[name=used_wc_trees]');
+  let drawn = false;
+  for (let i = 0; i < 40 && !drawn; i++) { await page.waitForTimeout(100); drawn = (await picture()) !== before; }
+  return { closed, drawn, ...(await page.evaluate(() => ({ files: document.querySelectorAll('#used .file').length, sources: document.querySelectorAll('#used .sources li').length, picked: !!document.querySelector('#used .photos .picked') }))) };
+}
+
 /** The /map page without the satellite photos, as a public site would serve it, and with them. */
 async function map(b, url) {
   const bad = [];
@@ -192,6 +208,8 @@ async function map(b, url) {
     page.on('pageerror', (e) => errors.push(String(e)));
     const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8Dwn4EIwDiqkL4KAcT9BRHn7jFGAAAAAElFTkSuQmCC', 'base64');
     await page.route('**/map/photos/**', (r) => { asked++; return photos ? r.fulfill({ contentType: 'image/png', body: pixel }) : r.fulfill({ status: 404, body: '' }); });
+    const place = { id: 'test', page: 'https://example.org/', title: 'Test', author: 'unknown', licence: 'unknown', taken: null, at: [1690, -160], heading: 90, sure: 'near', copy: null };
+    await page.route('**/used*.json', async (r) => { const body = await (await r.fetch()).json(); return r.fulfill({ json: body.photos ? { ...body, photos: [place] } : body }); });
     try {
       await page.goto(`${url}map/?lang=he`);
       await page.waitForFunction(() => document.querySelectorAll('#layers input').length > 8 && /\d/.test(document.getElementById('saved').textContent), null, { timeout: 30000 });
@@ -201,7 +219,8 @@ async function map(b, url) {
       const ui = await page.evaluate(() => ({ dir: document.documentElement.dir, facts: document.querySelectorAll('#facts dt').length, failed: !document.getElementById('failed').hidden }));
       await page.click('#lang');
       const en = await page.evaluate(() => document.documentElement.dir + document.querySelector('h1').textContent);
-      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
+      const used = await usedSection(page);
+      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
     } finally { await ctx.close(); }
   }
   console.log(`${bad.length ? 'FAIL' : 'PASS'} map page`);
