@@ -161,6 +161,10 @@ const daylight = () => {
   // The middle of the picture, below the sky, as light 0 to 255.
   const see = () => { t.frame(1 / 60, {}); g.drawImage(t.renderer.domElement, 0, 0, 64, 36); const d = g.getImageData(12, 19, 40, 12).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length * 0.75); };
   const real = t.renderer.render, go = (n, a = {}) => { t.renderer.render = () => {}; for (let i = 0; i < n; i++) t.frame(1 / 60, a); t.renderer.render = real; }, lamps = t.scene.getObjectByName('lamps');
+  // Under a tree: leaves fall where trees are.
+  const f = t.town.field, at = t.me.position, kinds = Object.fromEntries([...f.models.keys()].filter((k) => k.startsWith('tree_')).map((k) => [k, 1])); let best = null;
+  f.near(kinds, at.x, at.z, 60, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (!best || d < best[2]) best = [l[i], l[i + 2], d]; });
+  if (best) t.me.place(best[0] + 1.5, (t.world.ground(best[0] + 1.5, 200, best[1], 300) ?? at.y) + 0.05, best[1]);
   go(400); out.leaves = t.scene.getObjectByName('falling leaves').count; out.day = see(); out.off = lamps.visible;
   t.clock.hour = 20.5; see(); out.night = see(); out.lamps = lamps.visible ? lamps.geometry.drawRange.count : 0;
   go(1, { later: true }); go(400); out.hour = t.clock.hour; t.clock.hour = 9.5; see(); out.again = see();
