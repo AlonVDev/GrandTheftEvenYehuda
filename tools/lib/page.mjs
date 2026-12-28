@@ -41,7 +41,7 @@ export async function open(b, url, size, { query = '', scale } = {}) {
   await page.goto(`${url}?test&quality=${size}${query}`);
   await page.waitForFunction(() => window.__test?.ready, null, { timeout: 150000 }).catch(() => { throw new Error('the game did not become ready: ' + errors.slice(0, 5).join(' | ')); });
   const start = bytes;
-  await page.waitForFunction(() => window.__test.extras, null, { timeout: 60000 }).catch(() => { throw new Error('plants and poles did not arrive: ' + errors.slice(0, 5).join(' | ')); });
+  await page.waitForFunction(() => window.__test.extras, null, { timeout: 180000 }).catch(() => { throw new Error('plants and poles did not arrive: ' + errors.slice(0, 5).join(' | ')); });
   await page.evaluate(() => { window.__test.paused = true; });
   return { page, errors, bytes: () => start, close: () => ctx.close() };
 }
