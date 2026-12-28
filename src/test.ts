@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { Car } from './game/car.ts';
 import type { Garage } from './game/garage.ts';
 import type { Life } from './game/life.ts';
+import type { Mirror } from './render/mirror.ts';
 import type { ChaseCamera } from './game/camera.ts';
 import type { Person } from './game/person.ts';
 import type { Actions } from './input/input.ts';
@@ -14,7 +15,7 @@ import type { Hud } from './ui/hud.ts';
 export interface TestHandles {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   me: Person; ride: Car; garage: Garage; view: ChaseCamera; world: World; town: Town; tiles: Tiles;
-  hud: Hud; life: Life;
+  hud: Hud; life: Life; mirror: Mirror | null;
   frame: (dt: number, a?: Partial<Actions>) => void; play: () => void;
 }
 

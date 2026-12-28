@@ -1,6 +1,7 @@
 // Puts built tiles on screen: one mesh per surface and tile, repeated objects through PropField, and
 // the landmark with its own model. The distant copy of the town is in far.ts.
 import * as THREE from 'three';
+import { MIRROR_LAYER } from './mirror.ts';
 import type { BuiltFar } from '../world/build/far.ts';
 import type { BuiltTile } from '../world/build/tile.ts';
 import type { Packed, Surface } from '../world/build/mesh.ts';
@@ -25,6 +26,8 @@ import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
 const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack']);
 /** Thin parts whose shadows cost phones more than they show. */
 const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'plaster', 'stone', 'wood', 'brick']);
+/** What cars mirror: the large, still parts. */
+const MIRRORED = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'plaster', 'stone', 'glass', 'roof', 'brick']);
 /** Of these the shadow of a whole tile is one sheet when draws are joined. */
 const SHEETED = new Set<Surface>(['glass', 'shop', 'shutter', 'plaster', 'stone']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
@@ -154,7 +157,7 @@ export class Town {
       if (!p.idx.length) continue;
       const mesh = new THREE.Mesh(geometry(p), this.surfaces.material[surface]);
       // panes throw a shadow too, or the sun would shine out through the windows on the far side of a house
-      mesh.castShadow = !FLAT.has(surface) && !(this.q.phone && SMALL.has(surface)) && !(this.q.joined && SHEETED.has(surface)); mesh.receiveShadow = true; mesh.name = surface;
+      mesh.castShadow = !FLAT.has(surface) && !(this.q.phone && SMALL.has(surface)) && !(this.q.joined && SHEETED.has(surface)); mesh.receiveShadow = true; mesh.name = surface; if (MIRRORED.has(surface)) mesh.layers.enable(MIRROR_LAYER);
       mesh.matrixAutoUpdate = false;
       group.add(mesh); own.push(mesh.geometry);
     }
