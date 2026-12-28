@@ -18,11 +18,12 @@ export const CAR = {
   spring: { dampIn: 0.26, dampOut: 0.42, down: 0.12, stop: 9 },
   /** Metres of the centre of mass above the road, how much of its push the nose feels when braking, m/s² down in the air, share of a knock's spin that fades per second. */
   low: 0.5, dive: 0.8, fall: 19, calm: 3.2,
-  enter: 3.2,
+  /** Metres from the side of a car from which one can get in. */
+  enter: 1.8,
 };
 
 /** Cars of the town, metres from the player: drawn, solid, a real car, back to a light one; and the share of places at the kerb that are taken. */
-export const GARAGE = { seen: 190, solid: 45, real: 26, back: 48, full: 0.72 };
+export const GARAGE = { seen: 190, solid: 45, real: 16, back: 30, full: 0.85 };
 
 export const VIEW = {
   foot: { fov: 50, distance: 3.9, height: 1.5, side: 0.32, pitch: 0.16 },

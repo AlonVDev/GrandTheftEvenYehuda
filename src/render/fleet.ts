@@ -14,7 +14,7 @@ export class Fleet {
   private readonly m = new THREE.Matrix4();
   private readonly size = new THREE.Vector3().setScalar(REACH);
 
-  constructor(readonly index: FleetIndex, data: ArrayBuffer, most: number, envMap: THREE.Texture) {
+  constructor(readonly index: FleetIndex, data: ArrayBuffer, most: number, envMap: THREE.Texture, shadows: boolean) {
     const all = Object.entries(index);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.1, envMap, envMapIntensity: 0.8 });
     // Colours are stored as the eye sees them; the fourth number says where the paint of this one car goes.
@@ -25,7 +25,7 @@ export class Fleet {
         #endif`);
     };
     this.mesh = new THREE.BatchedMesh(most, all.reduce((n, [, k]) => n + k.points, 0), all.reduce((n, [, k]) => n + k.faces * 3, 0), mat);
-    this.mesh.sortObjects = false; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.sortObjects = false; this.mesh.frustumCulled = false; this.mesh.castShadow = shadows; this.mesh.receiveShadow = true;
     for (const [kind, k] of all) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(data, k.pos, k.points * 4), 4, true));

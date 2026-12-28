@@ -6,6 +6,9 @@ import shutil
 import struct
 import sys
 
+from shapely import affinity
+from shapely.geometry import Polygon, box
+
 CARLA = "a2 amb c3 ccc charger cop copsuv coupe crown cyber dcab etron fire gt impala jeep leon micra mini mkz mustang pat0 patrol prius sprinter t2 tesla tt"
 TRUCKS = "truck_box truck_tip truck_bin truck_flat"
 # our name (the same as in src/game/carspecs.ts): White City's file. Its 12 racing cars stay out while makers' logos are in their pictures.
@@ -71,10 +74,37 @@ def keep_simple(j, data):
     return j, bytes(out)
 
 
+def one_of_each():
+    """Every kind of car once, in the car parks by the Karaso centre (traced in data/fixes/streets.json): two rows facing each other
+    south of it, and the long ones along the edge of the one to the west. A place with a name is always taken by that kind."""
+    lots = {s["name"]: Polygon(s["road"]) for s in json.load(open("data/fixes/streets.json"))["streets"]}
+    south, west = lots["The car park south of the Karaso centre"], lots["West of the Karaso centre"]
+    long = ["fire", *TRUCKS.split()]
+    left, out = [k for k in CARS if k not in long], []
+    for y, h in ((177.0, math.pi), (167.9, 0.0)):
+        for i in range(15):
+            x = 834.9 + i * 2.75
+            if left and south.buffer(-0.1).contains(box(x - 1.1, y - 2.5, x + 1.1, y + 2.5)):
+                out.append([round(x, 2), y, round(h, 3), left.pop(0)])
+    edge, taken = west.exterior, []
+    for i in range(int(edge.length)):
+        a, b = edge.interpolate(i), edge.interpolate((i + 9) % edge.length)
+        ang = math.atan2(b.y - a.y, b.x - a.x)
+        for side in (1, -1):
+            c = ((a.x + b.x) / 2 - math.sin(ang) * 1.9 * side, (a.y + b.y) / 2 + math.cos(ang) * 1.9 * side)
+            body = affinity.translate(affinity.rotate(box(-4.6, -1.5, 4.6, 1.5), ang, origin=(0, 0), use_radians=True), *c)
+            if long and west.contains(body) and all(body.distance(t) > 1.5 for t in taken):
+                taken.append(body)
+                out.append([round(c[0], 2), round(c[1], 2), round(math.atan2(math.cos(ang), -math.sin(ang)), 3), long.pop(0)])
+    print(f"{'FAIL' if left or long else 'PASS'} one of each: {len(out)} places, no room for {left + long}")
+    return out
+
+
 def spots():
     """Places at the kerb where White City parks cars: x, y and the heading of a car that has the kerb on its right."""
     bays = json.load(open("data/in/wc/street_items.json"))["bays"]
     all_ = [[round(x, 2), round(y, 2), round(math.atan2(y - ky, x - kx), 3)] for x, y, kx, ky, *_ in bays]
+    all_ += one_of_each()
     json.dump(all_, open("public/cars/spots.json", "w"), separators=(",", ":"))
     print(f"PASS cars/spots.json {len(all_)} places")
 

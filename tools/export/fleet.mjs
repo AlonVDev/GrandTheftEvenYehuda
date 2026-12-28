@@ -1,8 +1,8 @@
-// Thins out the cars that fleet.py joined and packs them into public/cars/fleet.bin and fleet.json. Run by fleet.py.
+// Thins out the cars that fleet.py joined and packs them into public/cars/. Run by fleet.py with a folder, the faces per car and the name of the file.
 import fs from 'node:fs';
 import { MeshoptSimplifier as S } from '../../node_modules/three/examples/jsm/libs/meshopt_simplifier.module.js';
 
-const FACES = 3200, from = process.argv[2], index = JSON.parse(fs.readFileSync(`${from}/index.json`, 'utf8')), parts = [], out = {}, bad = [];
+const FACES = Number(process.argv[3]), to_ = process.argv[4], from = process.argv[2], index = JSON.parse(fs.readFileSync(`${from}/index.json`, 'utf8')), parts = [], out = {}, bad = [];
 let at = 0;
 const put = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - (b.length % 4)) % 4, o = at; parts.push(b, Buffer.alloc(pad)); at += b.length + pad; return o; };
 await S.ready;
@@ -30,7 +30,7 @@ for (const [kind, k] of Object.entries(index)) {
   out[kind] = { points: used.length, faces: I.length / 3, pos: put(pos), nrm: put(nrm), col: put(col), idx: put(new Uint16Array([...I].map((v) => place.get(v)))), bb: k.bb, wheels: k.wheels, tireR: k.tireR, eye: k.eye };
   if (I.length / 3 > FACES * 1.2 || used.length > 65535) bad.push(`${kind}: ${I.length / 3} faces`);
 }
-fs.writeFileSync('public/cars/fleet.bin', Buffer.concat(parts)); fs.writeFileSync('public/cars/fleet.json', JSON.stringify(out));
+fs.writeFileSync(`public/cars/${to_}.bin`, Buffer.concat(parts)); fs.writeFileSync(`public/cars/${to_}.json`, JSON.stringify(out));
 const all = Object.values(out).map((k) => k.faces);
-console.log(`${bad.length ? 'FAIL' : 'PASS'} fleet: ${all.length} cars, ${Math.min(...all)}-${Math.max(...all)} faces, ${(at / 1e6).toFixed(2)} MB`); for (const b of bad.slice(0, 20)) console.log('  ' + b);
+console.log(`${bad.length ? 'FAIL' : 'PASS'} ${to_}: ${all.length} cars, ${Math.min(...all)}-${Math.max(...all)} faces, ${(at / 1e6).toFixed(2)} MB`); for (const b of bad.slice(0, 20)) console.log('  ' + b);
 process.exit(bad.length ? 1 : 0);

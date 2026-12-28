@@ -104,7 +104,8 @@ def main():
                 out.write(v.tobytes())
         index[ours] = {"points": len(p), "faces": len(f), **{k: e[k] for k in ("bb", "wheels", "tireR", "eye")}}
     json.dump(index, open(f"{OUT}/index.json", "w"))
-    subprocess.run(["node", "tools/export/fleet.mjs", OUT], check=True)
+    for faces, name in ((3200, "fleet"), (1500, "fleet_s")):
+        subprocess.run(["node", "tools/export/fleet.mjs", OUT, str(faces), name], check=True)
 
 
 main()

@@ -10,8 +10,8 @@ import { Car } from './car.ts';
 import { type CarKind, SPECS, pickCar } from './carspecs.ts';
 import { GARAGE } from './config.ts';
 
-/** x, y (data frame) and heading of a place at the kerb. */
-export type Spot = [number, number, number];
+/** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
+export type Spot = [number, number, number, CarKind?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null }
 interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
 
@@ -26,6 +26,11 @@ export class Garage {
   private readonly loading = new Map<CarKind, Promise<void>>();
   private kit: Kit | null = null;
   private tick = 0;
+  private cursor = 0;
+  /** The light model that stands in for the car driven last while it is far away. */
+  private double = -1;
+  private readonly tmp = new THREE.Vector3();
+  private readonly turn = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(private readonly physics: Physics, private readonly world: World, private readonly scene: THREE.Scene, first: Car, spots: Spot[], private readonly there: (x: number, y: number) => boolean) {
@@ -40,11 +45,18 @@ export class Garage {
   /** The real car whose side is nearest, within reach. */
   nearest(p: THREE.Vector3, reach: number): Car | null {
     let best: Car | null = null, least = reach;
-    for (const c of this.live) { const d = Math.max(0, p.distanceTo(c.position) - c.size.long / 2 + 2.1); if (d < least) { least = d; best = c; } }
+    for (const c of this.live) {
+      const bb = c.model.shape.bb, q = this.tmp.copy(p).sub(c.position).applyQuaternion(this.turn.copy(c.turn).invert());
+      const d = Math.hypot(Math.max(0, Math.abs(q.x) - bb[3]), Math.max(0, q.z - bb[5], bb[2] - q.z));
+      if (d < least && Math.abs(q.y) < 2) { least = d; best = c; }
+    }
     return best;
   }
 
-  enter(car: Car) { this.live.splice(this.live.indexOf(car), 1); this.live.unshift(car); car.driven = true; }
+  enter(car: Car) {
+    if (this.kit) this.swap(false);
+    this.live.splice(this.live.indexOf(car), 1); this.live.unshift(car); car.driven = true;
+  }
 
   /** Once a frame. `at` is where the player is, in the frame of the picture. */
   update(at: THREE.Vector3) {
@@ -58,20 +70,28 @@ export class Garage {
       kit.fleet.show(p.id, d < GARAGE.seen);
       if (d < GARAGE.solid && !p.body) p.body = this.block(p); else if (d > GARAGE.solid + 15 && p.body) { this.physics.world.removeRigidBody(p.body); p.body = null; }
     }
+    this.swap(!this.current.driven && this.current.position.distanceTo(at) > GARAGE.back);
     for (const c of [...this.live]) if (!c.driven && c !== this.current && c.position.distanceTo(at) > GARAGE.back) this.retire(c);
     let next: Parked | null = null, least = GARAGE.real;
     for (const p of this.parked) { const d = p.at.distanceTo(at); if (d < least) { least = d; next = p; } }
     if (next) this.wake(next, at);
   }
 
+  private swap(light: boolean) {
+    const c = this.current, fleet = this.kit!.fleet;
+    if (light === this.double >= 0) return;
+    if (light) { this.double = fleet.add(c.kind, new THREE.Color(c.color)); if (this.double < 0) return; fleet.place(this.double, c.position, c.turn, SPECS[c.kind].size); } else { fleet.drop(this.double); this.double = -1; }
+    c.model.group.visible = !light;
+  }
+
   /** Find the exact place of the cars in one bay whose street has loaded: on even ground, clear of everything. */
   private settle(at: THREE.Vector3) {
     for (let n = 0; n < 6 && this.waiting.length; n++) {
-      const i = (this.tick * 6 + n) % this.waiting.length, [x, y, h] = this.waiting[i];
+      const i = this.cursor++ % this.waiting.length, [x, y, h, always] = this.waiting[i];
       if (Math.hypot(x - at.x, -y - at.z) > GARAGE.seen || !this.there(x, y)) continue;
       this.waiting.splice(i, 1);
-      if (noise(x, y, 1) > GARAGE.full) return;
-      const { kind, color } = pickCar(noise(x, y, 2), noise(x, y, 3)), shape = this.shape(kind), side = [Math.cos(h), -Math.sin(h)];
+      if (!always && noise(x, y, 1) > GARAGE.full) return;
+      const { kind, color } = pickCar(noise(x, y, 2), noise(x, y, 3), always), shape = this.shape(kind), side = [Math.cos(h), -Math.sin(h)];
       // The town's streets are redrawn from time to time: a car stands beside today's kerb, not in the place it once had.
       for (const out of [0, 0.25, 0.5, 0.75, 1, -0.25]) {
         const p = new THREE.Vector3(x + side[0] * out, 0, -y + side[1] * out), turn = new THREE.Quaternion();
@@ -92,9 +112,20 @@ export class Garage {
     if (Math.abs(g[0] + g[3] - g[1] - g[2]) > 0.09 || Math.abs(g[4] - mid) > 0.07 || Math.abs(roll) > 0.055 || Math.abs(pitch) > 0.2) return false;
     turn.setFromAxisAngle(this.up, h).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll)));
     p.y = mid;
-    for (const q of [...this.parked].map((c) => ({ at: c.at, long: this.shape(c.kind).bb[5] * 2 })).concat(this.live.map((c) => ({ at: c.position, long: c.size.long })))) if (q.at.distanceTo(p) < q.long / 2 + l + 0.4) return false;
+    if ([...this.parked].some((q) => this.touch(p, h, bb, q.at, q.turn, this.shape(q.kind).bb)) || this.live.some((q) => this.touch(p, h, bb, q.position, q.turn, q.model.shape.bb))) return false;
     const { R, world } = this.physics;
     return !world.intersectionWithShape({ x: p.x, y: mid + 0.95, z: p.z }, turn, new R.Cuboid(bb[3] + 0.1, 0.6, (bb[5] - bb[2]) / 2 + 0.35));
+  }
+
+  /** Would two cars touch? Each is a row of circles as wide as the car. */
+  private touch(p: THREE.Vector3, h: number, a: number[], q: THREE.Vector3, turn: THREE.Quaternion, b: number[]): boolean {
+    if (p.distanceTo(q) > a[5] + b[5] + 1) return false;
+    const f = this.tmp.set(0, 0, 1).applyQuaternion(turn), reach = a[3] + b[3] + 0.15;
+    for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) {
+      const u = (i / 2) * (a[5] - a[3]), v = (k / 2) * (b[5] - b[3]);
+      if (Math.hypot(p.x + Math.sin(h) * u - q.x - f.x * v, p.z + Math.cos(h) * u - q.z - f.z * v) < reach) return true;
+    }
+    return false;
   }
 
   private park(kind: CarKind, color: number, at: THREE.Vector3, turn: THREE.Quaternion) {

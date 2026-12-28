@@ -51,7 +51,8 @@ const OFTEN: Record<CarKind, number> = {
   cyber: 3, coupe: 7, mustang: 3, crown: 4, cop: 2, copsuv: 2, truck_box: 2, truck_tip: 2, truck_bin: 2, truck_flat: 2,
 };
 /** The same place always has the same car. a and b are 0..1. */
-export function pickCar(a: number, b: number): { kind: CarKind; color: number } {
+export function pickCar(a: number, b: number, always?: CarKind): { kind: CarKind; color: number } {
+  if (always) return { kind: always, color: paintOf(always, b) };
   const all = Object.entries(OFTEN) as [CarKind, number][];
   let left = a * all.reduce((n, [, w]) => n + w, 0), kind = all[0][0];
   for (const [k, w] of all) { if (w) kind = k; if ((left -= w) < 0) break; }

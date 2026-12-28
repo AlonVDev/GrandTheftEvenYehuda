@@ -5,6 +5,7 @@ Log each source here before using it.
 | Source | Link | License | Date | Credit in the game |
 |---|---|---|---|---|
 | CARLA simulator car models | https://bitbucket.org/carla-simulator/carla-content | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | taken by White City 2026-12-24 and later | "Cars based on models from the CARLA simulator, CC BY 4.0, modified" |
+| White City's trucks | amitagiv/white-city, tools/models/iltrucks.py | our own work, CC0 | copied 2026-12-28 | none needed |
 | GovMap aerial photo 2026 (`orto2026me`, 0.13 m per pixel), by `tools/govmap_aerial.py` through GovMap's official API | https://www.govmap.gov.il | Permission from the Survey of Israel, confirmed by Alon 2026-12-25; raw tiles stay out of the game and are in git only for the /map page (Alon, 2026-12-27) | photographed 2026-11-11 (as recorded in GEY); first fetched 2026-12-26 | "Aerial photo and map data: Survey of Israel / GovMap" |
 | White City (Amit), houses, street objects, trees, materials, shop list, ground heights | https://github.com/amitagiv/white-city, commit 491586d (v191); the outline of one house on Irus HaArgaman from f042245 (v193) | our own work; the third-party parts have their own rows here | copied 2026-12-26 and 2026-12-27 | "White City by Amit" |
 | Grand Even Yehuda (Alon), play area, road graph, plots, crossings, bus stops, corrected house positions | https://github.com/AlonVDev/GrandEvenYehuda, commit acd86b3 | our own work; the third-party parts have their own rows here | copied 2026-12-26 | "Grand Even Yehuda by Alon" |

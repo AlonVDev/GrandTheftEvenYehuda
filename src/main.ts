@@ -185,8 +185,8 @@ async function start() {
   });
   hud.ready();
   const fleet = async () => {
-    const [list, data] = await Promise.all([fetch(`${BASE}cars/fleet.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/fleet.bin`).then((r) => r.arrayBuffer())]);
-    garage.open({ fleet: new Fleet(list, data, 512, sky.street), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
+    const [list, data] = await Promise.all([fetch(`${BASE}cars/fleet${q.suffix}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/fleet${q.suffix}.bin`).then((r) => r.arrayBuffer())]);
+    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
   };
   void Promise.all([town.extras(), fleet()]).then(() => { test.extras = true; }, (e) => console.error(e));
   test.ready = true;
