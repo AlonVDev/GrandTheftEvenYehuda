@@ -199,15 +199,16 @@ def main():
     wc = [b for b in wc if not (b.get("custom") and b["top"] - b["base"] < 1)]
     seen = {g["id"]: g["ring"] for g in d["gey"]["buildings"]}
     traced_ring = lambda q: q if isinstance(q, list) else seen[q]
-    wc = [outline.fit(b, traced_ring(fixes["outline"][str(b["id"])])) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"]]
+    wc = [outline.fit(b, traced_ring(fixes["outline"][str(b["id"])])) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"] or str(b["id"]) in fixes["outline"]]
     move, report = shifts(wc, d["gey"]["buildings"], tar, {**fixes["move"], **dict.fromkeys(fixes["outline"], (0, 0))})
     out = [b for b in extra(d, wc, tar) if b["id"] not in skip]
     for b in wc:
         m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
         q = move_building(b, m[0], m[1])
         q["posSource"] = m[2]
-        if "annexOf" not in b and q["floors"] > 1 and (poly([b["ring"]]).area < HUT or b["id"] in fixes["low"]):
-            q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
+        n = fixes["floors"].get(str(b["id"]), 1 if poly([b["ring"]]).area < HUT else q["floors"])
+        if "annexOf" not in b and q["floors"] > n:
+            q.update(floors=n, top=round(q["base"] + 3.2 * n + 0.1, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3.15 * n - 0.15])
         out.append(q)
     for b in out:
         if str(b["id"]) in fixes["roof"]:
