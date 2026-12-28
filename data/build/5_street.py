@@ -3,7 +3,7 @@ import math
 
 import details
 import tidy
-from common import Cells, lines, pieces, poly, read, rings, step_in, step_out, union
+from common import DRIVE, Cells, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
 from walls import WallTypes, fences
 from scipy.spatial import cKDTree
@@ -12,7 +12,6 @@ from shapely.geometry import LineString, MultiLineString, Point, box
 from shapely.ops import nearest_points
 from shapely.strtree import STRtree
 
-DRIVE = {"primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "trunk"}
 KERB_W, KERB_H, BLOCK, LONG = 0.15, 0.15, 1.0, 12.0
 STRIPE = 0.5
 

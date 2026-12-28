@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Measures the finished map against GovMap's aerial photo. It reports; it never changes the map. No network.
+"""Measures the finished map against GovMap's aerial photo. Only `apply` changes the map's inputs. No network.
 
   .venv/bin/python tools/photo_check.py run                       every tile that is saved, about two minutes
   .venv/bin/python tools/photo_check.py run --only houses         one part: houses, roads, trees, pools, new
   .venv/bin/python tools/photo_check.py look <verdict or ids>     a sheet of pictures in out/photo_check/
+  .venv/bin/python tools/photo_check.py apply                     puts the proposal into data/fixes/buildings.json
+
+Before `apply`, look at every house (`look move`, `look shape`, `look gone`) and list the wrong ones in
+data/report/photo_seen.json under "look". Then build the map again and run this again.
 
 The proposal goes to data/report/photo_check.json: houses to move (metres east, north), houses that should get
 GEY's outline (its id), houses that are gone. data/report/photo_seen.json holds what was decided by eye.
@@ -33,6 +37,7 @@ from shapely.ops import unary_union
 ROOT = Path(__file__).resolve().parent.parent
 OUT, TILES = ROOT / "out" / "photo_check", ROOT / "public" / "map" / "photos" / "20"
 SEEN, REPORT = ROOT / "data" / "report" / "photo_seen.json", ROOT / "data" / "report" / "photo_check.json"
+FIXES = ROOT / "data" / "fixes" / "buildings.json"
 REACH, STEP = 7.0, 0.25  # metres: how far a house is looked for, and in what steps
 MOVE = 1.25  # metres: smaller differences can come from the photo itself
 SURE, CLEAR, FAINT = 0.08, 0.80, 0.62  # lead over the next best place; strength of a clear outline, and of none at all
@@ -460,6 +465,46 @@ def report(rows):
     REPORT.write_text("{\n" + body + "\n}\n", encoding="utf-8")
 
 
+def fixed(fixes, found, first, now):
+    """The corrections with a proposal added. first, now: where White City had each house and where the map has it, as x, y of a corner.
+
+    The build moves a house from its first place, the proposal counts from where it stands now."""
+    out = {**fixes, "move": dict(fixes["move"]), "outline": dict(fixes.get("outline", {}))}
+    for n, (dx, dy) in found["move"].items():
+        if n in out["outline"] or n in out["replace"]:
+            sys.exit(f"FAIL house {n} has its own outline: change that by hand")
+        a, b = first[int(n)], now[int(n)]
+        out["move"][n] = [round(b[0] - a[0] + dx, 2), round(b[1] - a[1] + dy, 2)]
+    for n, g in found["shape"].items():
+        if n in out["replace"] or g in {v for k, v in out["outline"].items() if k != n}:
+            sys.exit(f"FAIL house {n}: its record is replaced by hand, or another house has outline {g}")
+        out["outline"][n] = g
+        out["move"].pop(n, None)
+    out["remove"] = sorted({*out["remove"], *found["gone"]})
+    for key in ("move", "outline"):
+        out[key] = dict(sorted(out[key].items(), key=lambda q: int(q[0])))
+    return out
+
+
+def lines(d):
+    """JSON with one house a line; records made by hand keep their layout."""
+    flat = lambda v: "{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(q)}" for k, q in v.items()) + "\n }"
+    part = {"move": flat, "outline": flat, "replace": lambda v: "{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(q, ensure_ascii=False)}" for k, q in v.items()) + "\n }"}
+    return "{\n" + ",\n".join(f" {json.dumps(k)}: {part.get(k, json.dumps)(v)}" for k, v in d.items()) + "\n}\n"
+
+
+def apply():
+    read = lambda p: json.loads(p.read_text(encoding="utf-8"))
+    found, corner = read(REPORT), lambda f, k: {b["id"]: b["ring"][0] for b in f(read(ROOT / "out" / "map" / k))}
+    first, now = corner(lambda d: d["wc"]["buildings"], "1_import.json"), corner(lambda d: d["buildings"], "2_layout.json")
+    FIXES.write_text(lines(fixed(read(FIXES), found, first, now)), encoding="utf-8")
+    # what is in the map now is no longer a proposal
+    eye = read(SEEN)
+    eye["houses"] = {k: v for k, v in eye["houses"].items() if k not in ("move", "shape", "gone")}
+    SEEN.write_text("{\n" + ",\n".join(f" {json.dumps(k)}: {json.dumps(v)}" for k, v in eye.items()) + "\n}\n", encoding="utf-8")
+    print(f"PASS {len(found['move'])} houses moved, {len(found['shape'])} outlines, {len(found['gone'])} removed: now build the map and run this again")
+
+
 PARTS = {"houses": houses, "roads": roads, "trees": trees, "pools": pools, "new": new}
 
 
@@ -523,7 +568,7 @@ def look(what, part, start, count, shuffle, columns):
 def main():
     global PHOTO
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("job", choices=["run", "look"])
+    ap.add_argument("job", choices=["run", "look", "apply"])
     ap.add_argument("what", nargs="*")
     ap.add_argument("--only", nargs="*", choices=list(PARTS))
     ap.add_argument("--part", default="houses", choices=list(PARTS))
@@ -533,6 +578,8 @@ def main():
     ap.add_argument("--shuffle", type=int, default=0, help="a number: a random sample, the same one every time")
     ap.add_argument("--tiles", type=Path, default=TILES)
     a = ap.parse_args()
+    if a.job == "apply":
+        return apply()
     PHOTO = Photo(a.tiles)
     run(a.only) if a.job == "run" else look(set(a.what), a.part, a.start, a.count, a.shuffle, a.columns)
 

@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -5,8 +6,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from govmap_browser import is_govmap
-from govmap_geo import Area, centre_first, lonlat_to_tile, tile_to_itm, tile_to_lonlat, tiles_in, view_of
+import photo_order
+from govmap_browser import VIEW_TILES, is_govmap
+from govmap_geo import Area, by_priority, lonlat_to_tile, tile_to_itm, tile_to_lonlat, tiles_in, view_of
 from govmap_store import Store, hide_token
 
 TILE = "https://basemaps.govmap.gov.il/tms/orto2026me/20/625888/425555.jpg"
@@ -32,11 +34,21 @@ def test_an_upside_down_area_is_refused():
 
 def test_tiles_come_in_whole_views_from_the_centre_out():
     tiles = [(x, y) for x in range(20) for y in range(20)]
-    ordered = centre_first(tiles, (12, 7), 5)
+    ordered = by_priority(tiles, (12, 7), 5, {view_of(tile, 5): 0 for tile in tiles})
     assert sorted(ordered) == tiles
     assert {view_of(tile, 5) for tile in ordered[:25]} == {(10, 5)}
     views = [view_of(tile, 5) for tile in ordered]
     assert sum(a != b for a, b in zip(views, views[1:])) == 15
+
+
+def test_photos_with_houses_come_first_and_none_is_lost():
+    area = json.loads((photo_order.ROOT / "tools" / "govmap_areas.json").read_text())["town"]
+    tiles = tiles_in(Area(**area), 20)
+    ordered, group = photo_order.in_order(tiles, 20)
+    assert photo_order.VIEW == VIEW_TILES and len(tiles) == 10_998 and sorted(ordered) == sorted(tiles)
+    assert [group[tile] for tile in ordered] == sorted(group.values()) and set(group.values()) == {0, 1, 2, 3}
+    views = [view_of(tile, 5) for tile in ordered]
+    assert sum(a != b for a, b in zip(views, views[1:])) == len(set(views)) - 1
 
 
 def test_only_govmap_counts_as_govmap():

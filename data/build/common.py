@@ -84,6 +84,8 @@ def noise(a, b):
     h = math.sin(a * 12.9898 + b * 78.233) * 43758.5453
     return h - math.floor(h)
 
+DRIVE = {"primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "trunk"}  # roads with traffic
+
 
 class Cells:
     """A shape that covers the whole town, cut into squares so that a small place can be looked at quickly."""

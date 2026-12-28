@@ -1,8 +1,12 @@
 // The files behind the page, unpacked. Coordinates are map metres: x east, y north.
+import type { MapKey } from '../ui/text.map.ts';
+
 export type Kind = 'area' | 'line' | 'dot';
 /** steps: whole decimetres, each point as the step from the one before. */
 interface PackedLayer { id: string; kind: Kind; items: number[][][] | number[][] | number[] }
-export interface Town { border: number[]; layers: PackedLayer[] }
+/** The order of the download. views: steps between map views of size by size photos; group: a digit for each, a place in groups. */
+export interface Queue { size: number; groups: MapKey[]; views: number[]; group: string }
+export interface Town { border: number[]; queue: Queue; layers: PackedLayer[] }
 export interface Photos { zoom: number; x0: number; y0: number; newest: string | null; rows: string[] }
 export interface GameSquares { size: number; tiles: number[][] }
 
@@ -31,6 +35,23 @@ export function trace(path: Path2D, p: number[], close: boolean) {
   path.moveTo(p[0], p[1]);
   for (let i = 2; i < p.length; i += 2) path.lineTo(p[i], p[i + 1]);
   if (close) path.closePath();
+}
+
+/** What each photo waits for: rows of group numbers, and the place in the download queue (0 = next; saved photos count -1). */
+export interface Waiting { group: Int8Array; place: Int32Array; left: number[] }
+
+export function waiting({ size, groups, views, group }: Queue, { x0, y0, rows }: Photos): Waiting {
+  const w = rows[0].length, h = rows.length, out: Waiting = { group: new Int8Array(w * h).fill(-1), place: new Int32Array(w * h).fill(-1), left: groups.map(() => 0) };
+  for (let n = 0, vx = 0, vy = 0, next = 0; n < group.length; n++) {
+    vx += views[2 * n]; vy += views[2 * n + 1];
+    // Inside a view: column by column, as the download asks for them.
+    for (let x = vx * size; x < (vx + 1) * size; x++) for (let y = vy * size; y < (vy + 1) * size; y++) {
+      const i = x - x0, j = y - y0;
+      if (i < 0 || j < 0 || i >= w || j >= h || rows[j][i] === '1') continue;
+      out.group[j * w + i] = +group[n]; out.place[j * w + i] = next++; out.left[+group[n]]++;
+    }
+  }
+  return out;
 }
 
 const BLOCK = 256;

@@ -1,5 +1,5 @@
 // The drawing: pan, zoom, and only the blocks of each layer that are on the screen.
-import { type Block, type Box, type GameSquares, type Kind, type Photos, blocks, boxOf, meets, trace, type Town, unpack } from './data.ts';
+import { type Block, type Box, type GameSquares, type Kind, type Photos, blocks, boxOf, meets, trace, type Town, unpack, type Waiting, waiting } from './data.ts';
 import { tileCorner } from './geo.ts';
 import { Pictures } from './pictures.ts';
 
@@ -16,6 +16,8 @@ const LOOK: Record<string, { fill?: string; line?: string; width?: number; metre
   objects: { fill: '#c79bff', metres: 1.2 },
 };
 export const COLOUR: Record<string, string> = { photos: '#2a7fb8', squares: '#ffd84d', ...Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v.line && !v.fill ? v.line : v.fill!.slice(0, 7)])) };
+/** Photos still to come: the sooner, the brighter. */
+export const TURN = ['#f0653a', '#a84f38', '#66413a', '#3b3439'];
 const OUTSIDE = '#12181d', INSIDE = '#1f2a2f', MISSING = '#ffffff24', BORDER = '#f0a93b', PICKED = '#ffffff';
 /** Fine layers are left out while a dot or a wall would be smaller than this many pixels per metre. */
 const FINE = 0.12, SMALLEST_DOT = 1.4, OVER_PHOTOS = 0.28, FADE_FROM = 0.5, MAX_SCALE = 24;
@@ -23,8 +25,9 @@ const FINE = 0.12, SMALLEST_DOT = 1.4, OVER_PHOTOS = 0.28, FADE_FROM = 0.5, MAX_
 const SLOW = 20, REST = 140;
 
 export class View {
+  readonly waiting: Waiting;
   readonly layers: { id: string; kind: Kind; blocks: Block[] }[];
-  readonly on = new Set(['photos', 'squares', 'sidewalks', 'streets', 'buildings']);
+  readonly on = new Set(['photos', 'queue', 'sidewalks', 'streets', 'buildings']);
   picked: { photo: [number, number] | null; square: [number, number] | null } = { photo: null, square: null };
   squares: GameSquares | null = null;
   /** Space the panel covers, in screen pixels: the town is fitted beside it. */
@@ -33,15 +36,16 @@ export class View {
   private readonly border = new Path2D();
   private readonly borderBox: Box;
   private x = 0; private y = 0; private scale = 0.2; private least = 0.05;
-  private waiting = false;
+  private drawing = false;
   private readonly pictures: Pictures;
   private readonly last = document.createElement('canvas');
   private lastAt = { x: 0, y: 0, scale: 1, cost: 0 };
   private resting = 0;
 
-  constructor(readonly canvas: HTMLCanvasElement, town: Town, readonly photos: Photos) {
+  constructor(readonly canvas: HTMLCanvasElement, readonly town: Town, readonly photos: Photos) {
     this.ctx = canvas.getContext('2d')!;
     this.pictures = new Pictures(photos, () => this.redraw());
+    this.waiting = waiting(town.queue, photos);
     const ring = unpack(town.border);
     trace(this.border, ring, true);
     this.borderBox = boxOf(ring);
@@ -76,10 +80,10 @@ export class View {
   }
 
   redraw() {
-    if (this.waiting) return;
-    this.waiting = true;
+    if (this.drawing) return;
+    this.drawing = true;
     requestAnimationFrame(() => {
-      this.waiting = false;
+      this.drawing = false;
       const { last, lastAt: a, canvas } = this, moved = a.x !== this.x || a.y !== this.y || a.scale !== this.scale;
       if (a.cost < SLOW || !moved || last.width !== Math.round(innerWidth * this.dpr) || last.height !== Math.round(innerHeight * this.dpr)) { this.drawFull(); return; }
       const by = this.scale / a.scale, w = canvas.width, h = canvas.height;
@@ -114,6 +118,7 @@ export class View {
     ctx.fillStyle = INSIDE;
     ctx.fill(this.border);
     let overPhotos = false;
+    if (this.on.has('queue')) this.drawQueue(seen);
     if (this.on.has('photos')) { this.drawPhotos(seen, px); overPhotos = this.pictures.draw(ctx, seen, px / dpr) && s > FADE_FROM; }
     ctx.save();
     ctx.clip(this.border);
@@ -143,6 +148,23 @@ export class View {
   private photoBox(i: number, j: number, wide = 1): Box {
     const { x0, y0, zoom } = this.photos, a = tileCorner(x0 + i, y0 + j, zoom), b = tileCorner(x0 + i + wide, y0 + j + 1, zoom);
     return [a[0], b[1], b[0], a[1]];
+  }
+
+  private drawQueue(seen: Box) {
+    const { ctx, waiting: { group }, photos: { rows } } = this, w = rows[0].length;
+    TURN.forEach((colour, g) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      for (let j = 0; j < rows.length; j++) for (let i = 0; i < w; i++) {
+        if (group[j * w + i] !== g) continue;
+        let n = 1;
+        while (i + n < w && group[j * w + i + n] === g) n++;
+        const b = this.photoBox(i, j, n);
+        if (meets(b, seen)) ctx.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+        i += n;
+      }
+      ctx.fill();
+    });
   }
 
   private drawPhotos(seen: Box, px: number) {

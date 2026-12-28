@@ -120,7 +120,8 @@ def main():
     d = step_in("2_layout")
     g = Ground(read("data/in/wc/ground.json"))
     shops = step_in("1_import")["shops"]
-    replaced = {int(k) for k in read("data/fixes/buildings.json")["replace"]}
+    fixes = read("data/fixes/buildings.json")
+    replaced = {int(k) for k in (*fixes["replace"], *fixes["outline"])}  # their walls are not the ones the pipes and boxes were measured on
     out, kits = [], {}
     whole = Cells(union([poly([b["ring"]]) for b in d["buildings"]]))
     free = lambda x, y: not whole.has(x, y)

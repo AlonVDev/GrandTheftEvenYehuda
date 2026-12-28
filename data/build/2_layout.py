@@ -2,10 +2,11 @@
 import math
 
 import details
+import outline
 from apart import apart
-from common import NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
+from common import DRIVE, NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
 from shapely import affinity
-from shapely.geometry import Point, box
+from shapely.geometry import LineString, Point, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points
 from shapely.strtree import STRtree
@@ -14,6 +15,7 @@ MOVE_MAX = 4.0  # a longer move needs a look by eye: the house stays and is list
 GAP = 3.0  # metres between a plot and the pavement that are only a difference between the two maps
 SEEN = {"aerial", "photo", "measured"}
 HUT = 36  # square metres; anything smaller has one floor
+LANE = 1.6  # metres a house keeps from the middle of a road with traffic
 HOME = {"house", "apartments", "kindergarten"}
 
 
@@ -88,6 +90,16 @@ def move_building(b, dx, dy):
     return out
 
 
+def house_wins(out, checked, asphalt, roads):
+    """Asphalt whose edge runs under a house that was checked in the photo ends in front of it, unless it is a road with traffic."""
+    lanes, cut = union([LineString(r["pts"]) for r in roads if r["class"] in DRIVE]), []
+    for b in out:
+        p = poly([b["ring"]])
+        if b.get("annexOf", b["id"]) in checked and p.intersects(asphalt.near(p)) and p.distance(lanes) > LANE:
+            cut.append(p.buffer(0.5, join_style=2))
+    return asphalt.shape.difference(union(cut)) if cut else asphalt.shape, len(cut)
+
+
 def off_the_road(out, asphalt):
     """A house that covers asphalt goes to the nearest free place, or out when there is none."""
     shapes = [poly([b["ring"]]) for b in out]
@@ -151,7 +163,9 @@ def main():
     skip = set(fixes["remove"])
     wc = [b for b in d["wc"]["buildings"] if b["id"] not in skip and not (b.get("custom") and b["top"] - b["base"] < 1)]
     wc = [{**b, **fixes["replace"].get(str(b["id"]), {})} for b in wc if str(b.get("annexOf")) not in fixes["replace"]]
-    move, report = shifts(wc, d["gey"]["buildings"], tar, fixes["move"])
+    seen = {g["id"]: g["ring"] for g in d["gey"]["buildings"]}
+    wc = [outline.fit(b, seen[fixes["outline"][str(b["id"])]]) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"]]
+    move, report = shifts(wc, d["gey"]["buildings"], tar, {**fixes["move"], **dict.fromkeys(fixes["outline"], (0, 0))})
     out = extra(d, wc, tar)
     for b in wc:
         m = move.get(b.get("annexOf", b["id"]), (0, 0, "wc"))
@@ -160,8 +174,10 @@ def main():
         if "annexOf" not in b and q["floors"] > 1 and poly([b["ring"]]).area < HUT:
             q.update(floors=1, top=round(q["base"] + 3.3, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3])
         out.append(q)
+    stay = {int(k) for k in (*fixes["move"], *fixes["replace"], *fixes["outline"])}
+    asphalt, cuts = house_wins(out, stay, tar, d["wc"]["roads"])
+    tar = Cells(asphalt)
     out, gone = off_the_road(out, tar)
-    stay = {int(k) for k in (*fixes["move"], *fixes["replace"])}
     out, again, touching, twice = apart(out, move, tar, move_building, stay)
     move.update({g: (*d, "apart") for g, d in again.items()})
     report += [{"id": a, "why": f"shares {s} m2 with house {b}: look by eye"} for a, b, s in touching]
@@ -193,4 +209,4 @@ def main():
     step_out("2_layout", {"plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
                             "places": {k: beside_houses(v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}, "trees": beside_houses(d["wc"]["trees"], shapes, tar, 0.6)})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
-    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {len(again)} set apart, {twice} drawn twice, {len(touching)} still touch, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"
+    return f"{len(d['wc']['buildings'])} houses, {sum(b['id'] >= NEW_ID for b in out)} added, {len(moved)} moved (middle {sorted(moved)[len(moved) // 2]:.1f} m), {len(report)} to look at, {gone} dropped on the road, {cuts} where the road gave way, {len(again)} set apart, {twice} drawn twice, {len(touching)} still touch, {len(homes)} plots, {len(plants)} plants ({cut} had no room), {len(poles)} poles"

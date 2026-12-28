@@ -24,7 +24,10 @@ fieldset { border: 0; padding: 0; }
 legend { font-weight: 700; padding: 0 0 4px; }
 label { display: flex; align-items: center; gap: 9px; min-height: 30px; cursor: pointer; }
 input { width: 18px; height: 18px; accent-color: var(--sun); flex: none; }
-label i { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+label i, li i { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+ul { list-style: none; padding: 0; padding-inline-start: 27px; font-size: .87rem; }
+li { display: flex; align-items: center; gap: 9px; min-height: 24px; }
+li b { margin-inline-start: auto; font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; font-size: .9rem; padding-top: 4px; }
 dt { opacity: .75; }
 dd { font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
@@ -43,4 +46,5 @@ summary { padding: .4em 0; cursor: pointer; }
   #zoom { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
   label { min-height: 38px; }
   #layers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  ul { grid-column: 1 / -1; }
 }

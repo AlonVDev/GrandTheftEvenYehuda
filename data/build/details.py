@@ -155,7 +155,7 @@ def cables(poles, spans, buildings, asphalt, T):
             cut = way.intersection(solid[k])
             if k == but or cut.length < 0.3:
                 continue
-            for q in (way.project(points(c)) / way.length for g in getattr(cut, "geoms", [cut]) for c in (*g.coords, g.interpolate(0.5, normalized=True).coords[0])):
+            for q in (way.project(points(c)) / way.length for g in getattr(cut, "geoms", [cut]) if g.length for c in (*g.coords, g.interpolate(0.5, normalized=True).coords[0])):
                 if a[2] + (b[2] - a[2]) * q - sag * 4 * q * (1 - q) < tops[k]:
                     return True
         return False

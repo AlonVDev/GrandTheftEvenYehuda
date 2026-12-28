@@ -60,3 +60,30 @@ def test_a_decision_by_eye_wins_and_unknown_houses_fail(tmp_path, monkeypatch):
     assert pc.seen([{"id": 1, "verdict": "ok"}])[0]["verdict"] == "gone"
     with pytest.raises(SystemExit):
         pc.seen([{"id": 2, "verdict": "ok"}])
+
+
+def test_apply_counts_a_move_from_the_first_place():
+    fixes = {"move": {"7": [1, 1]}, "outline": {}, "remove": [3], "replace": {}}
+    found = {"move": {"5": [1, 0]}, "shape": {"7": "w1"}, "gone": [9]}
+    out = pc.fixed(fixes, found, {5: [10, 10]}, {5: [12, 10.5]})
+    assert out["move"] == {"5": [3, 0.5]} and out["outline"] == {"7": "w1"} and out["remove"] == [3, 9]
+    assert pc.json.loads(pc.lines(out)) == out
+
+
+def test_two_houses_never_share_an_outline():
+    with pytest.raises(SystemExit):
+        pc.fixed({"move": {}, "outline": {"1": "w1"}, "remove": [], "replace": {}}, {"move": {}, "shape": {"2": "w1"}, "gone": []}, {}, {})
+
+
+def test_a_new_outline_keeps_windows_and_door_on_the_walls():
+    sys.path.insert(0, str(pc.ROOT / "data" / "build"))
+    import outline
+
+    old = {"id": 1, "floors": 1, "base": 0, "top": 3.4, "roof": 5, "ring": [[0, 0], [10, 0], [10, 8], [0, 8]], "wings": [[5, 4, 10, 8, 0, 0, 0.56]], "pits": [],
+           "door": [5, -0.1], "doorEdge": 0, "openings": [[0, 2, 1.6, 1.2, 1.2, 0], [1, 4, 1.6, 1.2, 1.2, 0], [2, 5, 1.6, 1.2, 1.2, 0]]}
+    b = outline.fit(old, [[1, 1], [1, 11], [7, 11], [7, 9], [12, 9], [12, 1]])
+    W = outline.walls(b["ring"])
+    assert outline.poly([b["ring"]]).exterior.is_ccw
+    assert W[b["doorEdge"]][5] < -0.99
+    assert len(b["openings"]) >= 3 and all(q[3] / 2 < q[1] < W[q[0]][6] - q[3] / 2 for q in b["openings"])
+    assert outline.union([outline.wing_shape(w) for w in b.get("wings", [])]).difference(outline.poly([b["ring"]]).buffer(0.3)).area < 5

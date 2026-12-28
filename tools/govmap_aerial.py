@@ -16,13 +16,13 @@ from pathlib import Path
 
 from PIL import Image
 
-from govmap_geo import TILE_PIXELS, Area, centre_first, lonlat_to_tile, metres_per_pixel, tile_range, tile_to_lonlat, tiles_in
+from govmap_geo import TILE_PIXELS, Area, metres_per_pixel, tile_range, tile_to_lonlat, tiles_in
 from govmap_store import Store
+from photo_order import GROUPS, in_order
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_STORE = ROOT / "data" / "raw" / "govmap"
 AREAS = Path(__file__).with_name("govmap_areas.json")
-TOWN_CENTRE = (34.8890, 32.2697)  # longitude, latitude
 DAILY_LIMIT = 1500
 SECONDS_PER_TILE = 2.5  # the pause, plus a usual answer
 MAX_PICTURE_PIXELS = 400_000_000
@@ -43,17 +43,20 @@ def read_area(text: str) -> Area:
 
 def plan(store: Store, area: Area, zoom: int, layer: str) -> bool:
     tiles = tiles_in(area, zoom)
-    missing = sum(not store.has_tile(layer, zoom, tile) for tile in tiles)
+    _, group = in_order(tiles, zoom)
+    left = [group[tile] for tile in tiles if not store.has_tile(layer, zoom, tile)]
+    missing = len(left)
     room = max(0, DAILY_LIMIT - store.requests_today())
     print(f"{len(tiles)} tiles at {metres_per_pixel(area.south, zoom):.2f} m per pixel, {missing} missing")
+    print("missing, in this order: " + ", ".join(f"{left.count(k)} {name}" for k, name in enumerate(GROUPS)))
     print(f"about {missing * SECONDS_PER_TILE / 60:.0f} minutes of download; {room} requests left today (UTC)")
     return True
 
 
 def fetch(store: Store, area: Area, zoom: int, max_requests: int) -> bool:
-    from govmap_browser import LAYER, VIEW_TILES, fetch_tiles
+    from govmap_browser import LAYER, fetch_tiles
 
-    tiles = centre_first(tiles_in(area, zoom), lonlat_to_tile(*TOWN_CENTRE, zoom), VIEW_TILES)
+    tiles, _ = in_order(tiles_in(area, zoom), zoom)
     if all(store.has_tile(LAYER, zoom, tile) for tile in tiles):
         print(f"PASS: all {len(tiles)} tiles are already here, nothing asked from GovMap")
         return True
