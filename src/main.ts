@@ -35,7 +35,7 @@ import type { Player } from './ui/minimap.ts';
 import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading, in line with the street so that it can drive straight off. */
-const PARKED = [810.7, 277.8, -1.85] as const;
+const PARKED = [810.7, 274.1, -1.93] as const;
 const TEST = new URLSearchParams(location.search).has('test');
 const BASE = import.meta.env.BASE_URL;
 
