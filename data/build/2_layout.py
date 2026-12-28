@@ -16,6 +16,8 @@ from shapely.strtree import STRtree
 MOVE_MAX = 4.0  # a longer move needs a look by eye: the house stays and is listed in the report
 GAP = 3.0  # metres between a plot and the pavement that are only a difference between the two maps
 SEEN = {"aerial", "photo", "measured"}
+IN_ROAD = {"manhole", "manhole_sq", "drain_grate", "lamp_median"}  # they belong on the asphalt
+PAVEMENT = 2.2  # metres of pavement beside a street traced from the photo, at least
 HUT = 36  # square metres; anything smaller has one floor
 LANE = 1.6  # metres a house keeps from the middle of a road with traffic
 HOME = {"house", "apartments", "kindergarten"}
@@ -140,6 +142,15 @@ def beside_houses(things, shapes, asphalt, gap):
     return out
 
 
+def traced(asphalt, sidewalk, streets):
+    """Streets drawn from the aerial photo: their asphalt replaces ours, and what is left of the old street is pavement."""
+    for s in streets:
+        area, road = poly([s["area"]]), poly([s["road"]])
+        old = union([asphalt.intersection(area), sidewalk.intersection(area), road.buffer(PAVEMENT).intersection(area)]).buffer(0.1, join_style=2).buffer(-0.1, join_style=2)
+        asphalt, sidewalk = asphalt.difference(area).union(road.intersection(area)), sidewalk.difference(area).union(old.difference(road))
+    return asphalt, sidewalk
+
+
 def off_tar(things, asphalt, reach=2.5):
     """Poles on a road step back to its edge, or go when that is far."""
     out = []
@@ -158,11 +169,12 @@ def main():
     d = step_in("1_import")
     a = d["area"]
     frame = box(a["x0"] - 60, a["y0"] - 60, a["x1"] + 60, a["y1"] + 60)
-    seen = read("data/fixes/islands.json")
-    widened = [poly([r]) for r in seen["road"]]
+    redraw = read("data/fixes/streets.json")
+    widened = [poly([r]) for r in redraw["road"]]
     asphalt = union([poly(p) for p in d["wc"]["asphalt"]] + widened).intersection(frame)
     sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]] + [p.buffer(0.6) for p in widened]).intersection(frame).difference(asphalt)
-    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"], seen["islands"])
+    asphalt, sidewalk = traced(asphalt, sidewalk, redraw["streets"])
+    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"], redraw)
     tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
@@ -218,7 +230,10 @@ def main():
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
     places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}
-    trees = beside_houses(d["wc"]["trees"], shapes, tar, 0.6)
+    trees = beside_houses(d["wc"]["trees"] + read("data/fixes/trees.json")["add"], shapes, tar, 0.6)
+    drawn = Cells(union([poly([s["area"]]) for s in redraw["streets"]]))
+    aside = lambda v: [t for t in v if not drawn.has(*t[:2])] + off_tar([t for t in v if drawn.has(*t[:2])], tar, 5)
+    trees, places = aside(trees), {k: v if k in IN_ROAD else aside(v) for k, v in places.items()}
     bare = cKDTree(read("data/fixes/trees.json")["remove"])
     grown = lambda v: [t for t in v if bare.query(t[:2])[0] > 0.1]
     trees, places = grown(trees), {k: grown(v) if k in ("palm_trunk", "ey_cypress") else v for k, v in places.items()}
