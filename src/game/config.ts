@@ -6,11 +6,19 @@ export const WALK = {
   grip: 9, turn: 11,
 };
 
+/** What every car shares. The numbers of one kind of car are in carspecs.ts. */
 export const CAR = {
-  mass: 1250, engine: 5600, reverse: 2400, brake: 34, handBrake: 60, rolling: 1.6, topSpeed: 38, topReverse: 9,
-  steer: 0.58, steerFast: 0.09, steerRate: 2.6, drag: 0.42,
-  suspension: { rest: 0.2, travel: 0.17, stiffness: 34, compression: 2.6, relaxation: 3.4 },
-  grip: 2.3, enter: 3.2,
+  /** Springs: share of full bounce damped going in and coming out, metres to the stops, how much harder the stop is, stiffness of the anti-roll bars. */
+  spring: { dampIn: 0.35, dampOut: 0.5, up: 0.085, down: 0.12, stop: 9, bar: 0.35 },
+  /** Best slip angles of front and rear tyres (the rear grips first, so the nose runs wide before the tail does), and what a sliding tyre keeps. */
+  slipFront: 0.115, slipRear: 0.095, slide: 0.72,
+  /** Steering: lock, how fast the wheel turns when parked and at speed, and how much it turns into a slide by itself. */
+  lock: 0.6, turnRate: 3.2, turnRateFast: 1, catch: 0.9,
+  /** Once the handbrake is let go, a sliding car's spin fades by this share per second, so that a slide can be caught. */
+  calm: 2.6,
+  /** Share of the brakes in front, m/s² of braking and of rolling out, share of the engine in reverse, m/s backwards. */
+  brakeFront: 0.64, brake: 9.6, coast: 0.7, reverse: 0.7, topReverse: 9,
+  drag: 0.42, enter: 3.2,
 };
 
 export const VIEW = {

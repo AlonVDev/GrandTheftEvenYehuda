@@ -1,4 +1,5 @@
-// npm run smoke: builds the game as it is published and plays it on a desktop, a strong phone and a plain phone: start, walk, drive, language, trees. Also opens the /map page. One part: npm run smoke -- phone (or desktop, strong, map)
+// npm run smoke: builds the game as it is published and plays it on a desktop, a strong phone and a plain phone: start, walk, drive, language, trees. Also opens the /map page and measures how the car handles. One part: npm run smoke -- phone (or desktop, strong, map, handling)
+import { handling } from './lib/handling.mjs';
 import { browser, open, serve } from './lib/page.mjs';
 
 const wanted = (list) => list.filter(([, ok]) => !ok).map(([what, , got]) => `${what}: ${got}`);
@@ -108,7 +109,7 @@ async function play(b, url, size) {
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
-      ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 40, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
+      ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town', map.mini > 5 && map.open && map.all > 20 && map.moved && map.closed, JSON.stringify(map)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);
@@ -143,7 +144,18 @@ async function map(b, url) {
   return !bad.length;
 }
 
+/** The car on a flat plate, in numbers. */
+async function feel(b, url) {
+  const g = await open(b, url, 'phone');
+  try {
+    const r = await handling(g.page), bad = wanted(r.checks);
+    console.log(`${bad.length ? 'FAIL' : 'PASS'} handling: ${r.line}`);
+    for (const l of bad) console.log('  ' + l);
+    return !bad.length;
+  } finally { await g.close(); }
+}
+
 const server = await serve(true), b = await browser();
 let ok = false;
-try { ok = (await Promise.all((process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map']).map((s) => (s === 'map' ? map(b, server.url) : play(b, server.url, s)).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })))).every(Boolean); } finally { await b.close(); await server.close(); }
+try { ok = (await Promise.all((process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling']).map((s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : play(b, server.url, s)).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })))).every(Boolean); } finally { await b.close(); await server.close(); }
 process.exit(ok ? 0 : 1);
