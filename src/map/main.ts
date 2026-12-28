@@ -7,11 +7,13 @@ import photosUrl from './data/photos.json?url';
 import townUrl from './data/town.json?url';
 import { lonLatToTile, toLonLat } from './geo.ts';
 import { listen } from './input.ts';
-import { COLOUR, View } from './view.ts';
+import { COLOUR, TURN, View } from './view.ts';
 
+/** Photos a night, as in tools/govmap_aerial.py. */
+const NIGHT = 1500;
 const LANG_KEY = 'gtey-lang';
 const COUNTED = ['buildings', 'plots', 'walls', 'trees', 'crossings', 'objects'] as const;
-const SWITCHES: MapKey[] = ['photos', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
+const SWITCHES: MapKey[] = ['photos', 'queue', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text });
 
@@ -31,6 +33,7 @@ function write() {
   el('saved').textContent = say('saved', number(saved), number(all));
   el('bar').style.width = `${(saved / all) * 100}%`;
   el('newest').textContent = newest ? say('newest', new Date(newest).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { timeZone: 'UTC' })) : '';
+  view.town.queue.groups.forEach((_, g) => { el(`left${g}`).textContent = number(view!.waiting.left[g]); });
   facts(view);
 }
 
@@ -41,6 +44,11 @@ function facts(v: View) {
   const { photo, square } = v.picked, [lon, lat] = toLonLat(...point), { zoom, x0, y0, rows } = v.photos;
   const lines: [string, string][] = [[say('photo'), say(!photo ? 'photo_outside' : rows[photo[1]][photo[0]] === '1' ? 'photo_yes' : 'photo_no')]];
   if (photo) lines.push([say('photo_name'), `${zoom}/${x0 + photo[0]}/${y0 + photo[1]}.jpg`]);
+  const at = photo ? photo[1] * rows[0].length + photo[0] : -1, place = photo ? v.waiting.place[at] : -1;
+  if (place >= 0) {
+    const nights = Math.floor(place / NIGHT) + 1, all = v.waiting.left.reduce((a, b) => a + b, 0);
+    lines.push([say('priority'), say(v.town.queue.groups[v.waiting.group[at]])], [say('turn'), say(nights === 1 ? 'turn_next' : 'turn_at', number(place + 1), number(all), number(nights))]);
+  }
   if (photo) for (const id of COUNTED) { const n = v.count(id); if (n) lines.push([say(id), number(n)]); }
   if (square) lines.push([say('square'), `${say(v.squares!.tiles.some(([i, j]) => i === square[0] && j === square[1]) ? 'square_yes' : 'square_no')} (${square.join(', ')})`]);
   lines.push([say('place'), `${lat.toFixed(5)}, ${lon.toFixed(5)}`]);
@@ -68,9 +76,22 @@ function switches(v: View) {
     box.type = 'checkbox'; box.checked = v.on.has(id); box.name = id;
     box.onchange = () => { if (box.checked) v.on.add(id); else v.on.delete(id); v.redraw(); };
     chip.style.background = COLOUR[id]; name.dataset.text = id;
-    label.append(box, chip, name);
+    label.append(box, ...(id === 'queue' ? [name] : [chip, name]));
     el('layers').append(label);
+    if (id === 'queue') el('layers').append(legend(v));
   }
+}
+
+/** The colours of the photos still to come, and how many of each. */
+function legend(v: View) {
+  const list = make('ul');
+  list.append(...v.town.queue.groups.map((g, i) => {
+    const row = make('li'), chip = make('i'), name = make('span'), left = make('b');
+    chip.style.background = TURN[i]; name.dataset.text = g; left.id = `left${i}`;
+    row.append(chip, name, left);
+    return row;
+  }));
+  return list;
 }
 
 function fit(v: View) {

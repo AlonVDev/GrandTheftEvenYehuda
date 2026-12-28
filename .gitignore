@@ -3,6 +3,7 @@ dist/
 out/
 data/raw/
 public/world/
+src/map/data/town.json
 .env*
 __pycache__/
 target/

@@ -1,12 +1,10 @@
 """Tile arithmetic for GovMap's aerial photo. Pure functions: no network, no files."""
 import math
 from dataclasses import dataclass
-
-from pyproj import Transformer
+from functools import cache
 
 TILE_PIXELS = 256
 EARTH_CIRCUMFERENCE = 2 * math.pi * 6378137
-_to_itm = Transformer.from_crs("EPSG:4326", "EPSG:2039", always_xy=True)
 
 Tile = tuple[int, int]
 
@@ -36,9 +34,17 @@ def tile_to_lonlat(x: float, y: float, zoom: int) -> tuple[float, float]:
     return x / count * 360 - 180, lat
 
 
+@cache
+def _to_itm():
+    # Only the download needs this library: the map build, which also runs when the game is published, does without.
+    from pyproj import Transformer
+
+    return Transformer.from_crs("EPSG:4326", "EPSG:2039", always_xy=True)
+
+
 def tile_to_itm(x: float, y: float, zoom: int) -> tuple[float, float]:
     """Israeli grid position, which is what GovMap's API expects."""
-    return _to_itm.transform(*tile_to_lonlat(x, y, zoom))
+    return _to_itm().transform(*tile_to_lonlat(x, y, zoom))
 
 
 def tile_range(area: Area, zoom: int) -> tuple[int, int, int, int]:
@@ -62,13 +68,13 @@ def view_of(tile: Tile, size: int) -> Tile:
     return tile[0] - tile[0] % size, tile[1] - tile[1] % size
 
 
-def centre_first(tiles: list[Tile], centre: Tile, view_size: int) -> list[Tile]:
-    """Whole views in order of distance from the centre, so the useful part comes first."""
+def by_priority(tiles: list[Tile], centre: Tile, view_size: int, group: dict[Tile, int]) -> list[Tile]:
+    """Whole views, the lowest group first and in each group from the centre out. group: one number per view."""
 
     def key(tile: Tile):
         view = view_of(tile, view_size)
         middle = view_size / 2
         distance = math.hypot(view[0] + middle - centre[0], view[1] + middle - centre[1])
-        return distance, view, tile
+        return group[view], distance, view, tile
 
     return sorted(tiles, key=key)

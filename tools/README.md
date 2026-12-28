@@ -17,19 +17,39 @@ Tests: `.venv/bin/pytest tools`.
   and is built into that page. The page has to stay online. No token is needed here.
 - Tiles go to `data/raw/govmap/`, which is not in git. A cloud machine's disk is deleted,
   so there give the project's shared folder: `--store /mnt/project-files/govmap-backup`.
-- It starts at the town centre and works outwards. Run only one download at a time.
+- `photo_order.py` decides the order: map views with houses, then streets and single houses, open land,
+  and last what is past the border, each from the town centre out. `plan` prints how many are left of
+  each. The /map page shows the same queue. Run only one download at a time.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
+
+## photo_check.py: our map against the aerial photo
+
+    .venv/bin/python data/build/run.py 1_import 2_layout
+    .venv/bin/python tools/photo_check.py run
+    .venv/bin/python tools/photo_check.py look move --shuffle 1 --count 25
+    .venv/bin/python tools/photo_check.py apply
+
+- `run` only reports. The proposal for the houses is data/report/photo_check.json (in git), the
+  rest and the picture sheets are in out/photo_check/ (not in git: they show the photo).
+- Run it again after a new batch of tiles. Decisions made by eye are in
+  data/report/photo_seen.json and win over the script.
+- `apply` puts the proposal into data/fixes/buildings.json. Look at every house first and list the wrong
+  ones under "look" in photo_seen.json. Then run the map build and `run` again.
+- Checked by eye in samples of 25: "ok" 25 right, "shape" about 23, "move" about 22. Houses
+  marked "look" are not decided. Not to be trusted yet: roads (parked cars and brick
+  pavements fool it) and missing trees (weeds and crops); about a quarter of the pools are wrong.
 
 ## map_page.py: data of the /map page
 
     python3 tools/map_page.py photos <folder with ortho/>   after each day's download
-    python3 tools/map_page.py town                          after a change in data/in/
+    python3 tools/map_page.py town                          part of `npm run map`
 
 - `photos` writes which tiles are saved (src/map/data/photos.json, in git) and copies the
   photos, with smaller joined ones for zooming out, to public/map/photos/. Commit
   both together, one commit per batch. The game never loads that folder. Without it the
   page shows blue squares.
-- `town` packs the border, buildings, streets, plots, walls and trees into town.json.
+- `town` packs the finished map of the game (houses, streets, plots, walls, trees, objects) and the
+  download queue into town.json. That file is not in git: every publish builds it again.
 
 ## The game's commands
 

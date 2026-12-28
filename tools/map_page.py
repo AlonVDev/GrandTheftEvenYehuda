@@ -4,7 +4,8 @@
   python tools/map_page.py photos <govmap folder>   list the saved aerial tiles; copy them, and smaller
                                                     joined versions for zooming out, to public/map/photos/
                                                     (only for the /map page, never for the game)
-  python tools/map_page.py town                     the map data in data/in/, packed for the page
+  python tools/map_page.py town                     the game's finished map and the download order, packed for the
+                                                    page. `npm run map` does this, so every published game has it
 
 <govmap folder> holds ortho/<layer>/<zoom>/<x>/<y>.jpg: data/raw/govmap or its private backup.
 """
@@ -122,29 +123,48 @@ def pack(points):
     return out
 
 
+def queue():
+    """The map views (5 by 5 photos) in the order they are downloaded, and what each one is fetched for, as a digit."""
+    from govmap_geo import Area, tiles_in, view_of
+    from photo_order import GROUPS, VIEW, in_order
+
+    tiles, group = in_order(tiles_in(Area(**json.loads((ROOT / "tools" / "govmap_areas.json").read_text())["town"]), ZOOM), ZOOM)
+    views = {view_of(t, VIEW): group[t] for t in tiles}
+    steps = [n for (x, y), (px, py) in zip(views, [(0, 0), *views]) for n in ((x - px) // VIEW, (y - py) // VIEW)]
+    return {"size": VIEW, "groups": GROUPS, "views": steps, "group": "".join(map(str, views.values()))}
+
+
 def town():
+    """Everything is read from the finished map build, so the page shows what the game shows."""
+    built = ROOT / "out" / "map"
+    if not (built / "5_street.json").exists() or not (ROOT / "public" / "world" / "index.json").exists():
+        sys.exit("FAIL no finished map: run `npm run map`")
+    layout, street = (json.loads((built / f"{name}.json").read_text(encoding="utf-8")) for name in ("2_layout", "5_street"))
     border = [tuple(p) for p in read("gey/playarea.json")["ring"]]
     near = lambda points: any(inside(border, p[0], p[1]) for p in points)
-    streets, walls = read("wc/streets.json"), read("wc/walls.json")["bays"]
+    trees, objects = [], []
+    for f in sorted((ROOT / "public" / "world").glob("t_*.json")):
+        tile = json.loads(f.read_text(encoding="utf-8"))
+        trees += tile["trees"]
+        for kind, items in tile["props"].items():
+            if not kind.startswith(IN_THE_GROUND):
+                (trees if kind.startswith(TREES) else objects).extend(items)
     # Street areas are few and long, so they are all kept: the page cuts them at the border.
-    areas = lambda *polygons: [[pack(ring) for ring in p] for group in polygons for p in group]
-    rings = lambda items: [[pack(i["ring"])] + [pack(h) for h in i.get("holes") or []] for i in items if near(i["ring"])]
+    areas = lambda polygons: [[pack(ring) for ring in p] for p in polygons]
+    rings = lambda items: [[pack(i["ring"])] for i in items if near(i["ring"])]
     dots = lambda points: pack(sorted((p for p in points if near([p])), key=lambda p: (p[0] // 50, p[1])))
-    places = read("wc/places.json")
-    trees = read("wc/trees.json")["trees"] + [p for kind in places if kind.startswith(TREES) for p in places[kind]]
-    objects = [p for kind in places if not kind.startswith(TREES + IN_THE_GROUND) for p in places[kind]]
     layers = {
-        "plots": ("area", rings(read("gey/plots.json"))),
-        "sidewalks": ("area", areas(streets["sidewalk"], streets["paths"])),
-        "streets": ("area", areas(streets["asphalt"], streets["dirt"])),
-        "buildings": ("area", rings(read("wc/buildings.json")["buildings"])),
+        "plots": ("area", [[pack(r) for r in p["rings"]] for p in layout["plots"] if near(p["rings"][0])]),
+        "sidewalks": ("area", areas(layout["sidewalk"] + street["paths"])),
+        "streets": ("area", areas(layout["asphalt"])),
+        "buildings": ("area", rings(layout["buildings"])),
         "measured": ("area", rings(read("gey/buildings.json"))),
-        "walls": ("line", [pack([b[:2], b[2:4]]) for b in walls if near([b[:2]])]),
+        "walls": ("line", [pack(f["pts"]) for f in street["fences"] if near(f["pts"])]),
         "trees": ("dot", dots(trees)),
-        "crossings": ("dot", dots(read("wc/marks.json")["crossings"])),
+        "crossings": ("dot", dots(street["crossings"])),
         "objects": ("dot", dots(objects)),
     }
-    size = save("town.json", {"border": pack(border), "layers": [{"id": k, "kind": kind, "items": items} for k, (kind, items) in layers.items()]})
+    size = save("town.json", {"border": pack(border), "queue": queue(), "layers": [{"id": k, "kind": kind, "items": items} for k, (kind, items) in layers.items()]})
     counts = ", ".join(f"{len(items) // (2 if kind == 'dot' else 1)} {k}" for k, (kind, items) in layers.items())
     print(f"PASS town.json {size:.1f} MB: {counts}")
 

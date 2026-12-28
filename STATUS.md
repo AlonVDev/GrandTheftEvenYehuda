@@ -11,14 +11,18 @@ Updated 2026-12-28.
   One person, one car, on keyboard, touch and gamepad. A mini-map in the corner and a big
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
-  so far, map data). New photos are added after each night's download. Alon will make the
+  so far, the ones still to come by priority, and the game's own map, built again with every publish). New photos
+  are added after each night's download, houses first. Alon will make the
   repository private once the running work is finished.
 - Light, sky and clouds are our own; cars and window panes mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
 - Next: the gaps below, then the other menus.
-- To look at by eye: 251 houses whose GovMap correction is over 4 m or lands on a road
+- To look at by eye: 78 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
+- Houses in the half of the town with aerial photos were checked by eye: 414 moved, 266 got the outline seen
+  in the photo, 21 removed. Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
+  596, 1740, 1817 and 2786, which only Alon or Amit can tell.
 - Known gaps, coming from White City in this order: the mall's outside, Hadassim's paths and
   the cemetery, house parts (numbers, seating, pergolas, carports), bins, flags and pylons. Also awnings and the Karaso centre's east stairs (they stop short). The strong
   version was not run on a real phone or graphics card here.
