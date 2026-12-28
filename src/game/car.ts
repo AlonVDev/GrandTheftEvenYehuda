@@ -56,6 +56,8 @@ export class Car {
   color = 0x8a1214;
   private readonly body: Rapier.RigidBody;
   private readonly wheels: Wheel[];
+  /** In the air, on its side or on its roof. */
+  aloft = false;
   private readonly from = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private readonly to = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   private readonly base: number;
@@ -171,6 +173,7 @@ export class Car {
       if (a.hit) a.load += f; if (b.hit) b.load -= f;
     }
     for (const w of this.wheels) w.load = Math.max(0, Math.min(w.load, part * G * 6));
+    this.aloft = hits < 2;
     if (hits) this.face.normalize(); else this.face.copy(this.up);
     return hits;
   }

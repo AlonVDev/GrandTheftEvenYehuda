@@ -22,8 +22,9 @@ export const CAR = {
   /** Metres per second below which somebody can walk up and open the door. */ stopped: 3, enter: 1.8,
 };
 
-/** Cars of the town, metres from the player: drawn, solid, a real car, may be drawn in full, back to a light one; and the share of places at the kerb that are taken. */
-export const GARAGE = { seen: 190, solid: 45, real: 18, detail: 24, back: 32, full: 0.85 };
+/** Cars of the town, metres from the player: drawn, solid, a real car, may be drawn in full, back to a light one, with shade under it;
+ * the share of places at the kerb that are taken, and the most cars with such shade. */
+export const GARAGE = { seen: 190, solid: 45, real: 18, detail: 24, back: 32, full: 0.85, shade: 70, shades: 120 };
 
 /** Traffic: metres per second on an open street and in a sharp bend; metres from the player at which cars appear, and vanish. */
 export const TRAFFIC = { speed: 10.5, bend: 3.4, near: 45, far: 130 };
