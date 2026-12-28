@@ -9,14 +9,15 @@ from shapely import affinity, contains_xy, prepare
 from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.strtree import STRtree
 
-SOURCES = ["parks", "mall"]
+SOURCES = ["parks", "mall", "campus", "irus", "yard"]
 FLOOR = 0.055  # how high a playground floor lies over the ground
 WATER = 0.07   # the pond over its lowest bank
+SINK = 0.13    # White City lays its loose paving 0.19 over the ground, we lay it 0.06
 LOW = 0.35     # a kerb: each piece lies on the ground by itself
 APRON = 3      # gaps of up to twice this between a pavement and a building are paved
 TOUCH = 0.3    # pieces this close move up or down together
 CREASE = 0.75  # edges sharper than about 40 degrees stay sharp
-EDGES = {"cloth": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
+EDGES = {"cloth": -1, "heap": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
 
 
 def b64(a):
@@ -64,10 +65,20 @@ class Built:
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
         self.floors(src, keep_out)
         self.signs = [s for d in src for s in d.get("signs", [])]
+        self.covers = [(c["kind"], union([poly(p) for p in c["shapes"]])) for d in src for c in d.get("covers", [])]
+        self.paved = Cells(union([s for kind, s in self.covers if kind == "paved"]))
+        self.open = Cells(union([poly(p) for d in src for p in d.get("open", [])]))  # no garden walls here
+        paved = [d["paved"] for d in src if "paved" in d]
+        self.roads = {int(k): v for p in paved for k, v in p["roads"].items()}
+        self.pavements = [(q["style"], poly(q["shape"])) for p in paved for q in p["pavements"]]
+        self.standing = {k: v for d in src for k, v in d.get("standing", {}).items()}
         self.replaced = {k for d in src for k in d.get("replaces", [])}
         self.boxes, self.shells, self.props, self.block = {}, {}, {}, Polygon()
         for d in src:
             self.stand(d.get("boxes", {}), d.get("rigid"))
+            self.stand(d.get("each", {}), each=True)
+            for q in d.get("sheets", []):
+                self.sheet(q)
             moved = [self.shell(s, d.get("rigid")) for s in d.get("shells", [])]
             if d.get("rigid"):
                 self.block = union([self.block, *(m[0] for m in moved)])
@@ -102,13 +113,15 @@ class Built:
     def tile(self, x, y):
         return int(x // 128), int(y // 128)
 
-    def stand(self, by, rigid=False):
+    def stand(self, by, rigid=False, each=False):
         """Boxes that touch are one thing and keep their shape; only kerbs follow the ground one by one."""
         rows = [(s, b) for s, v in by.items() for b in v]
         low = [b[2] + b[6] - b[3] < LOW for _, b in rows]
         big = [k for k, q in enumerate(low) if not q]
         gap = [self.T.at(b[0], b[1]) - b[3] for _, b in rows]
-        if rigid:
+        if each:
+            pass
+        elif rigid:
             gap = [0] * len(rows)
         elif big:
             group, mean = together([footprint(rows[k][1]) for k in big]), {}
@@ -118,6 +131,17 @@ class Built:
                 gap[k] = sum(mean[g]) / len(mean[g])
         for (s, b), up in zip(rows, gap):
             self.boxes.setdefault(self.tile(b[0], b[1]), {}).setdefault(s, []).append([round(b[0], 2), round(b[1], 2), round(b[2] + up, 2), b[4], b[5], b[6], b[7], *b[8:]])
+
+    def sheet(self, s):
+        """Loose paving follows our ground; where White City raises it on a terrace it keeps its height, with a soft change between."""
+        v = np.array(s["v"], float)
+        near = np.clip(1 - (v[:, 2] - v[:, 3] - 0.37) / 0.5, 0, 1)
+        v[:, 2] += near * (np.array([self.T.at(x, y) for x, y in v[:, :2]]) - v[:, 3]) - SINK
+        tris = v[np.array(s["idx"]).reshape(-1, 3)][:, :, :3]
+        mid = tris.mean(1)
+        at = [self.tile(x, y) for x, y in mid[:, :2]]
+        for t in sorted(set(at)):
+            self.shells.setdefault((*t, s["surface"]), []).append((tris[[k for k, q in enumerate(at) if q == t]], rgb(s["color"])))
 
     def shell(self, s, rigid=False):
         v = np.array(s["v"], float)

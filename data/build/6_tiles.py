@@ -15,7 +15,7 @@ from built import FLOOR, Built, cover_with
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
 from drape import Mesh, Terrain
 from shapely import prepare
-from shapely.geometry import Point, box
+from shapely.geometry import LineString, Point, box
 from tidy import put_door
 
 Roads = import_module("5_street").Roads
@@ -26,9 +26,11 @@ SIDEWALK, MARK, TAR, PATH, BED = 0.15, 0.012, 0.004, 0.04, 0.14
 ISLAND_PAVING = "cream"
 CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "lamp_median": "lamp_median", "crossing_pole": "crossing_pole", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
            "hoop_rail": "hoop_rail", "manhole": "manhole", "manhole_sq": "manhole_sq", "drain_grate": "drain_grate", "elec_cabinet": "elec_cabinet", "hydrant": "hydrant", "park_bin": "park_bin",
-           "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield"}
+           "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield",
+           **{k: k for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv")}}
 POLES = {0: "wood", 1: "concrete", 2: "steel"}
 SOIL, PAVING = 4, 5  # classes of the ground cover
+COVERS = {"lawn": 1, "soil": SOIL, "sand": 3, "paved": PAVING}
 TRAFO = (0.48, 6.25)  # how far behind its pole a transformer hangs, and how high
 ON_PAVING = {"crossing_pole", "lamp_median", "lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
 
@@ -69,29 +71,32 @@ class Town:
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
         self.built = Built(self.T, Cells(union([asphalt, sidewalk])))
         sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)])
-        garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk]))
+        garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape]))
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)
         self.slab = Cells(sidewalk.difference(asphalt.buffer(0.15, join_style=2)).difference(self.pit))
         paint = {k: [poly(q) for q in v] for k, v in st["paint"].items()}
         self.paint = {"white": Cells(union([poly(s) for s in st["stripes"]] + paint.pop("white"))), **{k: Cells(union(v)) for k, v in paint.items()}}
+        # streets laid with stones instead of asphalt, and pavements with their own colour
+        others = union([LineString(r["pts"]).buffer(r["w"] / 2 + 0.6) for r in roads if r["id"] not in self.built.roads])
+        self.stones = {self.built.roads[r["id"]]: Cells(LineString(r["pts"]).buffer(r["w"] / 2 + 2).intersection(asphalt).difference(others)) for r in roads if r["id"] in self.built.roads}
         self.beds = Cells(union([poly(q) for i in lay["islands"] for q in i.get("bed", [])]))
         self.islands = Cells(union([poly(i["shape"]) for i in lay["islands"]]))
         self.edging = Cells(self.islands.shape.buffer(-0.15).difference(self.beds.shape))
         self.rise = islands.rise([i["dome"] for i in lay["islands"] if "dome" in i])
         self.bodies = Cells(union([poly([b["ring"]]) for b in self.buildings] + [poly([self.karaso["ring"]])]).buffer(0.5))
-        for shape, cls in ((union([poly(p) for p in d["wc"]["dirt"]]), SOIL), (self.built.all.shape, PAVING)):
+        for shape, cls in ((union([poly(p) for p in d["wc"]["dirt"]]), SOIL), (self.built.all.shape, PAVING), *((s, COVERS[k]) for k, s in self.built.covers)):
             cover_with(self.cover[1:-1, 1:-1], shape.buffer(g["coverStep"] / 4), a["x0"], a["y0"], g["coverStep"], cls)
         # the pavement round the centre is one design, whatever street it touches
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
         # the way out of every door, with room to walk
         doorstep = Cells(union([poly(p).buffer(0.55) for p in st["steps"]]))
-        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2])] for k, v in lay["places"].items()}, d["shops"] + self.built.signs
+        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs
         self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
-        for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", st["fences"], lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", st["gates"], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
-                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
+        for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])], lambda f: f["pts"][len(f["pts"]) // 2]),
+                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
+                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)
                 self.by.setdefault((kind, int(p[0] // self.size), int(p[1] // self.size)), []).append(q)
@@ -130,10 +135,15 @@ class Town:
         asphalt, garden = self.asphalt.near(here), self.garden.near(here).difference(floor)
         add("ground", here.difference(floor).difference(asphalt).difference(self.sidewalk.near(here)).difference(self.pit).difference(garden).difference(self.islands.near(here)), 0)
         add("ground:bed", self.beds.near(here), self.rise)
-        add("asphalt", asphalt.difference(self.pit), 0)
+        stones = {s: c.near(here) for s, c in self.stones.items()}
+        add("asphalt", asphalt.difference(union([self.pit, *stones.values()])), 0)
+        for s, shape in stones.items():
+            add(f"paving:{s}", shape, 0, True)
         slab = self.slab.near(here)
         by = {self.karaso["paving"]: pieces(slab.intersection(self.forecourt), 0.01)}
-        for p in pieces(slab.difference(self.forecourt), 0.01):
+        for s, shape in self.built.pavements:
+            by.setdefault(s, []).extend(pieces(slab.intersection(shape), 0.01))
+        for p in pieces(slab.difference(union([self.forecourt, *(q[1] for q in self.built.pavements)])), 0.01):
             q = p.representative_point()
             n = self.roads.near(q.x, q.y, PAVED, 25)
             by.setdefault(self.styles[n[0]["id"]] if n else "mixed", []).append(p)

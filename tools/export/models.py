@@ -12,7 +12,7 @@ from plates import PLATES, rail  # noqa: E402
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else "out/export"
 OUT = "public"
-LIMIT_MB = {"props/street.glb": 1.2, "props/walls.glb": 0.9, "trees/near.glb": 3, "props/extra.glb": 2.6}
+LIMIT_MB = {"props/park.glb": 1.8, "props/street.glb": 1.2, "props/walls.glb": 0.9, "trees/near.glb": 3, "props/extra.glb": 2.6}
 KINDS = ["ficus", "olive", "jacaranda", "citrus", "eucalyptus", "pine"]
 STREET = ["lamp_green", "lamp_modern", "bus_stop", "bench_green", "bench_wood", "hoop_rail", "manhole", "manhole_sq", "drain_grate",
           "sign_pole", "lamp_median", "guard_rail", "traffic_light", "elec_cabinet", "hydrant", "park_bin", "recycling_point",
@@ -22,7 +22,8 @@ WALLS = ["ey_fen3_rail", "ey_fen3_slat", "ey_fen3_mesh", "ey_fen3_post", "door_f
 
 
 PARK = ["play_big0", "play_big1", "play_tower0", "play_tower1", "swing_frame", "swing_seat", "swing_baby", "spring_rider0", "spring_rider1", "rope_net", "seesaw", "sandbox", "carousel",
-        "drink_fountain", "bball_hoop", "goal_big", "goal_mini", "tennis_net", "volley_net", "dog_agility", "sail_mast", "mast_foot", "reeds", "water_tower"]
+        "drink_fountain", "bball_hoop", "goal_big", "goal_mini", "tennis_net", "volley_net", "dog_agility", "sail_mast", "mast_foot", "reeds", "water_tower",
+        "tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv", "kit_gas", "kit_gset"]
 POLES = ["pole_wood", "pole_wood_twisted", "pole_concrete", "pole_concrete_twisted", "pole_steel", "pole_steel_twisted"]
 ON_PHONES = ("elec", "water", "hose", "drain", "lamp")
 

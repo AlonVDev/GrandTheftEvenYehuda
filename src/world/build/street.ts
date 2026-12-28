@@ -6,7 +6,7 @@ const KERB = [rgb('#b9b4a8'), rgb('#9c4a3f'), rgb('#ddd8cc'), rgb('#cda23c'), rg
 const KERB_TOP = 0.165, KERB_WIDTH = 0.16;
 
 /** How the bricks of a pavement are laid and coloured: see PAVING in render/surfaces.ts. The number goes into the colour channel. */
-export const PAVING_STYLES = ['herringbone', 'mixed', 'dusty', 'salmon', 'cream', 'yellow', 'deepred'];
+export const PAVING_STYLES = ['herringbone', 'mixed', 'dusty', 'salmon', 'cream', 'yellow', 'deepred', 'grey', 'tan', 'cycle'];
 
 /** A flat layer from the map file, in the Three.js frame. `extra` goes in the fourth colour value. */
 export function layer(t: Tile, l: Layer, color: RGB, skirt = 0, extra = 0): { mesh: Packed; pos: Float32Array; idx: Uint32Array } {

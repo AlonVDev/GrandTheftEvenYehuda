@@ -5,24 +5,19 @@ import json
 import os
 import sys
 
+import campus
+from campus import X, Z, css
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 RAW, OUT = "out/export/built_raw.json", "data/in/wc"
 LIMIT_MB = 3.0
-X, Z = lambda x: round(x - 1779.4, 3), lambda z: round(-(z + 5572.2), 3)
 WATER = "?"
 # batch in White City -> surface here ("2": seen from both sides), and the colour its material adds
 SURFACE = {"det": "paint", "courtS": "paint", "gwP": "plaster", "sail": "cloth", "gpath": "path", "roofF": "paint", "k_shop": "glass", "fence": "paint",
            "m_cr": "paint", "m_det": "paint", "m_tb": "paint", "m_dl": "paint", "m_pk": "paint", "m_fl": "paint", "m_gl": "glass", "m_rl": "glass2", "m_brick": "brick"}
 TINT = {"k_shop": "0a0c0f", "m_gl": "03050d", "m_rl": "36444a", "m_dl": "ffd98a"}
 ELSEWHERE = {"park_bin", "tombstone", "orchard_tree", "trash_bag", "recycling_point", "pylon_hv", "kit_gas", "kit_gset", "bin_240", "bin_walk"}
-
-
-def css(linear):
-    """White City's colours are recorded as linear light; ours are written as usual web colours."""
-    v = [int(linear[i : i + 2], 16) / 255 for i in (0, 2, 4)] if isinstance(linear, str) else [min(1, max(0, c)) for c in linear]
-    return "#" + "".join(f"{round(255 * (c * 12.92 if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)):02x}" for c in v)
 
 
 def tint(batch, col):
@@ -54,6 +49,11 @@ def shells(d, tags, skip=()):
     for (tag, batch, a, b, c, e, n, col), land in zip(d["face"], d["under"]["face"]):
         if tags(tag) and batch not in skip:
             tris += [(SURFACE[batch], tint(batch, col), land, q) for q in (facing(a, b, c, n), facing(a, c, e, n))]
+    return hang(tris)
+
+
+def hang(tris):
+    """Groups of [surface, colour, height of the ground, three corners] that hang together."""
     key, up = lambda p: tuple(round(v * 50) for v in p), {}
 
     def root(k):
@@ -148,7 +148,10 @@ def mall(d):
 
 def main():
     d = json.load(open(RAW))
-    ok = all([write("parks", parks(d)), write("mall", mall(d))])
+    standing = {k: d["places"][k] for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv")}
+    graves = unary_union([Polygon([(x - 7, y - 7), (x + 7, y - 7), (x + 7, y + 7), (x - 7, y + 7)]) for x, y, *_ in standing["tombstone"]]).buffer(4).buffer(-6)
+    lawn = [campus.ring(p) for p in getattr(graves, "geoms", [graves])]
+    ok = all([write("yard", {"covers": [{"kind": "lawn", "shapes": lawn}], "note": "Gravestones, bins and power pylons from White City, by tools/export/built.py", "standing": standing}), write("parks", parks(d)), write("mall", mall(d)), write("campus", campus.campus(d, hang, sign)), write("irus", campus.irus(d, boxes, hang))])
     sys.exit(0 if ok else 1)
 
 
