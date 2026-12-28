@@ -1,7 +1,7 @@
 // Draws the town in the style of White City's map: cream land, white streets with a grey edge, yellow main streets, beige houses.
-import type { Plan } from '../world/query.ts';
+import { type Plan, type XY, pointInRing } from '../world/query.ts';
 
-const LAND = '#f2efe9', EDGE = '#cbc3b6', ROAD = '#ffffff', MAIN = '#fdeaa2', HIGHWAY = '#f8c46c', PATH = '#e3d7c3', HOUSE = '#ddd6cb', HOUSE_EDGE = '#b9afa1', OUTSIDE = '#f2efe999', BORDER = '#8a7f70';
+const LAND = '#f2efe9', EDGE = '#cbc3b6', ROAD = '#ffffff', MAIN = '#fdeaa2', HIGHWAY = '#f8c46c', PATH = '#e3d7c3', HOUSE = '#ddd6cb', HOUSE_EDGE = '#b9afa1', BORDER = '#8a7f70';
 export const INK = '#4b4741', HALO = '#ffffffeb', DARK = '#10262e';
 const AREA: Record<Plan['areas'][number]['kind'], string> = { field: '#eeefd9', grass: '#e6eed3', school: '#f0e7d8', park: '#cfe6b8', wood: '#b7d79e', cemetery: '#dce3d2', play: '#e4efd2', pitch: '#c6e3b0', water: '#a7cfeb' };
 /** Metres: things are kept in squares of this size, so that only the ones on screen are drawn. */
@@ -27,8 +27,11 @@ function trace(path: Path2D, p: Float32Array, closed: boolean) {
   if (closed) path.closePath();
 }
 
-/** One name per street and about every 520 m, turned along the street and never upside down. */
-export function streetNames(roads: Plan['roads']): Label[] {
+/** Metres a letter takes at the smallest scale at which main streets and other streets are named. */
+const LETTER = [8, 4] as const;
+
+/** One name per street and about every 520 m, turned along the street and never upside down. None reaches over the border. */
+export function streetNames(roads: Plan['roads'], inside: (x: number, y: number) => boolean = () => true): Label[] {
   const out: Label[] = [];
   for (const r of roads) {
     const p = r.line, part = (i: number) => Math.hypot(p[i + 2]! - p[i]!, p[i + 3]! - p[i + 1]!);
@@ -43,7 +46,9 @@ export function streetNames(roads: Plan['roads']): Label[] {
       if (out.some((l) => l.text === r.name && Math.hypot(l.x - x, l.y - y) < 260)) continue;
       let angle = Math.atan2(dy, dx);
       if (angle > Math.PI / 2) angle -= Math.PI; else if (angle < -Math.PI / 2) angle += Math.PI;
-      out.push({ text: r.name, x, y, angle, main: r.kind === 'main' || r.kind === 'highway' });
+      const main = r.kind === 'main' || r.kind === 'highway', half = (r.name.length * LETTER[main ? 0 : 1]) / 2, c = Math.cos(angle) * half, s = Math.sin(angle) * half;
+      // Flat it is written along the street, in 3D level on the screen.
+      if (inside(x + c, y + s) && inside(x - c, y - s) && inside(x + half, y) && inside(x - half, y)) out.push({ text: r.name, x, y, angle, main });
     }
   }
   return out;
@@ -56,7 +61,10 @@ export class PlanDrawing {
   private readonly inside = new Path2D();
   private readonly outside = new Path2D();
 
-  constructor(readonly plan: Plan) {
+  readonly plan: Plan;
+
+  constructor(plan: Plan) {
+    this.plan = plan;
     for (const a of plan.areas) { const c = this.cell(a.rings[0]!); for (const r of a.rings) trace(path(c.areas, a.kind), r, true); }
     for (const r of plan.roads) {
       const c = this.cell(r.line, r.w), w = Math.round(r.w);
@@ -65,7 +73,9 @@ export class PlanDrawing {
       if (r.kind !== 'street') trace(path(c[r.kind], w), r.line, false);
     }
     for (const h of plan.houses) trace(this.cell(h).houses, h, true);
-    this.names = streetNames(plan.roads);
+    const ring: XY[] = [];
+    for (let i = 0; i < plan.border.length; i += 2) ring.push([plan.border[i]!, plan.border[i + 1]!]);
+    this.names = streetNames(plan.roads, (x, y) => pointInRing(x, y, ring));
     this.border = boxOf(plan.border);
     trace(this.inside, plan.border, true);
     this.outside.addPath(this.inside);
@@ -95,7 +105,8 @@ export class PlanDrawing {
     lines('highway', HIGHWAY, (w) => Math.max(w * 0.8, 2 * px));
     g.fillStyle = HOUSE; for (const c of cells) g.fill(c.houses);
     if (fine) { g.strokeStyle = HOUSE_EDGE; g.lineWidth = Math.max(0.3, px); for (const c of cells) g.stroke(c.houses); }
-    g.fillStyle = OUTSIDE; g.fill(this.outside, 'evenodd');
+    // The ends of roads reach a little over the border.
+    g.fillStyle = LAND; g.fill(this.outside, 'evenodd');
     g.strokeStyle = BORDER; g.lineWidth = Math.max(1.2, 2 * px); g.setLineDash([12 * px, 8 * px]); g.stroke(this.inside); g.setLineDash([]);
   }
 }

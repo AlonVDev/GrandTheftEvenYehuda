@@ -1,8 +1,8 @@
-"""The town as a drawn map, for the mini-map and the big map: one small file, the lines and outlines only."""
+"""The town as a drawn map, for the mini-map and the big map: one small file, the lines and outlines only, and nothing outside the border."""
 import os
 
 from common import border, lines, path, pieces, poly, read, step_in, write
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Point
 
 UNIT = 0.2  # metres per whole number in the file
 MAIN = {"primary", "secondary"}
@@ -46,8 +46,7 @@ def kind(r, wide):
 
 
 def make(town):
-    a, wc = town.area, read("data/in/wc/landuse.json")
-    land = box(a["x0"], a["y0"], a["x1"], a["y1"])
+    wc, land = read("data/in/wc/landuse.json"), border()
     shapes = lambda polygons: [[flat(p.exterior.coords[:-1]), *(flat(h.coords[:-1]) for h in p.interiors)] for p in polygons]
     areas = [{"kind": k, "shapes": shapes(pieces(land.intersection(poly(s)).simplify(0.4), 4))} for k in ORDER for q in wc["areas"] if AREAS[q["kind"]] == k for s in q["shapes"]]
     water = [{"kind": "water", "shapes": shapes(pieces(land.intersection(poly(s)).simplify(0.2), 4))} for w in wc["water"] for s in w]
@@ -59,7 +58,7 @@ def make(town):
     houses = [flat(b["ring"]) for b in town.buildings] + [flat(town.karaso["ring"])]
     marks = {}
     for s in town.shops:
-        if s["major"]:
+        if s["major"] and land.contains(Point(s["x"], s["y"])):
             marks.setdefault(s["name"], {"name": s["name"], "kind": s["category"], "x": round(s["x"]), "y": round(s["y"])})
-    write("public/world/plan.json", {"unit": UNIT, "border": flat(border().exterior.coords[:-1]), "areas": [q for q in areas + water if q["shapes"]], "roads": roads, "houses": houses, "marks": list(marks.values())})
+    write("public/world/plan.json", {"unit": UNIT, "border": flat(land.exterior.coords[:-1]), "areas": [q for q in areas + water if q["shapes"]], "roads": roads, "houses": houses, "marks": list(marks.values())})
     return os.path.getsize(path("public/world/plan.json"))

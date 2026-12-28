@@ -3,9 +3,12 @@ import type { Physics } from './physics.ts';
 import type { PlayArea } from './playarea.ts';
 
 export type { Plan } from './plan.ts';
+export { type XY, pointInRing } from './geom.ts';
 
 export class World {
-  constructor(private readonly physics: Physics, private readonly area: PlayArea) {}
+  private readonly physics: Physics;
+  private readonly area: PlayArea;
+  constructor(physics: Physics, area: PlayArea) { this.physics = physics; this.area = area; }
 
   /** Height of the highest solid thing below y, Three.js frame. */
   ground(x: number, y: number, z: number, down = 40): number | null {

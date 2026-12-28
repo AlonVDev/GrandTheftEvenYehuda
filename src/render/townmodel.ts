@@ -5,12 +5,13 @@ import { BODY, FAR_TREE, type BuiltFar, WINDOWS } from '../world/build/far.ts';
 import { Heights } from '../world/heights.ts';
 import type { WorldIndex } from '../world/schema.gen.ts';
 import type { Eye, Lens, TownModel } from '../ui/townmodel.ts';
+import { type Border, MIST, MISTY } from './border.ts';
 import type { FarTown } from './far.ts';
 import type { Quality } from './quality.ts';
 
-const LOOK = { land: '#f2efe9', cream: '#efe9df', fov: 45, toSun: new THREE.Vector3(-0.45, 1, 0.35).normalize(), mini: { reach: 330, haze: [230, 330] } };
+const LOOK = { cream: '#efe9df', fov: 45, toSun: new THREE.Vector3(-0.45, 1, 0.35).normalize(), mini: { reach: 330, haze: [230, 330] } };
 const QUAD = new THREE.PlaneGeometry(2, 2);
-const CLEAR = new THREE.Color(LOOK.land), BLACK = new THREE.Color(0);
+const CLEAR = new THREE.Color(MIST), BLACK = new THREE.Color(0);
 /** A colour whose numbers are used as they are written. */
 const raw = (hex: string) => new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
 const MATRIX = new THREE.Matrix4();
@@ -39,14 +40,14 @@ void main(){
 }`;
 const HOUSE_F = PARS + 'varying vec3 vColor; void main(){ gl_FragColor = done(vColor); }';
 const LAND_V = PARS + 'varying vec2 vAt; varying float vLit; void main(){ vec4 p = viewMatrix*vec4(position,1.); vFar = length(p.xyz); vAt = position.xz; vLit = lit(normal)/lit(vec3(0.,1.,0.)); gl_Position = projectionMatrix*p; }';
-const LAND_F = PARS + /* glsl */ `
+const LAND_F = PARS + MISTY + /* glsl */ `
 varying vec2 vAt; varying float vLit; uniform sampler2D tTown, tSheet; uniform vec4 town, sheet; uniform vec2 have;
 void main(){
   vec3 c = haze; vec2 u = (vAt-town.xy)*town.zw, s = (vAt-sheet.xy)*sheet.zw;
   if(have.x > .5 && u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.) c = texture2D(tTown,vec2(u.x,1.-u.y)).rgb;
   vec2 e = abs(s-.5)*2.; vec3 fine = texture2D(tSheet,vec2(s.x,1.-s.y)).rgb;
   c = mix(c, fine, have.y*(1.-smoothstep(.9,.99,max(e.x,e.y))));
-  gl_FragColor = done(c*mix(1.,vLit,.8));
+  gl_FragColor = done(mix(c*mix(1.,vLit,.8),haze,misty(vAt)));
 }`;
 const TREE_V = PARS + /* glsl */ `
 attribute vec4 at; attribute vec2 size; varying vec2 vUv; varying vec3 vTone;
@@ -95,7 +96,7 @@ class View implements Lens {
   }
 }
 
-export interface ModelParts { renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; far: FarTown; built: BuiltFar; index: WorldIndex; quality: Quality; landmark: THREE.Object3D; land: Heights; /** Loads and draws the game's own world for the game's camera as it stands; true while tiles are missing. */ world: (at: THREE.Vector3) => boolean }
+export interface ModelParts { renderer: THREE.WebGLRenderer; camera: THREE.PerspectiveCamera; far: FarTown; built: BuiltFar; index: WorldIndex; quality: Quality; landmark: THREE.Object3D; land: Heights; border: Border; /** Loads and draws the game's own world for the game's camera as it stands, up to the border; true while tiles are missing. */ world: (at: THREE.Vector3) => boolean; /** The game's own view is back. */ left: () => void }
 
 export class TownModel3D implements TownModel {
   readonly land: Heights;
@@ -103,8 +104,8 @@ export class TownModel3D implements TownModel {
   readonly mini: View;
   readonly every: number;
   private readonly scene = new THREE.Scene();
-  private readonly shared = { toSun: { value: LOOK.toSun }, haze: { value: raw(LOOK.land) }, hazeAt: { value: new THREE.Vector2() }, cream: { value: raw(LOOK.cream) } };
-  private readonly ground = { ...this.shared, tTown: { value: null as THREE.Texture | null }, tSheet: { value: null as THREE.Texture | null }, town: { value: new THREE.Vector4() }, sheet: { value: new THREE.Vector4() }, have: { value: new THREE.Vector2() } };
+  private readonly shared = { toSun: { value: LOOK.toSun }, haze: { value: raw(MIST) }, hazeAt: { value: new THREE.Vector2() }, cream: { value: raw(LOOK.cream) } };
+  private readonly ground: Record<'tTown' | 'tSheet', { value: THREE.Texture | null }> & Record<'town' | 'sheet', { value: THREE.Vector4 }> & { have: { value: THREE.Vector2 } } & Record<string, THREE.IUniform> = { ...this.shared, tTown: { value: null as THREE.Texture | null }, tSheet: { value: null as THREE.Texture | null }, town: { value: new THREE.Vector4() }, sheet: { value: new THREE.Vector4() }, have: { value: new THREE.Vector2() } };
   private readonly pieces: { mesh: THREE.Mesh; idx: Uint32Array; ranges: Int32Array; shown: string }[] = [];
   /** All trees, tile after tile; `from` tells where a tile's trees begin and end. The small map draws those in view from a list of its own. */
   private readonly trees: { all: THREE.Mesh; near: THREE.Mesh; from: Map<number, [number, number]>; shown: string };
@@ -124,7 +125,7 @@ export class TownModel3D implements TownModel {
   constructor(private readonly p: ModelParts) {
     const { far, built, quality: q } = p;
     this.every = q.map.every;
-    this.land = p.land;
+    this.land = p.land; Object.assign(this.ground, p.border.uniforms);
     this.big = new View(this.land); this.mini = new View(this.land);
     this.scene.background = null;
     const make = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, toneMapped: false, ...more });
@@ -159,6 +160,7 @@ export class TownModel3D implements TownModel {
     const size = this.p.index.size, tiles = new Map<number, number[][]>(), from = new Map<number, [number, number]>();
     for (const list of lists) for (let i = 0; i < list.length; i += FAR_TREE) {
       const [x, y, z, , w, h] = list.subarray(i, i + FAR_TREE), k = tile(Math.floor(x / size), Math.floor(-z / size));
+      if (this.p.border.outside(x, z) > 0) continue;
       let l = tiles.get(k); if (!l) tiles.set(k, (l = []));
       l.push([x, y, z, (Math.abs(x) * 7.3) % 1, w, h]);
     }
@@ -224,7 +226,7 @@ export class TownModel3D implements TownModel {
   }
 
   /** The game's camera gets its own lens back. */
-  leave() { const s = this.saved, c = this.p.camera; if (!s) return; c.near = s.near; c.fov = s.fov; c.updateProjectionMatrix(); this.saved = null; }
+  leave() { const s = this.saved, c = this.p.camera; if (!s) return; this.p.left(); c.near = s.near; c.fov = s.fov; c.updateProjectionMatrix(); this.saved = null; }
 
   drawMini(eye: Eye, frame: DOMRect) {
     const view = this.mini, ratio = Math.max(1, Math.min(2, this.p.renderer.getPixelRatio())), w = Math.round(frame.width * ratio), h = Math.round(frame.height * ratio), c = view.camera;

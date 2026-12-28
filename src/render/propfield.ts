@@ -23,6 +23,7 @@ export class PropField {
   private readonly batches = new Map<string, Batch>();
   private readonly place = new Float32Array(16);
   private dirty = true;
+  private within: ((x: number, z: number) => boolean) | null = null;
   /** Distance of the object looked at last. */
   private d = 0;
   private readonly front: number[] = [];
@@ -52,6 +53,8 @@ export class PropField {
   }
   remove(tile: string) { for (const m of this.models.values()) m.lists.delete(tile); for (const l of this.waiting.values()) l.delete(tile); this.dirty = true; }
   refresh() { this.dirty = true; }
+  /** Draw only what stands in the places for which `within` holds (Three.js x and z); null for everything. */
+  only(within: ((x: number, z: number) => boolean) | null) { if (within !== this.within) { this.within = within; this.dirty = true; } }
 
   /** Pick what is in view. Does nothing while the camera has hardly moved. */
   update(camera: THREE.PerspectiveCamera, look: THREE.Vector3) {
@@ -132,7 +135,7 @@ export class PropField {
 
   private level(m: Model, l: Float32Array, i: number, p: THREE.Vector3): number {
     const dx = l[i] - p.x, dy = l[i + 1] - p.y, dz = l[i + 2] - p.z, d = (this.d = Math.sqrt(dx * dx + dy * dy + dz * dz));
-    if (d > m.reach) return -1;
+    if (d > m.reach || (this.within && !this.within(l[i], l[i + 2]))) return -1;
     if (d > NEAR + m.size) {
       this.sphere.center.set(l[i], l[i + 1], l[i + 2]); this.sphere.radius = m.size * Math.max(l[i + 4], l[i + 5]) + STEP + d * TURN * 1.3;
       if (!this.frustum.intersectsSphere(this.sphere)) return -1;
