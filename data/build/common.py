@@ -14,6 +14,7 @@ from shapely.strtree import STRtree
 np.seterr(divide="ignore", invalid="ignore")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 NEW_ID = 200000  # building ids from here on are houses only GEY has
+TRACED_ID = 210001  # and from here on buildings traced on the aerial by hand
 WORK = os.path.join(ROOT, "out", "map")
 
 

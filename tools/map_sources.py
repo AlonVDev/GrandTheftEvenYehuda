@@ -62,7 +62,7 @@ def classes(d):
 def corrected_houses(d):
     rings = {str(b["id"]): b["ring"] for b in read("data/in/wc/buildings.json")["buildings"]}
     ids = {str(i) for i in [*d["move"], *d["outline"], *d["remove"], *d["replace"], *d["roof"], *d["floors"]]}
-    return [[rings[i]] for i in sorted(ids) if i in rings]
+    return [[rings[i]] for i in sorted(ids) if i in rings] + [[b["ring"]] for b in d["add"].values()]
 
 
 def garden_plants(d):
