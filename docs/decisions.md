@@ -85,6 +85,7 @@ One line each. Replace a line when it changes; git keeps the history.
   Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).
 - Traffic keeps to the streets of the road graph, never service roads. It is made near the player and goes again out of sight (session, 2026-12-28).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
-  Only the nearest are real cars; the others are light models drawn in one go (Amit, 2026-12-28).
+  Only the nearest are real cars; the others are light models drawn in one go: the finest within 120 m (100 m on strong phones, 60 m on others),
+  a middle one, and the lightest far away. Where many cars stand together, only the nearest get the finest (Amit, 2026-12-28).
   Its 12 racing and classic cars (VDrift, Speed Dreams) stand at the bays nearest the start. Marks, sponsors and drivers are taken out,
-  the doors are cut free, and the two with the wheel on the right are mirrored (Amit, 2026-12-28).
+  the doors are cut free, they borrow a road car's cabin fitted into their body (the F40 has its own), and the two with the wheel on the right are mirrored (Amit, 2026-12-28).

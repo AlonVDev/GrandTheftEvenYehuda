@@ -15,8 +15,10 @@ import { GARAGE } from './config.ts';
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
 export type Spot = [number, number, number, CarKind?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null; bb: number[] }
-interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
+interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number; /** Cars within `reach` metres get the finest light model, the `most` nearest of them. */ fine: { files: string[]; reach: number; most: number } }
 
+/** Metres between two rings in which cars are counted. */
+const RING = 4;
 const noise = (x: number, y: number, k: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 /** A real car that is drawn as one of the light ones. */
@@ -39,6 +41,7 @@ export class Garage {
   private readonly under = new Under(GARAGE.shades);
   private tick = 0;
   private cursor = 0;
+  private readonly rings = new Uint16Array(40);
   /** Told about every car that becomes a real one. */
   onReal: (car: Car) => void = () => {};
   /** Somebody to sit at the wheel of a car that is drawn in full, and the way back. */
@@ -79,9 +82,11 @@ export class Garage {
     this.tick++;
     this.settle(at); this.shade(at);
     if (this.tick % 10) return;
+    const fine = this.sharp(at);
+    for (const c of this.live) if (!c.dressed.full) kit.fleet.level((c.dressed as Light).id, this.grade(c.position.distanceTo(at), fine));
     for (const p of this.parked) {
       const d = p.at.distanceTo(at);
-      kit.fleet.show(p.id, d < GARAGE.seen);
+      kit.fleet.show(p.id, d < GARAGE.seen); kit.fleet.level(p.id, this.grade(d, fine));
       if (d < GARAGE.solid && !p.body) p.body = this.block(p); else if (d > GARAGE.solid + 15 && p.body) { this.physics.world.removeRigidBody(p.body); p.body = null; }
     }
     // A wreck stays a wreck for as long as there are not too many of them.
@@ -89,6 +94,16 @@ export class Garage {
     for (const c of [...this.live]) if (!c.driven && !c.pilot && !c.wait && c !== this.current && c.position.distanceTo(at) > (c.wrecked && wrecks < 5 ? GARAGE.seen : GARAGE.back)) this.retire(c);
     for (const p of [...this.parked]) if (p.at.distanceTo(at) < GARAGE.real) { this.wake(p); break; }
     this.choose(at);
+  }
+
+  private grade(d: number, fine: number) { const top = this.kit!.fine.files.length - 1; return d < fine ? top : d < GARAGE.middle ? top - 1 : 0; }
+
+  /** How far the finest models reach just now: less where many cars stand together. */
+  private sharp(at: THREE.Vector3): number {
+    const { reach, most } = this.kit!.fine, n = this.rings.fill(0), put = (p: THREE.Vector3) => { const i = Math.floor(p.distanceTo(at) / RING); if (i < n.length) n[i]++; };
+    for (const c of this.live) put(c.position); for (const p of this.parked) put(p.at);
+    let sum = 0, i = 0; while (i < n.length && i * RING < reach && (sum += n[i]) <= most) i++;
+    return Math.min(reach, i * RING);
   }
 
   /** Soft shade on the road under every car nearby that stands on its wheels. */

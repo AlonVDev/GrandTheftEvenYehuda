@@ -10,6 +10,8 @@ import sys
 import numpy as np
 from PIL import Image
 
+from cabin import Room, cabin, panel
+from glb import pieces, read
 from thin import thin
 
 OUT = "out/export/racing"
@@ -46,35 +48,6 @@ DRIVERS = {
     "milano": [(0.133, 0.0, 0.211, 0.103), (0.0, 0.108, 0.176, 0.292)], "nsx": [(0.182, 0.0, 0.334, 0.117)], "silber": [(0.133, 0.0, 0.211, 0.103), (0.0, 0.104, 0.185, 0.275)],
     "spirit": [(0.015, 0.21, 0.168, 0.323), (0.005, 0.325, 0.105, 0.385)], "zentek": [(0.846, 0.115, 1.0, 0.237), (0.906, 0.0, 1.0, 0.115)],
 }
-KIND = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
-
-
-def read(path):
-    b = open(path, "rb").read()
-    n = struct.unpack("<I", b[12:16])[0]
-    return json.loads(b[20 : 20 + n]), b[20 + n + 8 :]
-
-
-def numbers(j, d, i):
-    a = j["accessors"][i]
-    v, t, n = j["bufferViews"][a["bufferView"]], np.dtype(KIND[a["componentType"]]), {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
-    x = np.ndarray((a["count"], n), t, d, v.get("byteOffset", 0) + a.get("byteOffset", 0), (v.get("byteStride", t.itemsize * n), t.itemsize)).astype(float)
-    return np.maximum(x / np.iinfo(t).max, -1) if a.get("normalized") else x
-
-
-def pieces(j, d, only=""):
-    """Every shape as [name, material number, points, directions, places in the picture, triangles], in the car's own metres."""
-    for n in j["nodes"]:
-        if "mesh" not in n or not n.get("name", "").startswith(only):
-            continue
-        x, y, z, w = n.get("rotation", [0, 0, 0, 1])
-        r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(n.get("scale", [1, 1, 1]))
-        for p in j["meshes"][n["mesh"]]["primitives"]:
-            a = p["attributes"]
-            pos = numbers(j, d, a["POSITION"]) @ r.T + np.array(n.get("translation", [0, 0, 0]))
-            nor = numbers(j, d, a["NORMAL"]) @ np.linalg.inv(r)
-            uv = numbers(j, d, a["TEXCOORD_0"]) if "TEXCOORD_0" in a else np.zeros((len(pos), 2))
-            yield [n["name"], p["material"], pos, nor / np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9), uv, numbers(j, d, p["indices"]).astype(int).reshape(-1, 3)]
 
 
 def cover(im, box):
@@ -231,6 +204,20 @@ def car(src, ours, theirs, paint, wheels):
         k = ("glass", p[1]) if p[0] == "glass" else (p[0], j["materials"][p[1]]["pbrMetallicRoughness"]["baseColorTexture"]["index"])
         q = joined.get(k)
         joined[k] = p if q is None else [p[0], p[1], *(np.vstack([a, b]) for a, b in zip(q[2:5], p[2:5])), np.vstack([q[5], p[5] + len(q[2])])]
+    if ours == "f40":
+        # Its steering wheel lies round the middle of the car in the file.
+        for k, p in joined.items():
+            if k[0] == "steer":
+                p[2] = p[2] + np.array(e["steer"]) - (p[2].min(axis=0) + p[2].max(axis=0)) / 2
+    elif ours not in OPEN:
+        # What the body has of an old cabin makes room for the new one.
+        joined = {k: p for k, p in joined.items() if k[0] not in ("int", "steer")}
+        room = Room([(p[2], p[5]) for k, p in joined.items()])
+        for k, p in joined.items():
+            if k[0] == "body":
+                at = p[2][p[5]]
+                inner = room.deep(at.reshape(-1, 3)).reshape(-1, 3).all(axis=1) & (at[..., 1].min(axis=1) > 0.22) & (at[..., 2].max(axis=1) < e["eye"][2] + 1.15) & (at[..., 2].min(axis=1) > e["eye"][2] - 1.1)
+                p[5] = p[5][~inner]
     half = max(e["wheels"]["fl"][0] + e.get("tireW", 0.2) / 2, 0.7)
     top = max(p[2][:, 1].max() for p in joined.values())
     if ours not in OPEN:
@@ -252,6 +239,10 @@ def car(src, ours, theirs, paint, wheels):
         e["parts"][k] = [[s, int(a), int(c * 3)] for s, a, c in zip(("shell", "FL", "FR"), ends, count) if c]
         for i, s in ((1, "FL"), (2, "FR")):
             swung[s].append([p[2], p[3], p[5][ends[i] // 3 : ends[i + 1] // 3]])
+    seats, cloth = None, {}
+    if ours != "f40":
+        room = Room([(p[2], p[5]) for k, p in joined.items() if k[0] in ("body", "glass")])
+        seats, cloth = cabin(src, e, room, 0.2, ours in OPEN)
     pics = {}
     for t, x in enumerate(j["textures"]):
         im = j["images"][x["source"]]
@@ -308,6 +299,16 @@ def car(src, ours, theirs, paint, wheels):
                 f.j["extras"]["parts"][name] = parts
             f.add(name, mat, pos, nor, None if kind == "glass" else uv, np.asarray(tri))
             total += len(tri)
+        sewn = {}
+        for name, t, pos, nor, uv, tri in seats or [] if path.startswith("public/") else []:
+            if t not in sewn:
+                sewn[t] = f.material("cabin", rough=0.75, picture=f.picture(cloth[t].copy(), size))
+            if far and len(tri) > 600:
+                tri, _ = thin(pos, tri, 3000, look=uv * 0.3, most=0.02)
+            f.add(name, sewn[t], pos, nor, uv, np.asarray(tri))
+            total += len(tri)
+        if ours == "milano":
+            panel(f, room, e["eye"])
         for p, look in lent or []:
             pb = look["pbrMetallicRoughness"]
             tri = p[5]

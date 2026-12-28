@@ -1,5 +1,5 @@
 """One light model of every car, for cars that stand or drive further away, all in one file: python3 tools/export/fleet.py <white-city/www/models>
-Colours, pictures and materials become one colour per point (alpha 1: takes the paint of the car). fleet.mjs then thins the shapes out."""
+Colours, pictures and materials become one colour per point; its alpha says what it is made of: 1 the paint of the car, 2/3 glass, 1/3 metal, 0 the rest. fleet.mjs then thins the shapes out."""
 import io
 import json
 import os
@@ -35,7 +35,7 @@ def matrix(n):
     return r * np.array(n.get("scale", [1, 1, 1])), np.array(n.get("translation", [0, 0, 0]))
 
 
-def soup(path):
+def soup(path, whole=False):
     j, data = read(path)
     e = j.get("extras") or j["asset"]["extras"]
     pics, P, N, C, F, at = {}, [], [], [], [], 0
@@ -50,7 +50,8 @@ def soup(path):
     for n in j["nodes"]:
         name = n.get("name", "")
         full = name.removeprefix("far_")
-        if "mesh" not in n or full.startswith(HIDDEN) or (not name.startswith("far_") and "far_" + name in names):
+        twin = whole and name.startswith("far_") and full in names
+        if "mesh" not in n or full.startswith(HIDDEN) or twin or (not whole and not name.startswith("far_") and "far_" + name in names):
             continue
         r, move = matrix(n)
         for p in j["meshes"][n["mesh"]]["primitives"]:
@@ -61,7 +62,7 @@ def soup(path):
             look = j["materials"][p["material"]] if "material" in p else {}
             pb = look.get("pbrMetallicRoughness", {})
             col = np.tile(np.array(pb.get("baseColorFactor", [1, 1, 1, 1])[:3], float), (len(pos), 1))
-            paint = np.full(len(pos), 1.0 if full.startswith("body_paint") else 0.0)
+            paint = np.full(len(pos), 1.0 if full.startswith("body_paint") else 1 / 3 if full.startswith(("body_lamp", "wheel_alloy")) or (pb.get("metallicFactor", 1) > 0.5 and "baseColorTexture" not in pb) else 0.0)
             if "COLOR_0" in a:
                 col *= numbers(j, data, a["COLOR_0"])[:, :3]
             if "baseColorTexture" in pb and "TEXCOORD_0" in a:
@@ -76,7 +77,7 @@ def soup(path):
                     paint[bare] = 1
             if full.startswith("glass_win") or (full.startswith("glass_") and look.get("alphaMode") == "BLEND" and "lens" not in full and "_x" not in full):
                 col[:] = (0.012, 0.016, 0.02)
-                paint[:] = 0
+                paint[:] = 2 / 3
             if full.startswith("body_lampx") and "TEXCOORD_0" in a and "baseColorTexture" not in pb:
                 pass
             idx = numbers(j, data, p["indices"]).astype(np.uint32).reshape(-1, 3) if "indices" in p else np.arange(len(pos), dtype=np.uint32).reshape(-1, 3)
@@ -95,20 +96,22 @@ def soup(path):
 
 def main():
     src = sys.argv[1]
-    os.makedirs(OUT, exist_ok=True)
+    os.makedirs(f"{OUT}/whole", exist_ok=True)
     index = {}
     # The racing cars come from racing.py, without marks and drivers.
     files = {**{k: f"{src}/{v}" for k, v in CARS.items()}, **{k: f"{CLEAN}/{v[0]}" for k, v in RACING.items()}}
     for ours, path in files.items():
         light = f"{path}_l.glb"
-        e, p, n, c, f = soup(light if os.path.exists(light) else f"{path}.glb")
-        with open(f"{OUT}/{ours}.bin", "wb") as out:
-            for v in (p.astype("<f4"), n.astype("<f4"), np.clip(c, 0, 1).astype("<f4"), f.astype("<u4")):
-                out.write(v.tobytes())
-        index[ours] = {"points": len(p), "faces": len(f), **{k: e[k] for k in ("bb", "wheels", "tireR", "eye")}}
-    json.dump(index, open(f"{OUT}/index.json", "w"))
-    for faces, name in ((3200, "fleet"), (1500, "fleet_s")):
-        subprocess.run(["node", "tools/export/fleet.mjs", OUT, str(faces), name], check=True)
+        for folder, file, whole in ((OUT, light if os.path.exists(light) else f"{path}.glb", False), (f"{OUT}/whole", f"{path}.glb", True)):
+            e, p, n, c, f = soup(file, whole)
+            with open(f"{folder}/{ours}.bin", "wb") as out:
+                for v in (p.astype("<f4"), n.astype("<f4"), np.clip(c, 0, 1).astype("<f4"), f.astype("<u4")):
+                    out.write(v.tobytes())
+            index.setdefault(folder, {})[ours] = {"points": len(p), "faces": len(f), **{k: e[k] for k in ("bb", "wheels", "tireR", "eye", "steer") if e.get(k)}}
+    for folder, list_ in index.items():
+        json.dump(list_, open(f"{folder}/index.json", "w"))
+    for folder, faces, name in ((f"{OUT}/whole", 9000, "fleet_h"), (OUT, 3200, "fleet"), (OUT, 1500, "fleet_s")):
+        subprocess.run(["node", "tools/export/fleet.mjs", folder, str(faces), name], check=True)
 
 
 main()
