@@ -27,6 +27,8 @@ export class Boarding {
   private victim: Figure | null = null;
   private thrown: Thrown[] = [];
   private shut = 9;
+  private tapped = 9;
+  private readonly tap = new THREE.Vector3();
   private readonly start = new THREE.Vector3();
   private turned = 0;
 
@@ -34,6 +36,9 @@ export class Boarding {
   constructor(private readonly me: Person, private readonly world: World, private readonly physics: Physics, private readonly seated: (car: Car) => void, private readonly free: () => void, private readonly fallen: (who: Figure, at: THREE.Vector3, heading: number, from: THREE.Vector3) => void) {}
 
   get busy() { return this.stage !== null; }
+
+  /** Reach out for a part of a car that is opened or shut from outside. */
+  touch(at: THREE.Vector3) { this.tapped = 0; this.tap.copy(at); }
 
   /** Go to the car and get in. */
   enter(car: Car) {
@@ -131,6 +136,11 @@ export class Boarding {
       if (a.t >= end) { this.thrown.splice(this.thrown.indexOf(a), 1); this.fallen(a.who, a.who.model.position, a.who.model.rotation.y, a.car.position); }
     }
     if (this.stage) { this.me.model.visible = true; this.play(dt * PACE); if (this.stage) { this.me.position.copy(this.me.model.position); this.me.heading = this.me.model.rotation.y; } return; }
+    if (!riding && this.tapped < 0.6) {
+      const k = Math.sin((this.tapped / 0.6) * Math.PI), p = this.me.position; this.tapped += dt;
+      this.me.heading += wrap(Math.atan2(this.tap.x - p.x, this.tap.z - p.z) - this.me.heading) * Math.min(1, dt * 12);
+      this.me.model.updateMatrixWorld(true); this.hand(this.me.figure, false, this.tap, k);
+    }
     if (riding) { this.me.model.visible = !inside; if (!inside) this.sitting(this.me.figure, riding, this.shut < 1 ? smooth(this.shut, 0, 0.2) * (1 - smooth(this.shut, 0.6, 0.9)) : 0); this.shut += dt; if (this.shut > 0.25 && this.shut < 0.6) riding.door('FL', false, 2.6); }
   }
 

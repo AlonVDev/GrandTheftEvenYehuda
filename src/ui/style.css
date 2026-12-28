@@ -24,7 +24,7 @@ small { opacity: .75; }
 #help, #hint, #edge, #travel { position: absolute; left: 50%; translate: -50% 0; background: #0f151ab8; border-radius: 9px; padding: .45em .95em; text-align: center; width: max-content; max-width: 92vw; }
 #help { bottom: calc(1.1rem + env(safe-area-inset-bottom)); font-size: .9rem; }
 @media (orientation: portrait) { .touch #help { bottom: calc(10.8rem + env(safe-area-inset-bottom)); } }
-#hint { bottom: 24vh; font-weight: 700; }
+#hint { bottom: 24vh; font-weight: 700; white-space: pre-line; }
 #edge { top: 16vh; }
 #travel { top: 42vh; font-weight: 700; }
 #speed { position: absolute; bottom: calc(1.2rem + env(safe-area-inset-bottom)); right: calc(1.4rem + env(safe-area-inset-right)); }
@@ -59,5 +59,6 @@ small { opacity: .75; }
 #jump { bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
 #use, #sink { bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
 #touch #seat { bottom: calc(11rem + env(safe-area-inset-bottom)); }
+#touch #part { inset-inline-end: calc(9.8rem + env(safe-area-inset-right)); bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
 #touch #fly { inset-inline-end: calc(7rem + env(safe-area-inset-right)); bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }

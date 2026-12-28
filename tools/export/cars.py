@@ -117,7 +117,7 @@ def mark_simple(j, data):
 
 def thinner(j, data, share):
     """The trucks have no simple twin: their big pieces keep a share of their triangles, and the doors stay doors."""
-    data, parts, left = bytearray(data), (j.get("extras") or j["asset"]["extras"]).get("parts", {}), 0
+    data, parts, left = bytearray(data), (j.get("extras") or j["asset"].get("extras", {})).get("parts", {}), 0
     owner = {n["mesh"]: n["name"] for n in j["nodes"] if "mesh" in n}
     for m, mesh in enumerate(j["meshes"]):
         for p in mesh["primitives"]:
@@ -136,13 +136,32 @@ def thinner(j, data, share):
     return j, bytes(data)
 
 
+def compact(j, data):
+    """Only the points that a triangle still uses, for a file without pictures."""
+    out, views, accs = bytearray(), [], []
+
+    def store(x, a, target):
+        x = np.pad(x, ((0, 0), (0, -(x.shape[1] * x.itemsize) % 4 // x.itemsize))) if target == 34962 else x
+        out.extend(b"\0" * (-len(out) % 4))
+        views.append({"buffer": 0, "byteOffset": len(out), "byteLength": x.nbytes, "target": target, **({"byteStride": x.shape[1] * x.itemsize} if target == 34962 else {})})
+        out.extend(x.tobytes())
+        accs.append({**{k: v for k, v in a.items() if k != "byteOffset"}, "bufferView": len(views) - 1, "count": len(x)})
+        return len(accs) - 1
+
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            a = j["accessors"][p["indices"]]
+            used, idx = np.unique(numbers(j, data, p["indices"])[: a["count"], 0], return_inverse=True)
+            p["attributes"] = {k: store(numbers(j, data, i)[used], j["accessors"][i], 34962) for k, i in p["attributes"].items()}
+            p["indices"] = store(idx.reshape(-1, 1).astype("<u2" if a["componentType"] == 5123 else "<u4"), a, 34963)
+    j["accessors"], j["bufferViews"], j["buffers"] = accs, views, [{"byteLength": len(out)}]
+    return j, bytes(out)
+
+
 def inner(src, out):
-    """What shows when a door, the bonnet or the boot is open: White City's cp_ file without the small flaps."""
-    j, data = read(src)
-    for n in j["nodes"]:
-        if "mesh" in n and n["name"].split("_")[0] not in ("shell", "FL", "FR", "hood", "boot"):
-            del n["mesh"]
-    write(out, *keep_simple(j, data))
+    """What shows when a part is open: White City's cp_ file as it is, and one with fewer triangles for phones."""
+    shutil.copyfile(src, f"{out}.glb")
+    write(f"{out}_s.glb", *compact(*keep_simple(*thinner(*read(src), 0.35))))
 
 
 def one_of_each():
@@ -198,7 +217,7 @@ def main():
             j, data = thinner(j, data, 0.4)
         write(f"public/cars/{ours}_s.glb", j, data)
         lift(f"public/cars/{ours}_s.glb", ours)
-        inner(f"{src}/{theirs.replace('car_', 'cp_') if 'car_' in theirs else 'cp_' + theirs}.glb", f"public/cars/{ours}_in.glb")
+        inner(f"{src}/{theirs.replace('car_', 'cp_') if 'car_' in theirs else 'cp_' + theirs}.glb", f"public/cars/{ours}_in")
         print(f"PASS cars/{ours}_s.glb {len(data) / 1e6:.2f} MB")
 
 

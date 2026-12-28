@@ -11,9 +11,12 @@ import type { TownModel } from './townmodel.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** A part of a car that can be opened from here. */
+export type Part = Extract<TextKey, `part_${string}`> extends `part_${infer P}` ? P : never;
+
 export class Hud {
   readonly text = new Text();
-  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat') };
+  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat'), open: el('part') };
   readonly settings = new Settings();
   /** The two maps; their pictures come once the town is standing. */
   readonly map = new BigMap(el('map'), el('map').querySelector('canvas')!, this.text, this.settings);
@@ -24,6 +27,8 @@ export class Hud {
   private driving = false;
   private flying = false;
   private near = false;
+  private part: Part | null = null;
+  private opened = false;
   private helpUntil = 0;
   private shown = '';
   private readonly frames: number[] = [];
@@ -54,10 +59,10 @@ export class Hud {
   setDevice(d: Device) { this.device = d; el('touch').hidden = d !== 'touch'; el('hud').classList.toggle('touch', d === 'touch'); this.refresh(); }
 
   /** Called every frame; touches the page only when something changed. */
-  update(driving: boolean, flying: boolean, nearCar: boolean, speed: number, atEdge: boolean) {
-    if (driving !== this.driving || flying !== this.flying || nearCar !== this.near) {
+  update(driving: boolean, flying: boolean, nearCar: boolean, part: Part | null, opened: boolean, speed: number, atEdge: boolean) {
+    if (driving !== this.driving || flying !== this.flying || nearCar !== this.near || part !== this.part || opened !== this.opened) {
       const other = driving !== this.driving || flying !== this.flying;
-      this.driving = driving; this.flying = flying; this.near = nearCar; if (other) this.help(); else this.refresh();
+      this.driving = driving; this.flying = flying; this.near = nearCar; this.part = part; this.opened = opened; if (other) this.help(); else this.refresh();
     }
     const state = `${driving ? Math.round(Math.abs(speed) * 3.6) : ''}|${atEdge}|${performance.now() < this.helpUntil}`;
     if (state === this.shown) return;
@@ -73,12 +78,14 @@ export class Hud {
     el('help').textContent = t.get(`${this.flying ? 'fly' : debug ? 'debug' : this.driving ? 'drive' : 'help'}_${this.device}`);
     el('jump').textContent = t.get(this.flying ? 'up' : this.driving ? 'handbrake' : 'jump');
     el('fly').hidden = !debug; el('fly').textContent = t.get(this.flying ? 'land' : 'fly'); el('sink').hidden = !this.flying;
-    el('seat').hidden = !this.driving;
+    el('seat').hidden = this.flying;
     el('use').textContent = t.get(this.driving ? 'leave' : 'enter');
     el('use').hidden = !this.driving && !this.near;
     const key = this.device === 'gamepad' ? 'Y' : 'F';
-    el('hint').hidden = this.driving || !this.near || this.device === 'touch';
-    el('hint').textContent = `${key} · ${t.get('enter')}`;
+    const part = this.part && `${t.get(this.opened ? 'shut' : 'open')}: ${t.get(`part_${this.part}`)}`, open = part && !(this.driving && !this.opened);
+    el('part').hidden = !part; el('part').textContent = part ?? '';
+    el('hint').hidden = this.device === 'touch' || !(open || (this.near && !this.driving));
+    el('hint').textContent = [this.near && !this.driving && `${key} · ${t.get('enter')}`, open && `${this.device === 'gamepad' ? 'X' : 'E'} · ${part}`].filter(Boolean).join('\n');
   }
 
   /** Frame counter: now, average and the slowest 1 % of the last five minutes. */

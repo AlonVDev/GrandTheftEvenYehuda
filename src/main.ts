@@ -7,6 +7,7 @@ import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Travel } from './game/travel.ts';
 import { Life } from './game/life.ts';
+import type { CarPart } from './render/carmodel.ts';
 import { Garage, type Spot } from './game/garage.ts';
 import { Person } from './game/person.ts';
 import { type Actions, Input, NO_ACTIONS } from './input/input.ts';
@@ -90,7 +91,7 @@ async function start() {
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
   const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
-  let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0;
+  let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0, part: { car: Car; name: CarPart } | null = null;
   const governor = new Governor(q, () => resize());
   const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(governor.ratio); renderer.setSize(w, h, false); post?.resize(); camera.aspect = w / h; camera.updateProjectionMatrix(); town.field.refresh(); };
   addEventListener('resize', resize); resize();
@@ -151,7 +152,8 @@ async function start() {
     const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
     jump ||= a.jump;
     if (a.use) swap();
-    if (a.view && ride.driven) { view.inside = !view.inside; ride.sitInside(view.inside); view.jump(); }
+    if (a.view && !me.flying && !life.boarding.busy) { view.inside = !view.inside; if (ride.driven) ride.sitInside(view.inside); view.jump(); }
+    if (a.open && part) { part.car.toggle(part.name); if (!ride.driven) life.boarding.touch(part.car.grip(part.name, view.look.clone().copy(me.position).setY(me.position.y + 1))); }
     if (a.map) hud.onMap();
     if (a.fly && hud.settings.get('debug') && !travel.busy) fly();
     if (travel.step()) view.jump();
@@ -176,8 +178,10 @@ async function start() {
     life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null, view.inside);
     const at = ride.driven ? ride.position : me.position;
     if (!travel.busy) garage.update(at);
-    near = !ride.driven && !me.busy && garage.nearest(me.position, CAR.enter) !== null;
-    view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying);
+    const beside = ride.driven || me.busy || me.flying ? null : garage.nearest(me.position, CAR.enter), name = ride.driven ? ride.glovebox : beside?.partAt(me.position) ?? null;
+    near = beside !== null; part = name && { car: beside ?? ride, name };
+    if (!ride.driven && !me.busy) me.model.visible = !view.inside || me.flying;
+    view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
     test.pose?.(camera, view.look);
@@ -185,7 +189,7 @@ async function start() {
     hud.where(where());
     model.showMini();
     const drawn = renderer.info.render.calls;
-    hud.update(ride.driven, me.flying, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+    hud.update(ride.driven, me.flying, near, part?.name ?? null, !!part?.car.standsOpen(part.name), ride.speed, world.toEdge(at.x, -at.z) < 1.5);
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
@@ -205,9 +209,9 @@ async function start() {
   hud.ready();
   const fleet = async () => {
     const [list, data] = await Promise.all([fetch(`${BASE}cars/fleet${q.suffix}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/fleet${q.suffix}.bin`).then((r) => r.arrayBuffer())]);
-    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: q.phone ? null : (kind) => assets.late(`cars/${kind}_in.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
+    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
   };
-  if (!q.phone) void assets.late('cars/leon_in.glb').then((g) => red.line(g), (e) => console.error(e));
+  void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {
     const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.joined || q.phone ? '_s' : ''}.glb`)))]);
     life.open(graph.default as unknown as RoadGraph, files);
