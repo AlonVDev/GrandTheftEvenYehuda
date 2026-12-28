@@ -147,6 +147,10 @@ const streets = async () => {
   c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); const o = t.garage.make('milano', 0xffffff, at.clone(), h); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z);
   for (let i = 0; i < 400 && !o.dressed.full; i++) { t.frame(1 / 60, {}); await wait(10); }
   if (o.dressed.full) t.use(); out.open = t.ride === o && o.driven; if (o.driven) t.use();
+  // Every racing car has a wheel to look over; and light cars get finer nearby, coarser far away.
+  out.wheel = !!o.shape.steer;
+  const { fleet, fine } = t.garage.kit, spot = [...t.garage.parked.values?.() ?? t.garage.parked][0];
+  if (spot) { const see = (d) => { t.me.place(spot.at.x + d, spot.at.y + 1, spot.at.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, {}); return fleet.is[spot.id].level; }; out.near = see(8); out.far = see(fine.reach + 45); out.top = fine.files.length - 1; }
   t.renderer.render = real;
   return out;
 };
@@ -215,7 +219,7 @@ async function play(b, url, size) {
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['others drive and walk', life.cars > 1 && life.people > 1 && life.went > 25, JSON.stringify(life)], ['a car is stolen, its driver thrown out', life.stolen && life.thrown, JSON.stringify(life)], ['a crash dents the car', life.dents > 0 && life.deep > 0.1 && life.health < 1, JSON.stringify(life)],
-      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.unseen, life.eyes], ['a lamp falls', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, life.open],
+      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.unseen, life.eyes], ['a lamp falls', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, life.open], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
@@ -282,7 +286,10 @@ async function feel(b, url) {
   } finally { await g.close(); }
 }
 
-const server = await serve(true), b = await browser();
-let ok = false;
-try { ok = (await Promise.all((process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling']).map((s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : play(b, server.url, s)).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })))).every(Boolean); } finally { await b.close(); await server.close(); }
+const server = await serve(true);
+const todo = process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling'], one = (b, s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : play(b, server.url, s));
+let ok = true;
+// Two browsers at a time: they draw without a graphics card, and more of them starve each other until one gives up.
+const run = async () => { const b = await browser(); try { for (let s = todo.shift(); s; s = todo.shift()) ok = (await one(b, s).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })) && ok; } finally { await b.close(); } };
+try { await Promise.all([run(), run()]); } finally { await server.close(); }
 process.exit(ok ? 0 : 1);

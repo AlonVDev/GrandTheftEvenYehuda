@@ -208,8 +208,9 @@ async function start() {
   });
   hud.ready();
   const fleet = async () => {
-    const [list, data] = await Promise.all([fetch(`${BASE}cars/fleet${q.suffix}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/fleet${q.suffix}.bin`).then((r) => r.arrayBuffer())]);
-    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
+    const level = async (name: string) => { const [index, data] = await Promise.all([fetch(`${BASE}cars/${name}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/${name}.bin`).then((r) => r.arrayBuffer())]); return { index, data }; };
+    const levels = await Promise.all(q.fine.files.map(level));
+    garage.open({ fleet: new Fleet(levels, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars, fine: q.fine });
   };
   void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {

@@ -25,9 +25,9 @@ for (const [kind, k] of Object.entries(index)) {
   const used = [...new Set(I)], place = new Map(used.map((v, o) => [v, o])), pos = new Int16Array(used.length * 4), nrm = new Int8Array(used.length * 4), col = new Uint8Array(used.length * 4);
   used.forEach((v, o) => {
     for (let d = 0; d < 3; d++) { pos[o * 4 + d] = Math.round((P[v * 3 + d] / 8) * 32767); nrm[o * 4 + d] = Math.round(A[v * 7 + d] * 127); col[o * 4 + d] = Math.round(Math.min(1, A[v * 7 + 3 + d]) ** (1 / 2.2) * 255); }
-    col[o * 4 + 3] = A[v * 7 + 6] > 0.5 ? 255 : 0;
+    col[o * 4 + 3] = Math.round(A[v * 7 + 6] * 3) * 85;
   });
-  out[kind] = { points: used.length, faces: I.length / 3, pos: put(pos), nrm: put(nrm), col: put(col), idx: put(new Uint16Array([...I].map((v) => place.get(v)))), bb: k.bb, wheels: k.wheels, tireR: k.tireR, eye: k.eye };
+  out[kind] = { points: used.length, faces: I.length / 3, pos: put(pos), nrm: put(nrm), col: put(col), idx: put(new Uint16Array([...I].map((v) => place.get(v)))), bb: k.bb, wheels: k.wheels, tireR: k.tireR, eye: k.eye, steer: k.steer };
   if (I.length / 3 > FACES * 1.2 || used.length > 65535) bad.push(`${kind}: ${I.length / 3} faces`);
 }
 fs.writeFileSync(`public/cars/${to_}.bin`, Buffer.concat(parts)); fs.writeFileSync(`public/cars/${to_}.json`, JSON.stringify(out));

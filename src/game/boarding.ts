@@ -147,12 +147,13 @@ export class Boarding {
   /** Somebody at the wheel; `door` 0..1 is how much the left hand reaches for the open door. */
   sitting(who: Figure, c: Car, door = 0) {
     const m = this.measures(c, 1);
+    if (!c.hinge(1)) door = 0; // nothing to pull shut
     who.still(); this.out(c, m.seatX, m.feet, m.seatZ, who.model.position); who.model.quaternion.copy(c.turn);
     sit(who.bones, c.steering); who.model.updateMatrixWorld(true);
     // Feet on the floor of the car, not below it.
     pole.set(0, 1, 0.35).applyQuaternion(c.turn); for (const l of [1, -1]) reach(who.bones, l > 0 ? 10 : 13, this.out(c, m.seatX + l * 0.12, m.feet + 0.72, m.seatZ + 0.7, F), pole, 1);
-    const s = c.shape.steer, turn = -c.steering * 1.6;
-    if (s) for (const l of [1, -1]) { const a = turn + (l > 0 ? 0.25 : Math.PI - 0.25); this.out(c, s[0] + Math.cos(a) * 0.17, s[1] + Math.sin(a) * 0.155 - 0.0, s[2] + 0.0 - Math.sin(a) * 0.07 - 0.03, Q); this.hand(who, l > 0, Q, l > 0 ? 1 - door : 1); }
+    const s = c.shape.steer, turn = -c.steering * 1.6, by = Math.abs(c.shape.eye[0]) < 0.1 ? 0.6 : 1; // a narrow car with one seat has a small wheel
+    if (s) for (const l of [1, -1]) { const a = turn + (l > 0 ? 0.25 : Math.PI - 0.25); this.out(c, s[0] + Math.cos(a) * 0.17 * by, s[1] + Math.sin(a) * 0.155 * by, s[2] - Math.sin(a) * 0.07 * by - 0.03, Q); this.hand(who, l > 0, Q, l > 0 ? 1 - door : 1); }
     if (door > 0.02) this.hand(who, true, this.pull(c, m, Q), door);
   }
 
