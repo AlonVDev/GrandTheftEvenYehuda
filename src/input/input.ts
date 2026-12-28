@@ -14,11 +14,13 @@ export interface Actions {
   use: boolean;
   /** Debug mode: start or stop flying, and go down while flying. */
   fly: boolean; sink: boolean;
+  /** In a car: from the driver's seat, or from behind. */
+  view: boolean;
   /** Open or close the big map. */
   map: boolean;
 }
 
-export const NO_ACTIONS: Actions = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, run: false, jump: false, jumpHeld: false, use: false, fly: false, sink: false, map: false };
+export const NO_ACTIONS: Actions = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, run: false, jump: false, jumpHeld: false, use: false, fly: false, sink: false, view: false, map: false };
 
 const MOUSE = 0.0024, FINGER = 0.0058;
 
@@ -59,7 +61,7 @@ export class Input {
     a.use = this.pressed.has('KeyF') || this.pressed.has('Enter') || t.use;
     a.map = this.pressed.has('KeyM');
     a.fly = this.pressed.has('KeyV') || t.fly;
-    a.sink = k.has('KeyC') || t.sink;
+    a.sink = k.has('KeyC') || t.sink; a.view = this.pressed.has('KeyC') || t.view;
     this.mouse.fill(0); this.pressed.clear();
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad || pad.mapping !== 'standard') continue;
@@ -67,7 +69,7 @@ export class Input {
       if (g.moveX || g.moveY || g.lookX || g.lookY || pad.buttons.some((b) => b.pressed)) this.from('gamepad');
       a.moveX += g.moveX; a.moveY += driving && g.gas ? g.gas : g.moveY;
       a.lookX += g.lookX; a.lookY += g.lookY;
-      a.run ||= g.run; a.jump ||= g.jump; a.jumpHeld ||= g.jumpHeld; a.use ||= g.use; a.map ||= g.map; a.fly ||= g.fly; a.sink ||= g.sink;
+      a.run ||= g.run; a.jump ||= g.jump; a.jumpHeld ||= g.jumpHeld; a.use ||= g.use; a.map ||= g.map; a.fly ||= g.fly; a.sink ||= g.sink; a.view ||= g.view;
       break;
     }
     const l = driving ? 1 : Math.max(1, Math.hypot(a.moveX, a.moveY));

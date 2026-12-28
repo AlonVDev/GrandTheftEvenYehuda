@@ -1,4 +1,5 @@
-// The cars of the town. Most stand at the kerb as light models; the few near you are real ones that can be pushed, entered and driven.
+// The cars of the town. Most stand at the kerb as light models that never move; those near you are real ones that can be pushed, entered and
+// driven, and the nearest of these are drawn in full.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import { CarModel, grown } from '../render/carmodel.ts';
@@ -6,16 +7,25 @@ import type { Fleet } from '../render/fleet.ts';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
-import { Car } from './car.ts';
+import { Car, type CarLook } from './car.ts';
 import { type CarKind, SPECS, pickCar } from './carspecs.ts';
 import { GARAGE } from './config.ts';
 
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
 export type Spot = [number, number, number, CarKind?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null }
-interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
+interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: ((kind: CarKind) => Promise<GLTF>) | null; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
 
 const noise = (x: number, y: number, k: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+
+/** A real car that is drawn as one of the light ones. */
+class Light implements CarLook {
+  readonly full = null;
+  constructor(readonly fleet: Fleet, readonly id: number, private readonly size: number) {}
+  place(at: THREE.Vector3, turn: THREE.Quaternion) { this.fleet.place(this.id, at, turn, this.size); }
+  setWheel() {}
+  setLamps() {}
+}
 
 export class Garage {
   /** Real cars; the first is the one driven last. */
@@ -27,14 +37,16 @@ export class Garage {
   private kit: Kit | null = null;
   private tick = 0;
   private cursor = 0;
-  /** The light model that stands in for the car driven last while it is far away. */
-  private double = -1;
+  /** Told about every car that becomes a real one. */
+  onReal: (car: Car) => void = () => {};
+  /** Somebody to sit at the wheel of a car that is drawn in full, and the way back. */
+  crew: { board: (car: Car) => void; empty: (car: Car) => void } | null = null;
   private readonly tmp = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(private readonly physics: Physics, private readonly world: World, private readonly scene: THREE.Scene, first: Car, spots: Spot[], private readonly there: (x: number, y: number) => boolean) {
-    this.live.push(first); scene.add(first.model.group); this.waiting = [...spots];
+    this.live.push(first); this.waiting = [...spots];
   }
 
   get current() { return this.live[0]; }
@@ -46,7 +58,7 @@ export class Garage {
   nearest(p: THREE.Vector3, reach: number): Car | null {
     let best: Car | null = null, least = reach;
     for (const c of this.live) {
-      const bb = c.model.shape.bb, q = this.tmp.copy(p).sub(c.position).applyQuaternion(this.turn.copy(c.turn).invert());
+      const bb = c.shape.bb, q = this.tmp.copy(p).sub(c.position).applyQuaternion(this.turn.copy(c.turn).invert());
       const d = Math.hypot(Math.max(0, Math.abs(q.x) - bb[3]), Math.max(0, q.z - bb[5], bb[2] - q.z));
       if (d < least && Math.abs(q.y) < 2) { least = d; best = c; }
     }
@@ -54,7 +66,7 @@ export class Garage {
   }
 
   enter(car: Car) {
-    if (this.kit) this.swap(false);
+    if (this.kit) this.show(car);
     this.live.splice(this.live.indexOf(car), 1); this.live.unshift(car); car.driven = true;
   }
 
@@ -70,18 +82,59 @@ export class Garage {
       kit.fleet.show(p.id, d < GARAGE.seen);
       if (d < GARAGE.solid && !p.body) p.body = this.block(p); else if (d > GARAGE.solid + 15 && p.body) { this.physics.world.removeRigidBody(p.body); p.body = null; }
     }
-    this.swap(!this.current.driven && this.current.position.distanceTo(at) > GARAGE.back);
-    for (const c of [...this.live]) if (!c.driven && c !== this.current && c.position.distanceTo(at) > GARAGE.back) this.retire(c);
-    let next: Parked | null = null, least = GARAGE.real;
-    for (const p of this.parked) { const d = p.at.distanceTo(at); if (d < least) { least = d; next = p; } }
-    if (next) this.wake(next, at);
+    // A wreck stays a wreck for as long as there are not too many of them.
+    let wrecks = 0; for (const c of this.live) if (c.wrecked) wrecks++;
+    for (const c of [...this.live]) if (!c.driven && !c.pilot && !c.wait && c !== this.current && c.position.distanceTo(at) > (c.wrecked && wrecks < 5 ? GARAGE.seen : GARAGE.back)) this.retire(c);
+    for (const p of [...this.parked]) if (p.at.distanceTo(at) < GARAGE.real) { this.wake(p); break; }
+    this.choose(at);
   }
 
-  private swap(light: boolean) {
-    const c = this.current, fleet = this.kit!.fleet;
-    if (light === this.double >= 0) return;
-    if (light) { this.double = fleet.add(c.kind, new THREE.Color(c.color)); if (this.double < 0) return; fleet.place(this.double, c.position, c.turn, SPECS[c.kind].size); } else { fleet.drop(this.double); this.double = -1; }
-    c.model.group.visible = !light;
+  /** The nearest cars are drawn in full, as many as this device can draw; the model of a kind exists once. */
+  private choose(at: THREE.Vector3) {
+    const order = this.live.filter((c) => c.driven || c.wait || c.position.distanceTo(at) < GARAGE.detail).sort((a, b) => (a.driven || a.wait ? -1 : a.position.distanceTo(at)) - (b.driven || b.wait ? -1 : b.position.distanceTo(at)));
+    let room = this.kit!.live + 1;
+    const want = new Set<Car>(); for (const c of order) { if (!room) break; want.add(c); room--; }
+    for (const c of this.live) if (c.dressed.full && !want.has(c) && c.position.distanceTo(at) > (want.size > this.kit!.live ? 0 : GARAGE.back)) this.hide(c);
+    for (const c of want) if (!c.dressed.full) { this.show(c); break; }
+  }
+
+  /** Somebody is about to get in: it needs its doors. */
+  ready(car: Car) { car.wait = true; this.show(car); }
+
+  /** Draw a car in full, if its model is here and free. */
+  private show(c: Car) {
+    if (c.dressed.full || !this.kit) return;
+    const model = this.models.get(c.kind)?.pop();
+    if (!model) {
+      if (!this.models.has(c.kind)) { this.fetch(c.kind); return; }
+      const other = this.live.find((o) => o !== c && o.kind === c.kind && o.dressed.full && !o.driven && !o.wait);
+      if (!other || !(c.driven || c.wait)) return;
+      this.hide(other); this.show(c); return;
+    }
+    const light = c.dressed as Light;
+    this.kit.fleet.drop(light.id); model.setPaint(c.color); c.dress(model); c.draw(1); this.scene.add(model.group);
+    if (c.pilot) this.crew?.board(c);
+  }
+
+  private hide(c: Car) {
+    const full = c.dressed.full, fleet = this.kit!.fleet, id = fleet.add(c.kind, new THREE.Color(c.color));
+    if (!full || id < 0) return;
+    this.scene.remove(full.group); this.models.set(c.kind, [...(this.models.get(c.kind) ?? []), full]);
+    c.dress(new Light(fleet, id, SPECS[c.kind].size)); c.draw(1); this.crew?.empty(c);
+  }
+
+  /** A new real car, for the traffic. Null when the light models are all in use. */
+  make(kind: CarKind, color: number, at: THREE.Vector3, heading: number, turn?: THREE.Quaternion, id = this.kit?.fleet.add(kind, new THREE.Color(color)) ?? -1): Car | null {
+    if (id < 0) return null;
+    const car = new Car(this.physics, this.world, this.shape(kind), new Light(this.kit!.fleet, id, SPECS[kind].size), SPECS[kind], at, heading, turn);
+    car.kind = kind; car.color = color; this.live.push(car); this.onReal(car);
+    return car;
+  }
+
+  /** Out of the world, without a trace. */
+  remove(c: Car) {
+    if (c.dressed.full) this.hide(c);
+    this.live.splice(this.live.indexOf(c), 1); this.kit!.fleet.drop((c.dressed as Light).id); this.physics.world.removeRigidBody(c.rigid);
   }
 
   /** Find the exact place of the cars in one bay whose street has loaded: on even ground, clear of everything. */
@@ -112,7 +165,7 @@ export class Garage {
     if (Math.abs(g[0] + g[3] - g[1] - g[2]) > 0.09 || Math.abs(g[4] - mid) > 0.07 || Math.abs(roll) > 0.055 || Math.abs(pitch) > 0.2) return false;
     turn.setFromAxisAngle(this.up, h).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, 0, roll)));
     p.y = mid;
-    if ([...this.parked].some((q) => this.touch(p, h, bb, q.at, q.turn, this.shape(q.kind).bb)) || this.live.some((q) => this.touch(p, h, bb, q.position, q.turn, q.model.shape.bb))) return false;
+    if ([...this.parked].some((q) => this.touch(p, h, bb, q.at, q.turn, this.shape(q.kind).bb)) || this.live.some((q) => this.touch(p, h, bb, q.position, q.turn, q.shape.bb))) return false;
     const { R, world } = this.physics;
     return !world.intersectionWithShape({ x: p.x, y: mid + 0.95, z: p.z }, turn, new R.Cuboid(bb[3] + 0.1, 0.6, (bb[5] - bb[2]) / 2 + 0.35));
   }
@@ -144,34 +197,23 @@ export class Garage {
     return body;
   }
 
-  /** A parked car near the player becomes a real one, when its model has loaded and there is room for one more. */
-  private wake(p: Parked, at: THREE.Vector3) {
-    const kit = this.kit!, free = this.models.get(p.kind);
-    if (!free) { this.fetch(p.kind); return; }
-    if (this.live.length > kit.live) {
-      const far = this.live.filter((c) => !c.driven && c !== this.current).sort((a, b) => b.position.distanceTo(at) - a.position.distanceTo(at))[0];
-      if (!far || far.position.distanceTo(at) < p.at.distanceTo(at) + 3) return;
-      this.retire(far);
-    }
-    const model = free.pop();
-    if (!model) { this.models.delete(p.kind); return; }
-    this.parked.delete(p); kit.fleet.drop(p.id); if (p.body) this.physics.world.removeRigidBody(p.body);
-    model.setPaint(p.color);
-    const car = new Car(this.physics, this.world, model, SPECS[p.kind], p.at, 0, p.turn);
-    car.kind = p.kind; car.color = p.color; this.live.push(car); this.scene.add(model.group);
+  /** A parked car near the player becomes a real one. */
+  private wake(p: Parked) {
+    this.parked.delete(p); if (p.body) this.physics.world.removeRigidBody(p.body);
+    this.make(p.kind, p.color, p.at, 0, p.turn, p.id);
   }
 
   private fetch(kind: CarKind) {
     if (this.loading.has(kind)) return;
     const kit = this.kit!;
-    this.loading.set(kind, kit.load(kind).then((g) => { this.models.set(kind, [new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size)]); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
+    this.loading.set(kind, kit.load(kind).then((g) => { const m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size); this.models.set(kind, [m]); this.fit(kind, m); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
   }
+
+  /** The insides of the doors come after the car itself. */
+  fit(kind: CarKind, m: CarModel) { this.kit?.inner?.(kind).then((g) => m.line(g), (e) => console.warn(e)); }
 
   /** Far away again: back to a light model where it was left. */
   private retire(c: Car) {
-    this.live.splice(this.live.indexOf(c), 1); this.scene.remove(c.model.group);
-    this.physics.world.removeRigidBody(c.rigid);
-    this.models.set(c.kind, [...(this.models.get(c.kind) ?? []), c.model]);
-    this.park(c.kind, c.color, c.position, c.turn);
+    this.remove(c); this.park(c.kind, c.color, c.position, c.turn);
   }
 }

@@ -1,0 +1,48 @@
+// A drawn human being: the model with its bones and its walking, for the player and for everybody else in the streets.
+import * as THREE from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { WALK } from './config.ts';
+import { BONES } from './moves.ts';
+
+const CLIPS = ['idle', 'walk', 'run'] as const;
+
+export class Figure {
+  readonly model: THREE.Object3D;
+  readonly bones: THREE.Object3D[];
+  /** Height of the hips above the feet. */
+  readonly hips: number;
+  private readonly mixer: THREE.AnimationMixer;
+  private readonly clips: THREE.AnimationAction[];
+
+  /** `own`: this is the only one made from the file, so it needs no copy. */
+  constructor(gltf: GLTF, far: boolean, own = false, shadow = true) {
+    this.model = own ? gltf.scene : clone(gltf.scene);
+    const two = this.model.getObjectByName('person') !== undefined;
+    this.model.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (two && (o.name === 'person' || o.name === 'person_far')) o.visible = (o.name === 'person_far') === far;
+      if (!m.isMesh) return;
+      m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (/hair|opacity/.test(mat.name)) { mat.alphaTest = 0.4; mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; }
+    });
+    this.bones = BONES.map((n) => this.model.getObjectByName(n)!);
+    this.hips = this.bones[0].position.y;
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.clips = CLIPS.map((c, i) => { const a = this.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, c)!); a.play(); a.setEffectiveWeight(i ? 0 : 1); a.time = Math.random(); return a; });
+  }
+
+  /** Stand, walk or run on, by speed in metres per second. */
+  walk(dt: number, s: number) {
+    const walk = Math.min(1, s / 0.9), run = THREE.MathUtils.smoothstep(s, WALK.walk * 1.15, WALK.run * 0.8), k = Math.min(1, dt * 8);
+    this.fade(0, 1 - walk, k); this.fade(1, walk * (1 - run), k); this.fade(2, walk * run, k);
+    this.clips[1].setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK.walk, 0.5, 1.5));
+    this.clips[2].setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK.run, 0.6, 1.2));
+    this.mixer.update(dt);
+  }
+
+  private fade(i: number, to: number, k: number) { const a = this.clips[i], w = a.getEffectiveWeight(); a.setEffectiveWeight(w + (to - w) * k); }
+  /** Hips back in their place, after walking and before a pose. */
+  still() { this.bones[0].position.y = this.hips; }
+}

@@ -71,6 +71,10 @@ One line each. Replace a line when it changes; git keeps the history.
   bigger" gets a no, because it would break the model (Alon, 2026-12-28).
 - Cars drive by White City's rules and numbers (src/game/drive.ts, carspecs.ts), not like real ones; `npm run smoke -- handling` compares
   the car in the game with what White City's own code gives (Amit, 2026-12-28). Rapier still does springs, kerbs and walls.
+- Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,
+  nobody bleeds and everybody gets up again. Houses, walls, fences and trees never break: they copy the real place (Amit, 2026-12-28).
+- People in the streets are White City's made-up ones (MakeHuman), light models only. M08 has a real person's face and the police wait: person.py refuses both.
+- Traffic keeps to the streets of the road graph, never service roads. It is made near the player and goes again out of sight (session, 2026-12-28).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
   Only the nearest are real cars; the others are light models drawn in one go (Amit, 2026-12-28). Its 12 racing cars (VDrift, Speed Dreams;
   GPL-2.0 and Free Art License) have Amit's yes, but wait until the makers' logos in their pictures are painted over.

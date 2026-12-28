@@ -35,7 +35,7 @@ function world(phone) {
 
 /** Download before Play, from the files each device loads. */
 function budgets() {
-  const limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), size = (f) => (f.endsWith('.json') ? gzipSync(fs.readFileSync(f)).length : fs.statSync(f).size), all = files('public').filter((f) => !/public.(world|map)|[/\\](plants|extra|park|cracks)(_s)?\.|cars[/\\](?!leon|spots)/.test(f)), bad = [], note = [];
+  const limit = JSON.parse(fs.readFileSync('data/config/budgets.json', 'utf8')), size = (f) => (f.endsWith('.json') ? gzipSync(fs.readFileSync(f)).length : fs.statSync(f).size), all = files('public').filter((f) => !/public.(world|map)|[/\\](plants|extra|park|cracks)(_s)?\.|cars[/\\](?!leon(_s)?\.|spots)|people[/\\]walk_/.test(f)), bad = [], note = [];
   for (const [kind, phone] of [['phone', true], ['strong', false], ['desktop', false]]) {
     const mine = all.filter((f) => {
       const small = /_s\.\w+$/.test(f), pair = fs.existsSync(f.replace(/_s(\.\w+)$/, '$1')) && small, hasSmall = fs.existsSync(f.replace(/(\.\w+)$/, '_s$1'));

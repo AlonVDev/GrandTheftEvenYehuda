@@ -6,6 +6,8 @@ import shutil
 import struct
 import sys
 
+import numpy as np
+from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import Polygon, box
 
@@ -74,6 +76,48 @@ def keep_simple(j, data):
     return j, bytes(out)
 
 
+def numbers(j, data, a):
+    """The numbers of one accessor as an array."""
+    acc, kind = j["accessors"][a], {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+    view, t = j["bufferViews"][acc["bufferView"]], np.dtype(kind[acc["componentType"]])
+    n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[acc["type"]]
+    start, step = view.get("byteOffset", 0) + acc.get("byteOffset", 0), view.get("byteStride", t.itemsize * n)
+    return np.ndarray((acc["count"], n), t, data, start, (step, t.itemsize))
+
+
+def mark_simple(j, data):
+    """The full parts say which triangles are the doors, the bonnet and the boot; the simple ones learn it from the nearest full triangle."""
+    data, extras = bytearray(data), j.get("extras") or j["asset"]["extras"]
+    parts, nodes = extras.get("parts", {}), {n["name"]: n for n in j["nodes"] if "mesh" in n}
+
+    def middles(n):
+        p = j["meshes"][n["mesh"]]["primitives"][0]
+        pos = numbers(j, data, p["attributes"]["POSITION"]) * np.array(n.get("scale", [1, 1, 1])) + np.array(n.get("translation", [0, 0, 0]))
+        idx = numbers(j, data, p["indices"])
+        return pos[idx[:, 0].reshape(-1, 3)].mean(axis=1), idx
+
+    for name in [n for n in nodes if n.startswith(FAR) and n[len(FAR) :] in parts]:
+        full, _ = middles(nodes[name[len(FAR) :]])
+        kinds = np.zeros(len(full), int)
+        for k, (_, start, count) in enumerate(parts[name[len(FAR) :]]):
+            kinds[start // 3 : (start + count) // 3] = k
+        mine, idx = middles(nodes[name])
+        k = kinds[cKDTree(full).query(mine)[1]]
+        idx[:, 0] = idx[:, 0].reshape(-1, 3)[np.argsort(k, kind="stable")].reshape(-1)
+        ends = np.cumsum(np.bincount(k, minlength=len(parts[name[len(FAR) :]]))) * 3
+        parts[name] = [[p[0], int(e - c), int(c)] for p, e, c in zip(parts[name[len(FAR) :]], ends, np.diff([0, *ends])) if c]
+    return j, bytes(data)
+
+
+def inner(src, out):
+    """What shows when a door, the bonnet or the boot is open: White City's cp_ file without the small flaps."""
+    j, data = read(src)
+    for n in j["nodes"]:
+        if "mesh" in n and n["name"].split("_")[0] not in ("shell", "FL", "FR", "hood", "boot"):
+            del n["mesh"]
+    write(out, *keep_simple(j, data))
+
+
 def one_of_each():
     """Every kind of car once, in the car parks by the Karaso centre (traced in data/fixes/streets.json): two rows facing each other
     south of it, and the long ones along the edge of the one to the west. A place with a name is always taken by that kind."""
@@ -114,8 +158,9 @@ def main():
     src = sys.argv[1]
     for ours, theirs in CARS.items():
         shutil.copyfile(f"{src}/{theirs}.glb", f"public/cars/{ours}.glb")
-        j, data = keep_simple(*read(f"{src}/{theirs}_l.glb"))
+        j, data = keep_simple(*mark_simple(*read(f"{src}/{theirs}_l.glb")))
         write(f"public/cars/{ours}_s.glb", j, data)
+        inner(f"{src}/{theirs.replace('car_', 'cp_') if 'car_' in theirs else 'cp_' + theirs}.glb", f"public/cars/{ours}_in.glb")
         print(f"PASS cars/{ours}_s.glb {len(data) / 1e6:.2f} MB")
 
 

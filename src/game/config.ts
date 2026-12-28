@@ -14,18 +14,25 @@ export const TRAVEL = { person: 0.7, car: 2.7, reach: 90, level: 2.2, sky: 600 }
 
 /** What every car shares, from White City. The numbers of one kind of car are in carspecs.ts. */
 export const CAR = {
-  /** Springs: share of full bounce damped going in and coming out, metres a wheel can hang down, how much harder the stop is. */
-  spring: { dampIn: 0.26, dampOut: 0.42, down: 0.12, stop: 9 },
+  /** Springs: share of full bounce damped going in and coming out, metres a wheel can hang down, how much harder the stop is, metres of road over which a bump is evened out. */
+  spring: { dampIn: 0.35, dampOut: 0.5, down: 0.12, stop: 9, soft: 0.8 },
   /** Metres of the centre of mass above the road, how much of its push the nose feels when braking, m/s² down in the air, share of a knock's spin that fades per second. */
   low: 0.5, dive: 0.8, fall: 19, calm: 3.2,
   /** Metres from the side of a car from which one can get in. */
-  enter: 1.8,
+  /** Metres per second below which somebody can walk up and open the door. */ stopped: 3, enter: 1.8,
 };
 
-/** Cars of the town, metres from the player: drawn, solid, a real car, back to a light one; and the share of places at the kerb that are taken. */
-export const GARAGE = { seen: 190, solid: 45, real: 16, back: 30, full: 0.85 };
+/** Cars of the town, metres from the player: drawn, solid, a real car, may be drawn in full, back to a light one; and the share of places at the kerb that are taken. */
+export const GARAGE = { seen: 190, solid: 45, real: 18, detail: 24, back: 32, full: 0.85 };
+
+/** Traffic: metres per second on an open street and in a sharp bend; metres from the player at which cars appear, and vanish. */
+export const TRAFFIC = { speed: 10.5, bend: 3.4, near: 45, far: 130 };
+/** People in the streets: metres from the player at which they appear and vanish; how close a fast car must come before they jump aside. */
+export const CROWD = { near: 22, far: 62, scare: 9 };
 
 export const VIEW = {
+  /** From the driver's seat: how far the head turns and nods, radians. */
+  seat: { near: 0.08, fov: 62, yaw: 2.1, down: -0.75, up: 0.4 },
   foot: { fov: 50, distance: 3.9, height: 1.5, side: 0.32, pitch: 0.16 },
   /** White City's chase camera; length and height of the car are added to distance and height. */
   car: { fov: 52, distance: 4.1, height: 1.2, side: 0, pitch: 0.13 },
