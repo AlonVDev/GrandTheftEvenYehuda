@@ -5,7 +5,7 @@ import details
 import islands
 import outline
 from apart import apart
-from common import DRIVE, NEW_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
+from common import DRIVE, NEW_ID, TRACED_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
 from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import LineString, Point, box
@@ -69,6 +69,23 @@ def extra(d, wc, asphalt):
         base = round(max(ground.at(x, y) for x, y in b["ring"]) + 0.15, 2)
         floors = b.get("floors") or 1
         out.append({"id": NEW_ID + n, "kind": "house", "floors": floors, "ring": b["ring"], "base": base, "top": round(base + 3.1 * floors + 0.3, 2), "roof": 0, "facade": "house", "posSource": "gey"})
+    return out
+
+
+def from_photo(adds, others):
+    """Buildings no source has, traced on the aerial. One that lies over another building stops the build."""
+    ground, out = Ground(read("data/in/wc/ground.json")), []
+    shapes = [poly([b["ring"]]) for b in others]
+    tree = STRtree(shapes)
+    for k, a in adds.items():
+        p = poly([a["ring"]])
+        if int(k) < TRACED_ID:
+            raise SystemExit(f"FAIL buildings.json add {k}: ids start at {TRACED_ID}")
+        over = [others[i]["id"] for i in tree.query(p) if shapes[i].intersection(p).area > 1]
+        if over:
+            raise SystemExit(f"FAIL buildings.json add {k}: lies over {over}")
+        base = round(max(ground.at(x, y) for x, y in a["ring"]) + 0.15, 2)
+        out.append({**{q: v for q, v in a.items() if q != "note"}, "id": int(k), "base": base, "top": round(base + 3.1 * a["floors"] + 0.3, 2), "posSource": "aerial"})
     return out
 
 
@@ -222,12 +239,13 @@ def main():
         if "annexOf" not in b and q["floors"] > n:
             q.update(floors=n, top=round(q["base"] + 3.2 * n + 0.1, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3.15 * n - 0.15])
         out.append(q)
+    out += from_photo(fixes["add"], out)
     for b in out:
         if str(b["id"]) in fixes["roof"]:
             code, color = fixes["roof"][str(b["id"])]
             b.update(roof=code, roofColor=color or b.get("roofColor"))
             b.pop("wings", None), b.pop("pits", None)
-    stay = {int(k) for k in (*fixes["move"], *fixes["replace"], *fixes["outline"])}
+    stay = {int(k) for k in (*fixes["move"], *fixes["replace"], *fixes["outline"], *fixes["add"])}
     asphalt, cuts = house_wins(out, stay, tar, d["wc"]["roads"])
     tar = Cells(asphalt)
     out, gone = off_the_road(out, tar)

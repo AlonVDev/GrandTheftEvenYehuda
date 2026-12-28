@@ -25,10 +25,11 @@ Updated 2026-12-28.
 - Next: the gaps below, then the other menus.
 - To look at by eye: 78 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
-- Houses in the half of the town with aerial photos were checked by eye: 414 moved, 266 got the outline seen
-  in the photo, 22 removed. There too: 226 crossings stand where the photo shows them, 18 roofs and 202
-  trees were corrected (tools/photo_read.py), and the Karaso centre is at its real size with its two neighbours back (tools/export/karaso_size.py), and the pavement round it, the streets and car parks west, south and north of it, the junction and park island in front of it, the roundabout west of it, the street and small roundabout 500 m south of it, the community centre's car park, square and roundabout, the road round the school in the east, the retirement home there, the car park beside the playground at 684, 528, the car parks and street of the school in the south-east, the car park at 930, -810, the street beside the park at 344, -292, the junction at 942, -115, the street from Karaso to the mall roundabout, the street and a lane south of the mall and the street and roundabout by the first school, and the street, median, roundabout and car parks by the second school are redrawn, the roundabout by the library park, with the yards, paths and trees of the school in the southeast the campus south of it, and the street, car parks and dirt track round the playground in the southeast, and the boulevard with the planted median from the water tower to the roundabout by the sports courts (data/fixes/streets.json). The rest of
-  the photos wait in the order on the /map page (tools/photo_rank.py). Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
+- The map is being fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). Landmarks
+  are done, known places well over half. Houses moved, redrawn or removed, and 11 added that were missing
+  (data/fixes/buildings.json, "add": their floors are estimates); streets, junctions, roundabouts, car parks and
+  medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The Karaso centre is at its real size
+  (tools/export/karaso_size.py). Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
   596, 1740, 1817 and 2786, which only Alon or Amit can tell.
 - Known gaps: awnings. The strong
   version was not run on a real phone or graphics card here.
