@@ -198,7 +198,8 @@ def main():
     wc = [{**b, **fixes["replace"].get(str(b["id"]), {})} for b in d["wc"]["buildings"] if b["id"] not in skip and str(b.get("annexOf")) not in fixes["replace"]]
     wc = [b for b in wc if not (b.get("custom") and b["top"] - b["base"] < 1)]
     seen = {g["id"]: g["ring"] for g in d["gey"]["buildings"]}
-    wc = [outline.fit(b, seen[fixes["outline"][str(b["id"])]]) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"]]
+    traced_ring = lambda q: q if isinstance(q, list) else seen[q]
+    wc = [outline.fit(b, traced_ring(fixes["outline"][str(b["id"])])) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"]]
     move, report = shifts(wc, d["gey"]["buildings"], tar, {**fixes["move"], **dict.fromkeys(fixes["outline"], (0, 0))})
     out = [b for b in extra(d, wc, tar) if b["id"] not in skip]
     for b in wc:

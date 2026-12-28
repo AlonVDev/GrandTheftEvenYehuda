@@ -476,7 +476,7 @@ def fixed(fixes, found, first, now):
         a, b = first[int(n)], now[int(n)]
         out["move"][n] = [round(b[0] - a[0] + dx, 2), round(b[1] - a[1] + dy, 2)]
     for n, g in found["shape"].items():
-        if n in out["replace"] or g in {v for k, v in out["outline"].items() if k != n}:
+        if n in out["replace"] or g in {v for k, v in out["outline"].items() if k != n and isinstance(v, str)}:
             sys.exit(f"FAIL house {n}: its record is replaced by hand, or another house has outline {g}")
         out["outline"][n] = g
         out["move"].pop(n, None)
