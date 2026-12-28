@@ -41,7 +41,7 @@ const border = async ([x, y, dx, dy]) => {
 };
 
 /** x, y on a kerb and the way the car drives over it. */
-const KERBS = [[102.4, -673.7, 1, 0], [102.4, -673.7, 0.6, 1], [337.6, 831.3, 0.45, 0.89], [337.6, 831.3, 1.3, 0.2]];
+const KERBS = [[102.4, -673.7, 1, 0], [102.4, -673.7, 0.6, 1], [168.9, 820, -0.96, 0.27], [337.6, 831.3, 1.3, 0.2]];
 
 /** Drives across kerbs from the road to the pavement, straight and at a flat angle: metres made in 2.5 s each. */
 const kerbs = async (places) => {
