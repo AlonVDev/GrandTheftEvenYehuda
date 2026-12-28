@@ -189,6 +189,7 @@ def main():
     asphalt = union([poly(p) for p in d["wc"]["asphalt"]] + widened).intersection(frame)
     sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]] + [p.buffer(0.6) for p in widened] + [poly([r]) for r in redraw["paving"]]).intersection(frame).difference(asphalt)
     asphalt, sidewalk = traced(asphalt, sidewalk, redraw["streets"])
+    sidewalk = sidewalk.difference(union([poly([r]) for r in redraw["green"]]))
     asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"], redraw)
     tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")

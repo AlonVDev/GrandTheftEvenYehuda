@@ -24,7 +24,7 @@ Updated 2026-12-28.
   (data/report/moves.json).
 - Houses in the half of the town with aerial photos were checked by eye: 414 moved, 266 got the outline seen
   in the photo, 21 removed. There too: 226 crossings stand where the photo shows them, 18 roofs and 202
-  trees were corrected (tools/photo_read.py), and the Karaso centre is at its real size with its two neighbours back (tools/export/karaso_size.py), and the pavement round it, the street from Karaso to the mall roundabout, the street south of the mall and the street and roundabout by the first school are redrawn (data/fixes/streets.json). The rest of
+  trees were corrected (tools/photo_read.py), and the Karaso centre is at its real size with its two neighbours back (tools/export/karaso_size.py), and the pavement round it, the streets and car parks west and south of it, the street from Karaso to the mall roundabout, the street south of the mall and the street and roundabout by the first school are redrawn (data/fixes/streets.json). The rest of
   the photos wait in the order on the /map page (tools/photo_rank.py). Still to decide: 752 the script can't judge (tools/photo_check.py), and houses
   596, 1740, 1817 and 2786, which only Alon or Amit can tell.
 - Known gaps: awnings. The strong

@@ -32,10 +32,16 @@ def dashed(line, half=0.06):
     return out
 
 
+def solid(line, half=0.06):
+    """A whole painted line, such as the side of a parking bay, in the form of the other paint."""
+    return [[v for p in LineString(line).buffer(half, cap_style="flat", join_style=2).exterior.coords[:-1] for v in p]]
+
+
 def redrawn(paint, streets):
-    """In a street traced from the aerial photo the photo's centre lines replace White City's lines, which follow the old edges."""
+    """In a street traced from the aerial photo the photo's lines replace White City's lines, which follow the old edges."""
     areas = Cells(union([Polygon(s["area"]) for s in streets]))
     mine = [d for s in streets for line in s["dashes"] for d in dashed(line)]
+    mine += [solid(line) for s in streets for line in s.get("lines", [])]
     out = {c: shapes if c == "tar" else [s for s in shapes if not areas.has(*polygon(s).representative_point().coords[0])] for c, shapes in paint.items()}
     return {**out, "white": out["white"] + mine}
 
