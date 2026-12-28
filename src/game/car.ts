@@ -6,7 +6,7 @@ import type { Actions } from '../input/input.ts';
 import type { CarModel, CarShape } from '../render/carmodel.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
-import type { CarSpec } from './carspecs.ts';
+import type { CarKind, CarSpec } from './carspecs.ts';
 import { CAR } from './config.ts';
 import { type Motion, drive, springs } from './drive.ts';
 
@@ -26,6 +26,8 @@ export class Car {
   /** Forward speed, m/s. */
   speed = 0;
   driven = false;
+  kind: CarKind = 'leon';
+  color = 0x8a1214;
   private readonly body: Rapier.RigidBody;
   private readonly wheels: Wheel[];
   private readonly from = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
@@ -50,8 +52,8 @@ export class Car {
   private readonly push = new THREE.Vector3();
   private readonly ray: Rapier.Ray;
 
-  constructor(private readonly physics: Physics, private readonly world: World, readonly model: CarModel, readonly spec: CarSpec, at: THREE.Vector3, heading: number) {
-    const { R, world: w } = physics, bb = model.shape.bb, q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading), s = model.shape.wheels;
+  constructor(private readonly physics: Physics, private readonly world: World, readonly model: CarModel, readonly spec: CarSpec, at: THREE.Vector3, heading: number, turn?: THREE.Quaternion) {
+    const { R, world: w } = physics, bb = model.shape.bb, q = turn ?? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading), s = model.shape.wheels;
     const wide = bb[3] - bb[0], high = bb[4] - bb[1], long = bb[5] - bb[2], hx = wide / 2 - 0.08, hy = (high - LIFT) / 2, hz = long / 2 - 0.05, side = wide * 0.42, half = (s.fl[2] - s.rl[2]) / 2, m = spec.mass;
     this.body = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y + 0.02, at.z).setRotation(q).setAngularDamping(0).setCanSleep(false)
       .setAdditionalMassProperties(spec.mass, { x: 0, y: CAR.low, z: (s.fl[2] + s.rl[2]) / 2 }, { x: m * 0.95 * half ** 2, y: (m * (long ** 2 + wide ** 2)) / 12, z: m * 1.05 * side ** 2 }, { x: 0, y: 0, z: 0, w: 1 }));
@@ -187,7 +189,8 @@ export class Car {
 
   /** Where the driver stands after getting out: the free side of the car. */
   exit(): { x: number; y: number; z: number } {
-    for (const [sx, sz] of [[1.6, 0.2], [-1.6, 0.2], [0, -3], [0, 3]]) {
+    const bb = this.model.shape.bb, wide = bb[3] + 0.7, long = bb[5] + 0.9;
+    for (const [sx, sz] of [[wide, 0.2], [-wide, 0.2], [0, -long], [0, long]]) {
       this.tmp.set(sx, 0.7, sz).applyQuaternion(this.turn);
       const from = { x: this.position.x, y: this.position.y + 0.9, z: this.position.z }, d = Math.hypot(this.tmp.x, this.tmp.z);
       if (this.physics.ray(from, { x: this.tmp.x / d, y: 0, z: this.tmp.z / d }, d + 0.4, this.body) !== null) continue;

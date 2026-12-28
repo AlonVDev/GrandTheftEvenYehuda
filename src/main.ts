@@ -6,6 +6,7 @@ import { ChaseCamera } from './game/camera.ts';
 import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Travel } from './game/travel.ts';
+import { Garage, type Spot } from './game/garage.ts';
 import { Person } from './game/person.ts';
 import { type Actions, Input, NO_ACTIONS } from './input/input.ts';
 import { Assets } from './render/assets.ts';
@@ -14,6 +15,7 @@ import { CarModel } from './render/carmodel.ts';
 import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
+import { Fleet, type FleetIndex } from './render/fleet.ts';
 import { LIGHT } from './render/light.ts';
 import { Sky, patchSunShadows } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
@@ -53,7 +55,7 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.foot.fov, 1, VIEW.near, VIEW.far), assets = new Assets(q, BASE);
   assets.onProgress = (s) => hud.progress(s);
   const index = await assets.json<WorldIndex>('world/index.json');
-  const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/hatch${q.suffix}.glb`), assets.textures()]);
+  const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/leon${q.suffix}.glb`), assets.textures()]);
   const sky = new Sky(renderer, scene, q, assets.tex.clouds);
   const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area);
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
@@ -72,11 +74,12 @@ async function start() {
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
   scene.add(me.model);
-  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
-  scene.add(ride.model.group);
+  let ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
+  const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
+  const garage = new Garage(physics, world, scene, ride, await spots, (x, y) => tiles.under(x, y));
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
-  const travel = new Travel(physics, world, tiles, land, me, ride);
+  const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
   let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0;
   const governor = new Governor(q, () => resize());
@@ -99,7 +102,10 @@ async function start() {
   const swap = () => {
     if (ride.driven) {
       const out = ride.exit(); ride.driven = false; me.setPresent(true); me.place(out.x, out.y, out.z, ride.heading);
-    } else if (near && !me.flying) { ride.driven = true; me.setPresent(false); }
+    } else if (!me.flying) {
+      const car = garage.nearest(me.position, CAR.enter);
+      if (car) { garage.enter(car); ride = car; me.setPresent(false); }
+    }
   };
 
   /** Debug mode: take off, out of the car if need be, or land. */
@@ -137,23 +143,24 @@ async function start() {
     if (travel.step()) view.jump();
     hud.travelling(travel.busy);
     // Nobody moves while the ground under them is still loading.
-    const wheels = ride.rigid.translation(), here = ride.driven ? wheels : me.position, still = travel.busy || (!me.flying && !tiles.under(here.x, -here.z));
-    ride.hold(travel.busy || !tiles.under(wheels.x, -wheels.z));
+    const here = ride.driven ? ride.rigid.translation() : me.position, still = travel.busy || (!me.flying && !tiles.under(here.x, -here.z));
+    for (const c of garage.live) { const p = c.rigid.translation(); c.hold((c === ride && travel.busy) || !tiles.under(p.x, -p.z)); }
     left = Math.min(left + dt, 0.1);
     while (left >= STEP) {
       left -= STEP;
       if (still) jump = false;
       else if (me.flying) me.fly(STEP, a, view.yaw, view.pitch, land.at(me.position.x, me.position.z));
       else if (!ride.driven) { me.step(STEP, { ...a, jump }, view.yaw); jump = false; }
-      ride.step(STEP, ride.driven ? a : null);
+      for (const c of garage.live) c.step(STEP, c.driven ? a : null);
       physics.world.step();
-      ride.read();
+      for (const c of garage.live) c.read();
     }
     const alpha = left / STEP;
     if (!ride.driven) me.draw(dt, alpha);
-    ride.draw(alpha);
+    for (const c of garage.live) c.draw(alpha);
     const at = ride.driven ? ride.position : me.position;
-    near = !ride.driven && me.position.distanceTo(ride.position) < CAR.enter;
+    if (!travel.busy) garage.update(at);
+    near = !ride.driven && garage.nearest(me.position, CAR.enter) !== null;
     view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
@@ -163,7 +170,7 @@ async function start() {
     model.showMini();
     hud.update(ride.driven, me.flying, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
   };
-  const test = installTest({ renderer, scene, camera, me, ride, view, world, town, tiles, hud, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
@@ -177,7 +184,11 @@ async function start() {
     frame(Math.min(ms / 1000, 0.1));
   });
   hud.ready();
-  void town.extras().then(() => { test.extras = true; }, (e) => console.error(e));
+  const fleet = async () => {
+    const [list, data] = await Promise.all([fetch(`${BASE}cars/fleet${q.suffix}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/fleet${q.suffix}.bin`).then((r) => r.arrayBuffer())]);
+    garage.open({ fleet: new Fleet(list, data, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars });
+  };
+  void Promise.all([town.extras(), fleet()]).then(() => { test.extras = true; }, (e) => console.error(e));
   test.ready = true;
 }
 

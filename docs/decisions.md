@@ -12,8 +12,11 @@ One line each. Replace a line when it changes; git keeps the history.
   `npm run smoke` pass. Alon's way of working stays as it is (Amit, 2026-12-28).
 - Every plan is approved before building starts (Alon, 2026-12-25).
 - Automate mechanical work with scripts, to use fewer tokens (Alon, 2026-12-25).
-- Sources for the town: GovMap, and photos and videos by Amit or Alon. Google Street
-  View is for people to look around in; nothing from it goes into the game. Nothing else without a yes (Alon, 2026-12-25).
+- Sources for the town: GovMap, photos and videos by Amit or Alon, and since 2026-12-28 photos of places that Claude
+  finds online, places with the aerial and records in data/photos.json. Google Street View is for people to look
+  around in; nothing from it goes into the game. Nothing else without a yes (Alon, 2026-12-25 and 2026-12-28).
+- Models stay loyal to the aerial photo. Other photos are used only for what it can't show (Alon, 2026-12-28).
+- The /map page lists every image and data source used for the map, in a section hidden at first (Alon, 2026-12-28).
 - Cars may come from CARLA (CC BY 4.0), with credit in the game (Alon, 2026-12-26).
 - Shops keep their real names. The map view shows only the major ones (Alon,
   2026-12-26). No logos: our reading, since Alon mentioned names only.
@@ -65,3 +68,6 @@ One line each. Replace a line when it changes; git keeps the history.
   bigger" gets a no, because it would break the model (Alon, 2026-12-28).
 - Cars drive by White City's rules and numbers (src/game/drive.ts, carspecs.ts), not like real ones; `npm run smoke -- handling` compares
   the car in the game with what White City's own code gives (Amit, 2026-12-28). Rapier still does springs, kerbs and walls.
+- White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
+  Only the nearest are real cars; the others are light models drawn in one go (Amit, 2026-12-28). Its 12 racing cars (VDrift, Speed Dreams;
+  GPL-2.0 and Free Art License) have Amit's yes, but wait until the makers' logos in their pictures are painted over.

@@ -1,6 +1,7 @@
 // Handles for the browser tests and picture tools. Exists on the page only with ?test in the address.
 import type * as THREE from 'three';
 import type { Car } from './game/car.ts';
+import type { Garage } from './game/garage.ts';
 import type { ChaseCamera } from './game/camera.ts';
 import type { Person } from './game/person.ts';
 import type { Actions } from './input/input.ts';
@@ -11,7 +12,7 @@ import type { Hud } from './ui/hud.ts';
 
 export interface TestHandles {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
-  me: Person; ride: Car; view: ChaseCamera; world: World; town: Town; tiles: Tiles;
+  me: Person; ride: Car; garage: Garage; view: ChaseCamera; world: World; town: Town; tiles: Tiles;
   hud: Hud;
   frame: (dt: number, a?: Partial<Actions>) => void; play: () => void;
 }
@@ -31,7 +32,7 @@ declare global { interface Window { __test?: TestState } }
 
 export function installTest(h: TestHandles): TestState {
   const on = new URLSearchParams(location.search).has('test');
-  const state: TestState = on ? { ...h, ready: false, extras: false, paused: false, shot: null } : { ready: false, extras: false, paused: false, shot: null };
+  const state: TestState = on ? { ...h, get ride() { return h.garage.current; }, ready: false, extras: false, paused: false, shot: null } : { ready: false, extras: false, paused: false, shot: null };
   if (!on) return state;
   state.pose = (camera, look) => {
     const s = state.shot;

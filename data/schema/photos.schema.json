@@ -1,0 +1,34 @@
+{
+  "title": "PhotoList",
+  "description": "Every ground photo or video the map was corrected from: data/photos.json, written by hand",
+  "type": "object",
+  "required": ["note", "photos"],
+  "properties": {
+    "note": { "type": "string" },
+    "photos": { "type": "array", "items": { "$ref": "#/$defs/PhotoRecord" } }
+  },
+  "$defs": {
+    "PhotoRecord": {
+      "type": "object",
+      "required": ["id", "from", "page", "title", "author", "licence", "taken", "found", "at", "heading", "sure", "how", "buildings", "used", "copy"],
+      "properties": {
+        "id": { "description": "short name, used once", "type": "string" },
+        "from": { "enum": ["web", "alon", "amit"] },
+        "page": { "description": "https address of the page it is on; needed for web", "type": ["string", "null"] },
+        "title": { "type": "string" },
+        "author": { "description": "as the page credits it, or unknown", "type": "string" },
+        "licence": { "description": "as the page states it, or unknown", "type": "string" },
+        "licenceLink": { "description": "https address of the licence text; needed for a copy of a photo from the web", "type": "string" },
+        "taken": { "description": "YYYY, YYYY-MM or YYYY-MM-DD; null when not known", "type": ["string", "null"] },
+        "found": { "description": "YYYY-MM-DD", "type": "string" },
+        "at": { "description": "x, y of the camera in map metres", "type": "array", "items": { "type": "number" } },
+        "heading": { "description": "degrees clockwise from north", "type": ["number", "null"] },
+        "sure": { "description": "how well the place is known", "enum": ["exact", "near", "guess"] },
+        "how": { "description": "what proved the place", "type": "string" },
+        "buildings": { "description": "ids of the buildings it was used for", "type": "array", "items": { "type": "number" } },
+        "used": { "description": "what was changed or confirmed because of it, one fact each", "type": "array", "items": { "type": "string" } },
+        "copy": { "description": "file in public/map/found/, only when the licence allows a copy", "type": ["string", "null"] }
+      }
+    }
+  }
+}
