@@ -1,11 +1,15 @@
 """The car files from White City's folder of models: python3 tools/export/cars.py <white-city/www/models>
 The desktop file is copied as it is. Phones draw the simple version of a part where there is one, so theirs loses the full one."""
 import json
+import math
 import shutil
 import struct
 import sys
 
-CARS = {"hatch": "car_c_leon"}  # our name: White City's file
+CARLA = "a2 amb c3 ccc charger cop copsuv coupe crown cyber dcab etron fire gt impala jeep leon micra mini mkz mustang pat0 patrol prius sprinter t2 tesla tt"
+TRUCKS = "truck_box truck_tip truck_bin truck_flat"
+# our name (the same as in src/game/carspecs.ts): White City's file. Its 12 racing cars stay out while makers' logos are in their pictures.
+CARS = {**{k: "car_c_" + k for k in CARLA.split()}, **{k: k for k in TRUCKS.split()}}
 FAR = "far_"
 
 
@@ -67,7 +71,16 @@ def keep_simple(j, data):
     return j, bytes(out)
 
 
+def spots():
+    """Places at the kerb where White City parks cars: x, y and the heading of a car that has the kerb on its right."""
+    bays = json.load(open("data/in/wc/street_items.json"))["bays"]
+    all_ = [[round(x, 2), round(y, 2), round(math.atan2(y - ky, x - kx), 3)] for x, y, kx, ky, *_ in bays]
+    json.dump(all_, open("public/cars/spots.json", "w"), separators=(",", ":"))
+    print(f"PASS cars/spots.json {len(all_)} places")
+
+
 def main():
+    spots()
     src = sys.argv[1]
     for ours, theirs in CARS.items():
         shutil.copyfile(f"{src}/{theirs}.glb", f"public/cars/{ours}.glb")
@@ -76,4 +89,5 @@ def main():
         print(f"PASS cars/{ours}_s.glb {len(data) / 1e6:.2f} MB")
 
 
-main()
+if __name__ == "__main__":
+    main()

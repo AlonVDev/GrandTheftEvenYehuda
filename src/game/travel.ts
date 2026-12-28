@@ -26,9 +26,11 @@ export class Travel {
   private readonly town: Loading;
   private readonly land: Heights;
   private readonly me: Person;
-  private readonly car: Car;
+  private readonly now: () => Car;
 
-  constructor(physics: Physics, world: World, town: Loading, land: Heights, me: Person, car: Car) { this.physics = physics; this.world = world; this.town = town; this.land = land; this.me = me; this.car = car; }
+  constructor(physics: Physics, world: World, town: Loading, land: Heights, me: Person, now: () => Car) { this.physics = physics; this.world = world; this.town = town; this.land = land; this.me = me; this.now = now; }
+
+  private get car() { return this.now(); }
 
   /** The game waits while the town at the new place is loading. */
   get busy() { return this.to !== null; }

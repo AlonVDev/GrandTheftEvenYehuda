@@ -21,6 +21,9 @@ export const CAR = {
   enter: 3.2,
 };
 
+/** Cars of the town, metres from the player: drawn, solid, a real car, back to a light one; and the share of places at the kerb that are taken. */
+export const GARAGE = { seen: 190, solid: 45, real: 26, back: 48, full: 0.72 };
+
 export const VIEW = {
   foot: { fov: 50, distance: 3.9, height: 1.5, side: 0.32, pitch: 0.16 },
   /** White City's chase camera; length and height of the car are added to distance and height. */

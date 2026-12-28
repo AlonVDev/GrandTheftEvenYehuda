@@ -39,17 +39,22 @@ export const SPECS = {
   truck_tip: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
   truck_bin: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
   truck_flat: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
-  f40: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  aichiaidoru: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
-  bavariag3gtr: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
-  boxer96: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
-  cavallo360: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  fmcgt4: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  kongeikk8s: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  milano12c36: { mass: 1000, acc: 10, top: 48, grip: 7.2, size: 1 },
-  murasamansx: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
-  silberw25b: { mass: 1000, acc: 10, top: 48, grip: 7.2, size: 1 },
-  spirit300: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
-  zentekz7r: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
 } satisfies Record<string, CarSpec>;
 export type CarKind = keyof typeof SPECS;
+
+/** Paint of parked cars, White City's street colours. */
+const STREET = [0xe9eae6, 0x121416, 0xa8adb1, 0x4b5156, 0x7d0f14, 0x1b2f55, 0x5f7890, 0xb9ae96, 0x23392e, 0xf1f1ee, 0x2a2c2f, 0x8f1a1f];
+const OWN: Partial<Record<CarKind, number[]>> = { cop: [0xf4f6f8], copsuv: [0xf4f6f8], truck_box: [0xf2f2ef, 0xe4e6e6, 0x1c4f8c, 0xb3261e], truck_tip: [0xd9a520, 0xf0f0ec, 0xc2501c, 0x2d5e94], truck_bin: [0xf2f2ef], truck_flat: [0xf2f2ef, 0xb3261e, 0x2a5a94, 0xd9a520] };
+/** How often each kind is parked at the kerb, from White City. Police, rescue and trucks are rare, so that every kind can be found. */
+const OFTEN: Record<CarKind, number> = {
+  dcab: 9, mini: 9, micra: 15, c3: 15, leon: 16, prius: 5, tesla: 15, mkz: 15, ccc: 9, charger: 6, patrol: 11, pat0: 7, jeep: 4, sprinter: 9, t2: 3, amb: 2, fire: 2, etron: 11, tt: 6, a2: 10, gt: 10, impala: 3,
+  cyber: 3, coupe: 7, mustang: 3, crown: 4, cop: 2, copsuv: 2, truck_box: 2, truck_tip: 2, truck_bin: 2, truck_flat: 2,
+};
+/** The same place always has the same car. a and b are 0..1. */
+export function pickCar(a: number, b: number): { kind: CarKind; color: number } {
+  const all = Object.entries(OFTEN) as [CarKind, number][];
+  let left = a * all.reduce((n, [, w]) => n + w, 0), kind = all[0][0];
+  for (const [k, w] of all) { if (w) kind = k; if ((left -= w) < 0) break; }
+  return { kind, color: paintOf(kind, b) };
+}
+function paintOf(kind: CarKind, b: number): number { const c = OWN[kind] ?? STREET; return c[Math.min(c.length - 1, Math.floor(b * c.length))]; }
