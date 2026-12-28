@@ -11,8 +11,9 @@ export interface CarShape {
 }
 
 /** What can open or come off; the numbers are the order of the triangles in every joined shape. */
-export type CarPart = 'boot' | 'hood' | 'FR' | 'FL';
-const PARTS: (CarPart | 'steer')[] = ['boot', 'hood', 'FR', 'FL', 'steer'];
+export type CarPart = 'boot2' | 'fuel' | 'box' | 'RR' | 'RL' | 'boot' | 'hood' | 'FR' | 'FL';
+/** What moves most often comes last: only the parts from the first one that is open are drawn on their own. */
+const PARTS: (CarPart | 'steer')[] = ['boot2', 'fuel', 'box', 'RR', 'RL', 'boot', 'hood', 'FR', 'FL', 'steer'], WHOLE = PARTS.length, STEER = PARTS.indexOf('steer');
 /** From White City's files: first triangle point and count of each part of a shape, and where parts turn: place, axis, angle when open. */
 interface Extras extends CarShape { parts?: Record<string, [string, number, number][]>; hinge?: Record<string, number[]>; steerAxis?: [number, number, number] }
 interface Piece { g: THREE.BufferGeometry; part: Uint8Array }
@@ -46,7 +47,8 @@ export class CarModel {
   private readonly lost = new Set<CarPart>();
   private readonly dents = new Dents();
   private readonly file: Extras;
-  private apart = false;
+  /** The first part that is drawn on its own. */
+  private apart = WHOLE;
   /** Everything that mirrors the street. */
   private readonly shiny: THREE.MeshStandardMaterial[] = [];
   private readonly boxes = new Map<CarPart, THREE.Box3>();
@@ -103,43 +105,43 @@ export class CarModel {
   /** Which part every triangle of a shape belongs to: 0 for the body, else its place in PARTS plus one. */
   private partsOf(name: string, g: THREE.BufferGeometry): Uint8Array {
     const out = new Uint8Array(g.index!.count / 3);
-    if (name.startsWith('steer_')) return out.fill(5);
+    if (name.startsWith('steer_')) return out.fill(STEER + 1);
     // A mirror goes with its door and so does the window in it.
-    for (const [part, start, count] of this.file.parts?.[name] ?? []) { const k = PARTS.indexOf(part.replace(/^[mg]/, '') as CarPart); if (k >= 0 && k < 4 && this.file.hinge?.[PARTS[k]]) out.fill(k + 1, start / 3, (start + count) / 3); }
+    for (const [part, start, count] of this.file.parts?.[name] ?? []) { const k = PARTS.indexOf(part.replace(/^[mg]/, '') as CarPart); if (k >= 0 && k < STEER && this.file.hinge?.[PARTS[k]]) out.fill(k + 1, start / 3, (start + count) / 3); }
     return out;
   }
 
-  /** From now on doors, bonnet, boot and steering wheel are shapes of their own, on their hinges. A whole, closed car is drawn in one piece. */
-  split() {
-    if (this.apart) return;
-    this.apart = true;
-    PARTS.forEach((part, k) => {
-      const h = part === 'steer' ? this.file.steer : this.file.hinge?.[part];
-      if (!h || this.lost.has(part as CarPart)) return;
-      let turn = this.pivot.get(part);
-      if (!turn) {
-        turn = new THREE.Group(); turn.position.set(h[0], h[1], h[2]); this.pivot.set(part, turn);
-        for (const { mesh, from } of this.joined) {
-          if (from[k + 2] === from[k + 1]) continue;
-          const g = new THREE.BufferGeometry(), m = new THREE.Mesh(g, mesh.material);
-          g.index = mesh.geometry.index; g.attributes = mesh.geometry.attributes; g.setDrawRange(from[k + 1], from[k + 2] - from[k + 1]); g.boundingSphere = mesh.geometry.boundingSphere;
-          m.position.set(-h[0], -h[1], -h[2]); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; m.frustumCulled = false;
-          turn.add(m);
-        }
-      }
-      this.group.add(turn);
-    });
-    // A part without a hinge stays with the body: only what has one is left out, and those are the last in the list.
-    for (const { mesh, from } of this.joined) mesh.geometry.setDrawRange(0, from[1]);
-    this.inside.visible = true;
+  /** The hinge of a part and what hangs on it, or null for a part this car does not have. */
+  private hang(k: number): THREE.Group | null {
+    const part = PARTS[k], h = part === 'steer' ? this.file.steer : this.file.hinge?.[part], known = this.pivot.get(part);
+    if (known || !h) return known ?? null;
+    const turn = new THREE.Group(); turn.position.set(h[0], h[1], h[2]); this.pivot.set(part, turn);
+    for (const { mesh, from } of this.joined) {
+      if (from[k + 2] === from[k + 1]) continue;
+      const g = new THREE.BufferGeometry(), m = new THREE.Mesh(g, mesh.material);
+      g.index = mesh.geometry.index; g.attributes = mesh.geometry.attributes; g.setDrawRange(from[k + 1], from[k + 2] - from[k + 1]); g.boundingSphere = mesh.geometry.boundingSphere;
+      m.position.set(-h[0], -h[1], -h[2]); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; m.frustumCulled = false;
+      turn.add(m);
+    }
+    return turn;
   }
 
-  /** Back to one piece, when everything is shut and nothing is broken. */
-  join() {
-    if (!this.apart || this.lost.size) return;
-    this.apart = false; this.inside.visible = false;
-    for (const p of this.pivot.values()) p.removeFromParent();
-    for (const { mesh } of this.joined) mesh.geometry.setDrawRange(0, Infinity);
+  /** Once a frame: which parts stand open, whether somebody turns the wheel. The rest is drawn in one piece. */
+  arrange(open: Iterable<CarPart>, steered: boolean, inside: boolean) {
+    let first = steered ? STEER : WHOLE, lined = inside;
+    for (const list of [open, this.lost]) for (const p of list) { first = Math.min(first, PARTS.indexOf(p)); lined = true; }
+    this.split(first); this.inside.visible = lined;
+  }
+
+  /** The parts from number `first` on are shapes of their own, on their hinges. */
+  private split(first: number) {
+    if (first === this.apart) return;
+    this.apart = first;
+    for (let k = 0; k < WHOLE; k++) {
+      const p = k < first ? this.pivot.get(PARTS[k]) : this.hang(k);
+      if (p && k >= first && !this.lost.has(PARTS[k] as CarPart)) this.group.add(p); else p?.removeFromParent();
+    }
+    for (const { mesh, from } of this.joined) mesh.geometry.setDrawRange(0, first === WHOLE ? Infinity : from[first + 1]);
   }
 
   get opens() { return this.file.hinge?.FL !== undefined; }
@@ -154,9 +156,9 @@ export class CarModel {
       const [part, kind] = o.name.split('_'), g = bake(o as THREE.Mesh, gltf.scene), m = new THREE.Mesh(g, kind === 'paint' ? this.paint : kind === 'met' ? metal : cloth), h = this.file.hinge?.[part];
       if (kind === 'paint') tint(g, WHITE);
       m.receiveShadow = true; m.userData.part = part;
-      if (h) { m.position.set(-h[0], -h[1], -h[2]); const was = this.apart; this.split(); this.pivot.get(part as CarPart)?.add(m); if (!was) this.join(); } else this.inside.add(m);
+      if (h) { m.position.set(-h[0], -h[1], -h[2]); this.hang(PARTS.indexOf(part as CarPart))?.add(m); } else this.inside.add(m);
     });
-    this.inside.visible = this.apart; this.group.add(this.inside);
+    this.group.add(this.inside);
   }
 
   /** v: 0 shut, 1 wide open. */
@@ -175,7 +177,7 @@ export class CarModel {
   /** Take a part off for good. It comes back as an object of its own, where it is in the world, or null when it is gone already. */
   tear(part: CarPart): THREE.Object3D | null {
     if (this.lost.has(part) || !this.file.hinge?.[part]) return null;
-    this.split();
+    this.split(Math.min(this.apart, PARTS.indexOf(part)));
     const p = this.pivot.get(part)!;
     this.lost.add(part); this.group.updateMatrixWorld(true);
     const out = p.clone(); p.matrixWorld.decompose(out.position, out.quaternion, out.scale); p.removeFromParent();
@@ -192,7 +194,7 @@ export class CarModel {
   smash(lamps: boolean, windows: boolean) { if (lamps) this.glow.value.x = 0; if (windows) { this.glass.color.set(0x9aa7ac); this.glass.roughness = 0.5; this.glass.opacity = 0.5; } }
 
   /** As new. */
-  mend() { this.dents.mend(); this.lost.clear(); this.glow.value.x = DAY; this.glass.color.set(0x0c1114); this.glass.roughness = 0.04; this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.apart = true; this.join(); }
+  mend() { this.dents.mend(); this.lost.clear(); this.glow.value.x = DAY; this.glass.color.set(0x0c1114); this.glass.roughness = 0.04; this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.split(WHOLE); this.inside.visible = false; }
 
   /** From the driver's seat the windows are clear; from outside they are dark. */
   clear(on: boolean) { this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
@@ -208,6 +210,9 @@ export class CarModel {
 
   /** Where a part hangs and how far it turns when it is wide open. */
   turnOf(part: CarPart): { x: number; z: number; angle: number } | null { const h = this.file.hinge?.[part]; return h && h[4] ? { x: h[0] * this.scale, z: h[2] * this.scale, angle: h[6] * Math.sign(h[4]) } : null; }
+
+  /** Where the hinge of a part is, metres; null when this car has no such part, or has lost it. */
+  hingeOf(part: CarPart): readonly number[] | null { return this.lost.has(part) ? null : this.file.hinge?.[part] ?? null; }
 
   /** The room a part takes up when shut, metres. */
   box(part: CarPart): THREE.Box3 {

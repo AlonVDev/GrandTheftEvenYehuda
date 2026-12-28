@@ -116,7 +116,7 @@ Run once each; the results are in git. Only needed again to change a model.
   not in git. The Karaso recording is lost; what those two scripts made of it (out/export/full) and the shops'
   strip_raw.json are in the project's files (gtey-export).
 - `karaso_size.py`: the Karaso centre from out/export/full to its real size, into public/landmarks. Needs strip_raw.json too.
-- `cars.py`: the cars. Phones get theirs without the parts they never draw. `<kind>_in.glb` is what shows behind open doors and the bonnet, not for phones.
+- `cars.py`: the cars. Phones get theirs without the parts they never draw. `<kind>_in.glb` is what shows behind open doors, bonnet, boot and flaps; `<kind>_in_s.glb` is the same with fewer triangles, for phones.
 - `lift.py`: moves trims that flicker in the paint of five cars out or in by a few millimetres; `cars.py` calls it.
 - `racing.py`: the 12 racing and classic cars: paints over makers' marks, takes out drivers, cuts the doors, lends wheels. Run it before `cars.py` and `fleet.py`.
 - `person.py`: the player, and with `walk M02 F02 ...` the people in the streets.
