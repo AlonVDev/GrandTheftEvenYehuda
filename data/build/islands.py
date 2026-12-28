@@ -61,7 +61,7 @@ def carve(asphalt, sidewalk, items, roads, seen):
             taken.append(q.buffer(1))
     tar, done = Cells(asphalt), union(taken)
     traced = [Polygon(r) for r in seen["islands"]]
-    guessed = [r for r in items["splitters"] if not any(Polygon(r).distance(t) < 6 for t in traced)]
+    guessed = [r for r in items["splitters"] if not any(Polygon(r).distance(t) < 6 for t in traced) and not any(Polygon(r).distance(Point(q)) < 1 for q in seen["noisland"])]
     for ring in [*seen["islands"], *guessed]:
         p = Polygon(ring).buffer(0)
         # an island that reaches the pavement, or lies on another one, would close the lane
