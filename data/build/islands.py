@@ -37,8 +37,9 @@ def median(line):
     return p if p.is_valid else p.buffer(0)
 
 
-def carve(asphalt, sidewalk, items, roads):
-    """Cut the islands out of the street. Returns the new asphalt and pavement and the islands: shape, lawn inside it, dome."""
+def carve(asphalt, sidewalk, items, roads, seen=()):
+    """Cut the islands out of the street; the small ones seen in the photo replace the others near them.
+    Returns the new asphalt and pavement and the islands: shape, lawn inside it, dome."""
     out, taken = [], []
     for x, y, r, bed, _ in items["rounds"]:
         if not r:
@@ -59,7 +60,9 @@ def carve(asphalt, sidewalk, items, roads):
             out.append({"kind": "median", "shape": q, "bed": q.buffer(-KERB, join_style=2)})
             taken.append(q.buffer(1))
     tar, done = Cells(asphalt), union(taken)
-    for ring in items["splitters"]:
+    traced = [Polygon(r) for r in seen]
+    guessed = [r for r in items["splitters"] if not any(Polygon(r).distance(t) < 6 for t in traced)]
+    for ring in [*seen, *guessed]:
         p = Polygon(ring).buffer(0)
         # an island that reaches the pavement, or lies on another one, would close the lane
         if p.is_empty or p.geom_type != "Polygon" or p.buffer(0.3).difference(tar.near(p, 1)).area > 0.05 or p.intersection(done).area > 0.3 * p.area + 0.5:

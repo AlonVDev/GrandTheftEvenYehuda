@@ -158,9 +158,11 @@ def main():
     d = step_in("1_import")
     a = d["area"]
     frame = box(a["x0"] - 60, a["y0"] - 60, a["x1"] + 60, a["y1"] + 60)
-    asphalt = union([poly(p) for p in d["wc"]["asphalt"]]).intersection(frame)
-    sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]]).intersection(frame).difference(asphalt)
-    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"])
+    seen = read("data/fixes/islands.json")
+    widened = [poly([r]) for r in seen["road"]]
+    asphalt = union([poly(p) for p in d["wc"]["asphalt"]] + widened).intersection(frame)
+    sidewalk = union([poly(p) for p in d["wc"]["sidewalk"]] + [p.buffer(0.6) for p in widened]).intersection(frame).difference(asphalt)
+    asphalt, sidewalk, inner = islands.carve(asphalt, sidewalk, d["wc"]["items"], d["wc"]["roads"], seen["islands"])
     tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
