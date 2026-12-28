@@ -7,13 +7,13 @@ import photosUrl from './data/photos.json?url';
 import townUrl from './data/town.json?url';
 import { lonLatToTile, toLonLat } from './geo.ts';
 import { listen } from './input.ts';
-import { COLOUR, TURN, View } from './view.ts';
+import { COLOUR, RANK, TURN, View } from './view.ts';
 
 /** Photos a night, as in tools/govmap_aerial.py. */
 const NIGHT = 1500;
 const LANG_KEY = 'gtey-lang';
 const COUNTED = ['buildings', 'plots', 'walls', 'trees', 'crossings', 'objects'] as const;
-const SWITCHES: MapKey[] = ['photos', 'queue', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
+const SWITCHES: MapKey[] = ['rank', 'photos', 'queue', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text });
 
@@ -34,6 +34,8 @@ function write() {
   el('bar').style.width = `${(saved / all) * 100}%`;
   el('newest').textContent = newest ? say('newest', new Date(newest).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { timeZone: 'UTC' })) : '';
   view.town.queue.groups.forEach((_, g) => { el(`left${g}`).textContent = number(view!.waiting.left[g]); });
+  view.town.rank.groups.forEach((_, g) => { el(`rank${g}`).textContent = number(view!.ranking.left[g]); });
+  el('rank4').textContent = number(view.ranking.finished);
   facts(view);
 }
 
@@ -49,6 +51,8 @@ function facts(v: View) {
     const nights = Math.floor(place / NIGHT) + 1, all = v.waiting.left.reduce((a, b) => a + b, 0);
     lines.push([say('priority'), say(v.town.queue.groups[v.waiting.group[at]])], [say('turn'), say(nights === 1 ? 'turn_next' : 'turn_at', number(place + 1), number(all), number(nights))]);
   }
+  const r = v.ranking, total = r.left.reduce((a, b) => a + b, 0);
+  if (at >= 0 && r.group[at] >= 0) lines.push([say('rank_place'), r.done[at] ? say('rank_done') : r.place[at] < 0 ? say('rank_later') : say('rank_at', number(r.place[at] + 1), number(total))], [say('rank_why'), say(v.town.rank.groups[r.group[at]])]);
   if (photo) for (const id of COUNTED) { const n = v.count(id); if (n) lines.push([say(id), number(n)]); }
   if (square) lines.push([say('square'), `${say(v.squares!.tiles.some(([i, j]) => i === square[0] && j === square[1]) ? 'square_yes' : 'square_no')} (${square.join(', ')})`]);
   lines.push([say('place'), `${lat.toFixed(5)}, ${lon.toFixed(5)}`]);
@@ -76,18 +80,19 @@ function switches(v: View) {
     box.type = 'checkbox'; box.checked = v.on.has(id); box.name = id;
     box.onchange = () => { if (box.checked) v.on.add(id); else v.on.delete(id); v.redraw(); };
     chip.style.background = COLOUR[id]; name.dataset.text = id;
-    label.append(box, ...(id === 'queue' ? [name] : [chip, name]));
+    const parts = id === 'queue' ? legend(v.town.queue.groups, TURN, 'left') : id === 'rank' ? legend([...v.town.rank.groups, 'rank_done'], RANK, 'rank') : null;
+    label.append(box, ...(parts ? [name] : [chip, name]));
     el('layers').append(label);
-    if (id === 'queue') el('layers').append(legend(v));
+    if (parts) el('layers').append(parts);
   }
 }
 
-/** The colours of the photos still to come, and how many of each. */
-function legend(v: View) {
+/** The colours of a list of photo groups, and room for how many there are of each. */
+function legend(groups: MapKey[], colours: string[], id: string) {
   const list = make('ul');
-  list.append(...v.town.queue.groups.map((g, i) => {
+  list.append(...groups.map((g, i) => {
     const row = make('li'), chip = make('i'), name = make('span'), left = make('b');
-    chip.style.background = TURN[i]; name.dataset.text = g; left.id = `left${i}`;
+    chip.style.background = colours[i]; name.dataset.text = g; left.id = id + i;
     row.append(chip, name, left);
     return row;
   }));

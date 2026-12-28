@@ -6,7 +6,9 @@ export type Kind = 'area' | 'line' | 'dot';
 interface PackedLayer { id: string; kind: Kind; items: number[][][] | number[][] | number[] }
 /** The order of the download. views: steps between map views of size by size photos; group: a digit for each, a place in groups. */
 export interface Queue { size: number; groups: MapKey[]; views: number[]; group: string }
-export interface Town { border: number[]; queue: Queue; layers: PackedLayer[] }
+/** Which photos matter most for making the map right. marks: three signs a photo, its place in groups and its score in base 36, dots outside the border. done: photos finished, as x/y. */
+export interface Rank { groups: MapKey[]; marks: string; done: string[] }
+export interface Town { border: number[]; queue: Queue; rank: Rank; layers: PackedLayer[] }
 export interface Photos { zoom: number; x0: number; y0: number; newest: string | null; rows: string[] }
 export interface GameSquares { size: number; tiles: number[][] }
 
@@ -51,6 +53,23 @@ export function waiting({ size, groups, views, group }: Queue, { x0, y0, rows }:
       out.group[j * w + i] = +group[n]; out.place[j * w + i] = next++; out.left[+group[n]]++;
     }
   }
+  return out;
+}
+
+/** The saved photos in the order the map is corrected from them. place: 0 = first, finished ones and photos not saved yet -1. */
+export interface Ranking { group: Int8Array; place: Int32Array; done: Uint8Array; left: number[]; finished: number }
+
+export function ranking({ groups, marks, done }: Rank, { x0, y0, rows }: Photos): Ranking {
+  const w = rows[0].length, n = w * rows.length, score = new Int32Array(n), order: number[] = [];
+  const out: Ranking = { group: new Int8Array(n).fill(-1), place: new Int32Array(n).fill(-1), done: new Uint8Array(n), left: groups.map(() => 0), finished: done.length };
+  for (const name of done) { const [x, y] = name.split('/').map(Number); out.done[(y - y0) * w + x - x0] = 1; }
+  for (let i = 0; i < n; i++) {
+    if (marks[3 * i] === '.') continue;
+    out.group[i] = +marks[3 * i]; score[i] = parseInt(marks.slice(3 * i + 1, 3 * i + 3), 36);
+    if (rows[Math.floor(i / w)][i % w] === '1' && !out.done[i]) { order.push(i); out.left[out.group[i]]++; }
+  }
+  order.sort((a, b) => out.group[a] - out.group[b] || score[b] - score[a] || a - b);
+  order.forEach((i, place) => { out.place[i] = place; });
   return out;
 }
 

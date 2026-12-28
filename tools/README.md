@@ -53,6 +53,17 @@ Tests: `.venv/bin/pytest tools`.
 - Trees on bare ground (`photo_check.py look bare --part trees`): about 9 of 10 right; data/fixes/trees.json.
 - Tried and dropped: floors from the length of the shadows. They follow the known heights far too loosely.
 
+## photo_rank.py: which photos to correct the map from first
+
+    .venv/bin/python tools/photo_rank.py next 20
+    .venv/bin/python tools/photo_rank.py look 793 193 24
+
+- Order: landmarks, main streets and places we know much about, homes, open land; inside a group by score.
+  The same order, with numbers, is on the /map page.
+- `look` puts our streets, islands, crossings, houses, walls and trees over the photo. Correct what is wrong in
+  data/fixes/, build the map, look again, and only then add the photo to data/report/photo_done.json.
+- data/fixes/islands.json: small islands in the road, and places where the map has too little asphalt.
+
 ## map_page.py: data of the /map page
 
     python3 tools/map_page.py photos <folder with ortho/>   after each day's download

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { unpack } from './data.ts';
+import { ranking, unpack } from './data.ts';
 import { lonLatToTile, tileCorner, toLonLat, toMetres } from './geo.ts';
 
 // Corners of the play area as Grand Even Yehuda's map build placed them (full transverse Mercator).
@@ -22,4 +22,11 @@ test('there and back again', () => {
 
 test('steps in decimetres become metres', () => {
   assert.deepEqual(unpack([10, -20, 5, 5]), [1, -2, 1.5, -1.5]);
+});
+
+test('photos are corrected by group, then by score; finished and missing ones have no place', () => {
+  const photos = { zoom: 20, x0: 10, y0: 5, newest: null, rows: ['1101', '1111'] };
+  const r = ranking({ groups: ['rank_landmarks', 'rank_known'], marks: ['105', '010', '0zz', '...', '0a0', '1a0', '001', '002'].join(''), done: ['10/6'] }, photos);
+  assert.deepEqual([...r.place], [4, 0, -1, -1, -1, 3, 2, 1]);
+  assert.deepEqual([r.left, r.finished], [[3, 2], 1]);
 });
