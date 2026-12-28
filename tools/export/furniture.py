@@ -56,7 +56,7 @@ def main():
     for end, limit in LIMIT_MB.items():
         glb, places = build(raw, end == "_s")
         mb = glb.write(f"public/landmarks/furniture{end}.glb") / 1e6
-        json.dump(places, open(f"public/landmarks/furniture{end}.json", "w"), separators=(",", ":"))
+        json.dump(places, open(f"out/export/full/furniture{end}.json", "w"), separators=(",", ":"))
         ok &= mb <= limit
         print(f"{'PASS' if mb <= limit else 'FAIL'} furniture{end}.glb {mb:.2f} MB, {len(places['pieces'])} pieces, {sum(len(p['at']) for p in places['pieces'].values())} copies")
     sys.exit(0 if ok else 1)

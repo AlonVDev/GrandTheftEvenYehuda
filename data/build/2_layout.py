@@ -151,6 +151,19 @@ def traced(asphalt, sidewalk, streets):
     return asphalt, sidewalk
 
 
+def set_right(places, moved):
+    """Bus stops and the like that the aerial photo shows somewhere else (`to`), or not at all."""
+    out = {k: list(v) for k, v in places.items()}
+    for m in moved:
+        k = next((i for i, q in enumerate(out[m["kind"]]) if math.dist(q[:2], m["at"]) < 0.1), None)
+        if k is None:
+            raise SystemExit(f"data/fixes/streets.json: no {m['kind']} at {m['at']}")
+        q = out[m["kind"]].pop(k)
+        if m["to"]:
+            out[m["kind"]].append([*m["to"], *q[2:]])
+    return out
+
+
 def off_tar(things, asphalt, reach=2.5):
     """Poles on a road step back to its edge, or go when that is far."""
     out = []
@@ -178,8 +191,8 @@ def main():
     tar = Cells(asphalt)
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
-    wc = [b for b in d["wc"]["buildings"] if b["id"] not in skip and not (b.get("custom") and b["top"] - b["base"] < 1)]
-    wc = [{**b, **fixes["replace"].get(str(b["id"]), {})} for b in wc if str(b.get("annexOf")) not in fixes["replace"]]
+    wc = [{**b, **fixes["replace"].get(str(b["id"]), {})} for b in d["wc"]["buildings"] if b["id"] not in skip and str(b.get("annexOf")) not in fixes["replace"]]
+    wc = [b for b in wc if not (b.get("custom") and b["top"] - b["base"] < 1)]
     seen = {g["id"]: g["ring"] for g in d["gey"]["buildings"]}
     wc = [outline.fit(b, seen[fixes["outline"][str(b["id"])]]) if str(b["id"]) in fixes["outline"] else b for b in wc if str(b.get("annexOf")) not in fixes["outline"]]
     move, report = shifts(wc, d["gey"]["buildings"], tar, {**fixes["move"], **dict.fromkeys(fixes["outline"], (0, 0))})
@@ -229,7 +242,7 @@ def main():
     ruled = union([asphalt, sidewalk, body])
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
-    places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in d["wc"]["places"].items()}
+    places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else v, shapes, tar, 0.3) for k, v in set_right(d["wc"]["places"], redraw["moved"]).items()}
     trees = beside_houses(d["wc"]["trees"] + read("data/fixes/trees.json")["add"], shapes, tar, 0.6)
     drawn = Cells(union([poly([s["area"]]) for s in redraw["streets"]]))
     aside = lambda v: [t for t in v if not drawn.has(*t[:2])] + off_tar([t for t in v if drawn.has(*t[:2])], tar, 5)
