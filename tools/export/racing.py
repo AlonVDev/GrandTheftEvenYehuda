@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from cabin import Room, cabin, panel
-from glb import pieces, read
+from shapes import pieces, read
 from thin import thin
 
 OUT = "out/export/racing"

@@ -4,7 +4,7 @@ import io
 import numpy as np
 from PIL import Image
 
-from glb import pieces, read
+from shapes import pieces, read
 
 # Whose cabin the cars get that came with an empty one. The F40 has its own.
 CABIN = "tt"
