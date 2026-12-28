@@ -192,6 +192,11 @@ export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' 
     for (let t = 0; t < 5 && inner.some((q) => !pointInRing(q[0], q[1], ring)); t++) { d *= 0.7; inner = inset(ring, d); }
     const h = z + (d + EAVES) * 0.55;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.face('roof', [[...outer[i], z], [...outer[j], z], [...inner[j], h], [...inner[i], h]], color); }
+    if (!plain) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = outer[i], q = outer[j];
+      m.face('paint', [[...ring[i], z - 0.02], [...ring[j], z - 0.02], [...q, z - 0.02], [...p, z - 0.02]], SOFFIT, [0, 0, -1]);
+      for (const f of [[p, q], [q, p]]) m.face('paint', [[...f[0], z - 0.14], [...f[1], z - 0.14], [...f[1], z + 0.03], [...f[0], z + 0.03]], TRIM);
+    }
     cap(m, 'roof', inner, h, color);
     return spots;
   }
