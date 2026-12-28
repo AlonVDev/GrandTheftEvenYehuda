@@ -2,6 +2,9 @@
  "note": "Corrections. move: building id -> [x, y] metres from White City's place. outline: building id -> the GEY house whose outline it gets (tools/photo_check.py apply writes both, after a look by eye). remove: ids that are not there any more (1103 and 1114 are part of the Karaso centre, 1131, 674, 1084 and 1958 are part of 1130, 671, 1083 and 1962). replace: a building's own record, without its extra volumes. roof: building id -> [0 flat or 4 rising from every edge, colour or null], read from the aerial photo and looked at by eye.",
  "move": {
   "94": [0.3, -2.15],
+  "649": [-1.2, -3.6],
+  "656": [3.7, 1.2],
+  "657": [3.6, 2.0],
   "182": [2.25, -1.5],
   "191": [-2.0, -5.5],
   "199": [0.25, -2.5],
