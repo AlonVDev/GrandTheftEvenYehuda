@@ -14,6 +14,9 @@ const BLOCKS: Record<string, [number, number, number, number, number][]> = {
   water_tower: [[0, 0, 3.9, 1.7, 11.5], [0, 0, 1.7, 3.9, 11.5], [0, 0, 3, 3, 11.5]], sail_mast: [[0, 0, 0.08, 0.08, 3]],
 };
 
+/** Only things thinner than this can be seen from below; a patio's slab lies in the ground. */
+const THIN = 0.3;
+
 /** Water is walked through, not on. */
 const WADE = 0.25;
 
@@ -21,7 +24,7 @@ export function boxes(t: Tile, m: Meshes, solid: Solid) {
   for (const [surface, list] of Object.entries(t.boxes)) for (const b of list) {
     const [x, y, z, l, w, h, yaw] = b as number[], ux = Math.cos(yaw), uy = Math.sin(yaw), color = rgb(b[7] as string);
     m.foot = z;
-    m.box(surface as Surface, x, y, z, z + h, l / 2, w / 2, ux, uy, color, h < 0.5, b[8] ? rgb(b[8] as string) : color);
+    m.box(surface as Surface, x, y, z, z + h, l / 2, w / 2, ux, uy, color, h < THIN, b[8] ? rgb(b[8] as string) : color);
     solid.wall(x - (ux * l) / 2, y - (uy * l) / 2, x + (ux * l) / 2, y + (uy * l) / 2, w / 2, z, z + h, z + h);
   }
 }

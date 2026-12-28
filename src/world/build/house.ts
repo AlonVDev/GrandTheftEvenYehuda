@@ -14,6 +14,7 @@ const TRIM = rgb('#efece5'), PLINTH = rgb('#b8b0a0'), STEP = rgb('#cfc8ba'), FRA
 const CURTAINS = ['#39434a', '#2f383e', '#4b5256', '#8c8372', '#a39c8d', '#30383a'].map(rgb);
 const SHUTTERS = ['#f1efe8', '#e6e1d6', '#d3cec2', '#f1efe8', '#c9b391'].map(rgb);
 const DOORS = ['#6b4a31', '#8a5a36', '#3f4a52', '#e9e6df', '#40594a', '#7b3b2f'].map(rgb);
+const ROOM = { high: 2.45, door: rgb('#c2c5c7') };
 const DOOR_MODELS = ['door_leaf', 'door_leaf_2', 'door_leaf_3', 'door_leaf_4'];
 
 interface Opening { edge: number; t: number; y: number; w: number; h: number; kit: string; shut: number }
@@ -65,12 +66,18 @@ export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade:
     const w = W[edge(e)], d = ccw ? t : w.l - t;
     items.put('part_' + kind, w.a[0] + w.ux * d, w.a[1] + w.uy * d, b.base + up, facingYaw(w.nx, w.ny));
   }
-  if (!b.annex) onRoof(b, items, spots, seed);
+  for (const [e, from, to, kind, tone] of (b.panels ?? []) as [number, number, number, 'wood' | 'stone', string][]) {
+    const w = W[edge(e)];
+    strip(m, kind, w, ccw ? from : w.l - to, ccw ? to : w.l - from, b.base, b.top - 0.02, 0.05, rgb(tone));
+  }
+  for (const r of b.rooms ?? []) stairRoom(b, m, solid, shade, r, color);
+  for (const [x, y, yaw] of b.solar ?? []) items.put('solar_panel', x, y, b.top + 0.03, yaw);
+  if (!b.annex) onRoof(b, items, spots.filter((p) => clear(b, p)), seed);
   if (b.kind === 'house' || b.kind === 'apartments') balconies(b, m, items, W, openings, color, seed);
 }
 
 /** A thin band standing `out` metres off a wall. */
-function strip(m: Meshes, s: 'paint' | 'plaster' | 'stone', w: Wall, t0: number, t1: number, z0: number, z1: number, out: number, c: RGB) {
+function strip(m: Meshes, s: 'paint' | 'plaster' | 'stone' | 'wood', w: Wall, t0: number, t1: number, z0: number, z1: number, out: number, c: RGB) {
   const at = (t: number, d: number, z: number): V3 => [w.a[0] + w.ux * t + w.nx * d, w.a[1] + w.uy * t + w.ny * d, z];
   m.face(s, [at(t0, out, z0), at(t1, out, z0), at(t1, out, z1), at(t0, out, z1)], c, [w.nx, w.ny, 0]);
   m.face(s, [at(t0, 0, z1), at(t0, out, z1), at(t1, out, z1), at(t1, 0, z1)], c, [0, 0, 1]);
@@ -175,11 +182,27 @@ function door(b: Building, m: Meshes, items: Items, solid: Solid, seed: number) 
       else step(-0.95, 0.95, 1.15 + from, 1.15 + to, z);
     }
   } else if (count > 0) step(-0.7, 0.7, 0, 0.45, b.base - 0.02);
-  if (b.kind === 'house' && b.top - b.base > 2.95 && seed > 0.25) {
+  if (b.kind === 'house' && !b.pergola && b.top - b.base > 2.95 && seed > 0.25) {
     m.box('paint', x + nx * 0.6, y + ny * 0.6, b.base + 2.62, b.base + 2.78, 1.05, 0.6, ux, uy, TRIM, true);
     if (seed > 0.7) for (const e of [-0.98, 0.98]) m.box('paint', x + nx * 1.1 + ux * e, y + ny * 1.1 + uy * e, b.low, b.base + 2.62, 0.045, 0.045, ux, uy, METAL);
   }
 }
+
+/** The little room over the stairs, with its door to the roof. */
+function stairRoom(b: Building, m: Meshes, solid: Solid, sheet: Solid, r: number[], wall: RGB) {
+  const [x, y, w, d, yaw] = r, c = Math.cos(yaw), s = Math.sin(yaw), z = b.top + 0.02, top = z + ROOM.high, n = b.ring.length;
+  m.foot = z;
+  m.box('plaster', x, y, z, top, w / 2, d / 2, c, s, wall);
+  m.box('paint', x, y, top, top + 0.09, w / 2 + 0.08, d / 2 + 0.08, c, s, TRIM, true);
+  // the door looks at the middle of the roof
+  const dx = b.ring.reduce((q, p) => q + p[0], 0) / n - x, dy = b.ring.reduce((q, p) => q + p[1], 0) / n - y, u = dx * c + dy * s, v = dy * c - dx * s;
+  const side = Math.abs(u) / w > Math.abs(v) / d, ox = side ? (Math.sign(u) || 1) * (w / 2) : 0, oy = side ? 0 : (Math.sign(v) || 1) * (d / 2);
+  m.box('paint', x + ox * c - oy * s, y + ox * s + oy * c, z + 0.05, z + 2.05, side ? 0.03 : 0.42, side ? 0.42 : 0.03, c, s, ROOM.door);
+  for (const q of [solid, sheet]) q.wall(x - (c * w) / 2, y - (s * w) / 2, x + (c * w) / 2, y + (s * w) / 2, d / 2, z, top, top);
+}
+
+/** Room for a water heater: not in a stair room, not between solar panels. */
+const clear = (b: Building, p: V3) => !(b.rooms ?? []).some(([x, y, w, d]) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(w, d) / 2 + 0.9) && !(b.solar ?? []).some(([x, y]) => Math.hypot(p[0] - x, p[1] - y) < 2);
 
 function onRoof(b: Building, items: Items, spots: V3[], seed: number) {
   if (b.kind !== 'house' && b.kind !== 'apartments') return;

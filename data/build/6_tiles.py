@@ -14,6 +14,7 @@ import plan
 from built import FLOOR, Built, cover_with
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
 from drape import Mesh, Terrain
+from houseparts import HouseParts
 from shapely import prepare
 from shapely.geometry import LineString, Point, box
 from tidy import put_door
@@ -27,7 +28,7 @@ ISLAND_PAVING = "cream"
 CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "lamp_median": "lamp_median", "crossing_pole": "crossing_pole", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
            "hoop_rail": "hoop_rail", "manhole": "manhole", "manhole_sq": "manhole_sq", "drain_grate": "drain_grate", "elec_cabinet": "elec_cabinet", "hydrant": "hydrant", "park_bin": "park_bin",
            "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield",
-           **{k: k for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv")}}
+           **{k: k for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv", "kit_gas", "kit_gset")}}
 POLES = {0: "wood", 1: "concrete", 2: "steel"}
 SOIL, PAVING = 4, 5  # classes of the ground cover
 COVERS = {"lawn": 1, "soil": SOIL, "sand": 3, "paved": PAVING}
@@ -69,7 +70,7 @@ class Town:
         roads = d["wc"]["roads"]
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
-        self.built = Built(self.T, Cells(union([asphalt, sidewalk])))
+        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), Cells(union([poly([b["ring"]]) for b in self.buildings])))
         sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)])
         garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape]))
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)
@@ -92,11 +93,16 @@ class Town:
         doorstep = Cells(union([poly(p).buffer(0.55) for p in st["steps"]]))
         self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs
         self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
+        street = [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])]
+        parts = HouseParts([b for b in self.buildings if b["id"] not in self.built.replaced], d["wc"]["buildings"], self.T, Cells(union([asphalt, sidewalk])), street, doorstep, self.trees)
+        self.house_parts, patios = parts, Cells(union(parts.slabs).buffer(0.25))
+        self.places.update(parts.places)
+        self.built.rest(parts.boxes)
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
-        for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])], lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
-                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
+        for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", street, lambda f: f["pts"][len(f["pts"]) // 2]),
+                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", parts.plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
+                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)
                 self.by.setdefault((kind, int(p[0] // self.size), int(p[1] // self.size)), []).append(q)
@@ -176,7 +182,7 @@ class Town:
                     continue
                 if CLASSES[k] in ON_PAVING and (self.asphalt.has(x, y) or self.pit.contains(Point(x, y))):
                     continue
-                out.setdefault(CLASSES[k], []).append([round(x, 2), round(y, 2), round(self.T.at(x, y) + self.lift(x, y), 2), round(q[3], 3), round(q[4] if len(q) > 4 else 1, 3)])
+                out.setdefault(CLASSES[k], []).append([round(x, 2), round(y, 2), q[2] if k == "kit_gset" else round(self.T.at(x, y) + self.lift(x, y), 2), round(q[3], 3), round(q[4] if len(q) > 4 else 1, 3)])
         for x, y, turn, kind, cable, box_ in self.by.get(("poles", int(x0 // self.size), int(y0 // self.size)), []):
             z = round(self.T.at(x, y) + self.lift(x, y), 2)
             out.setdefault(f"pole_{POLES[kind]}{'_twisted' if cable else ''}", []).append([x, y, z, round(turn, 3), 1])
@@ -209,7 +215,7 @@ class Town:
             "cover": {"step": g["coverStep"], "n": m + 2, "classes": b64(self.cover[r0 : r0 + m + 2, c0 : c0 + m + 2])},
             "layers": self.layers(x0, y0), "kerbs": here("kerbs"), "buildings": here("buildings"), "fences": here("fences"), "gates": here("gates"),
             "props": self.props(x0, y0), "trees": [[round(t[0], 2), round(t[1], 2), round(T.at(t[0], t[1]) + self.lift(t[0], t[1]), 2), t[3], round(t[4], 3), round(t[5], 3), round(t[6], 2)] for t in here("trees")],
-            "wires": here("wires"), "plants": self.plants(x0, y0, here("plants")), "cracks": self.cracks(here("cracks")), "shops": here("shops"), "bumps": here("bumps"), "names": here("names"),
+            "wires": here("wires"), "plants": self.plants(x0, y0, here("plants")), "cracks": self.cracks(here("cracks")), "shops": here("shops"), "bumps": here("bumps"), "names": here("names"), "plates": here("plates"), "flags": here("flags"),
             "boxes": self.built.boxes.get((ix, iy), {}), "shells": self.built.pack(ix, iy, x0, y0),
         }
 
@@ -237,4 +243,4 @@ def main():
     write("data/report/moves.json", {"note": "Houses that were not moved to GEY's position. Look at these by eye; put decisions in data/fixes/buildings.json.", "houses": step_in("2_layout")["report"]})
     distant = far.make(TOWN, b64)
     drawn = plan.make(TOWN)
-    return f"{len(todo)} tiles, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB, distant copy {distant / 1e6:.1f} MB, drawn map {drawn / 1e3:.0f} KB"
+    return f"{len(todo)} tiles, {sum(sizes) / 1e6:.1f} MB, largest {max(sizes) / 1e3:.0f} KB, distant copy {distant / 1e6:.1f} MB, drawn map {drawn / 1e3:.0f} KB; at the houses: " + ", ".join(f"{n} {k}" for k, n in TOWN.house_parts.count.items())

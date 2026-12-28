@@ -4,6 +4,7 @@ import { type XY, pointInRing } from '../geom.ts';
 import type { Building } from '../schema.gen.ts';
 import { type Meshes, type RGB, type V3, rgb } from './mesh.ts';
 
+const RIDGE = { half: 0.12, high: 0.09, pieces: 3 };
 const EAVES = 0.45, MAX_RISE = 4.6;
 const TRIM = rgb('#efece5'), SOFFIT = rgb('#d9d4ca');
 export const PARAPET = 0.65;
@@ -81,6 +82,20 @@ function facing(q: V3[], n: V3): V3[] {
   return cx * n[0] + cy * n[1] + cz * n[2] < 0 ? [...q].reverse() : q;
 }
 
+const along = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+/** A row of ridge tiles: two narrow slopes that meet over the edge, left out over a pit. */
+const inPit = (p: V3, pits: Wing[]) => pits.some((f) => inWing(f, p[0], p[1], 0.1));
+function ridge(m: Meshes, a: V3, b: V3, color: RGB, pits: Wing[]) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (l < 0.1 || inPit(along(a, b, 0.5), pits)) return;
+  const nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l;
+  for (const k of [1, -1]) {
+    const n: V3 = [nx * k * 0.6, ny * k * 0.6, 0.8], low = (p: V3): V3 => [p[0] + nx * k * RIDGE.half, p[1] + ny * k * RIDGE.half, p[2]], high = (p: V3): V3 => [p[0], p[1], p[2] + RIDGE.high];
+    m.face('paint', facing([low(a), low(b), high(b), high(a)], n), color, n);
+  }
+}
+
 function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wing[], plain = false) {
   const lu = alongW(r), W = (lu ? r.w : r.d) / 2 + EAVES, D = (lu ? r.d : r.w) / 2 + EAVES;
   const rise = Math.min(MAX_RISE, D * r.pitch), k = rise / r.pitch, c = lu ? r.c : r.s, s = lu ? r.s : -r.c;
@@ -103,11 +118,22 @@ function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wi
     m.face('plaster', facing([at(u, 0, -D + EAVES), at(u, 0, D - EAVES), at(u, h, mid), at(u, h, -mid)], n), wall, n);
   }
   if (plain) return;
+  // Darker tiles over the ridge and the hips.
+  const dark: RGB = [tiles[0] * 0.62, tiles[1] * 0.4, tiles[2] * 0.33], hips: [V3, V3][] = flat ? [] : [[at(r0, rise, 0), at(r1, rise, 0)]];
+  for (const v of [-1, 1]) { if (!g0) hips.push([at(-W, 0, v * D), at(r0, rise, v * mid)]); if (!g1) hips.push([at(W, 0, v * D), at(r1, rise, v * mid)]); }
+  for (const [a, b] of hips) {
+    const cut = [1, 3, 5].some((k) => inPit(along(a, b, k / 6), pits)), n = cut ? RIDGE.pieces : 1;
+    for (let i = 0; i < n; i++) ridge(m, along(a, b, i / n), along(a, b, (i + 1) / n), dark, pits);
+  }
   // Boxed eaves: the underside and the white board at its edge.
   const e: V3[] = [at(-W, -0.02, -D), at(W, -0.02, -D), at(W, -0.02, D), at(-W, -0.02, D)];
   m.face('paint', facing(e, [0, 0, -1]), SOFFIT, [0, 0, -1]);
-  for (const v of [-1, 1]) { const p = at(0, 0, v * (D - 0.02)); m.box('paint', p[0], p[1], z - 0.14, z + 0.03, W, 0.02, c, s, TRIM); }
-  for (const u of [-1, 1]) { const p = at(u * (W - 0.02), 0, 0); m.box('paint', p[0], p[1], z - 0.14, z + 0.03, 0.02, D, c, s, TRIM); }
+  // The boards meet at the corners, so their ends are never seen.
+  for (const k of [-1, 1]) for (const [u, v, a, b] of [[0, k, W, 0], [k, 0, 0, D]]) {
+    const edge = (side: number, out: number, h: number) => at(u * (W - out) + a * side, h, v * (D - out) + b * side), n: V3 = [u * c - v * s, u * s + v * c, 0];
+    for (const [out, way] of [[0, 1], [0.04, -1]]) { const f: V3 = [n[0] * way, n[1] * way, 0]; m.face('paint', facing([edge(-1, out, -0.14), edge(1, out, -0.14), edge(1, out, 0.03), edge(-1, out, 0.03)], f), TRIM, f); }
+    m.face('paint', facing([edge(-1, 0, 0.03), edge(1, 0, 0.03), edge(1, 0.04, 0.03), edge(-1, 0.04, 0.03)], [0, 0, 1]), TRIM, [0, 0, 1]);
+  }
 }
 
 /** Walls and floor of a flat opening in the tiles. Returns the floor height. */
@@ -166,6 +192,11 @@ export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' 
     for (let t = 0; t < 5 && inner.some((q) => !pointInRing(q[0], q[1], ring)); t++) { d *= 0.7; inner = inset(ring, d); }
     const h = z + (d + EAVES) * 0.55;
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; m.face('roof', [[...outer[i], z], [...outer[j], z], [...inner[j], h], [...inner[i], h]], color); }
+    if (!plain) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = outer[i], q = outer[j];
+      m.face('paint', [[...ring[i], z - 0.02], [...ring[j], z - 0.02], [...q, z - 0.02], [...p, z - 0.02]], SOFFIT, [0, 0, -1]);
+      for (const f of [[p, q], [q, p]]) m.face('paint', [[...f[0], z - 0.14], [...f[1], z - 0.14], [...f[1], z + 0.03], [...f[0], z + 0.03]], TRIM);
+    }
     cap(m, 'roof', inner, h, color);
     return spots;
   }

@@ -41,7 +41,7 @@ function versions(scene: THREE.Object3D) {
 }
 
 /** Metres at which the equipment of parks and courts is out of sight; the tower and goals are seen from farther away than a drinking fountain. */
-const PLAY_REACH: Record<string, number> = { water: 900, goal: 230, sail: 210, play: 190, swing: 150, bball: 150, rope: 140, volley: 130, tennis: 120, seesaw: 110, carousel: 110, dog: 110, sandbox: 100, spring: 90, reeds: 90, drink: 70, mast: 45, tombstone: 170, trash: 70, bin: 100, pylon: 900, kit: 70 };
+const PLAY_REACH: Record<string, number> = { water: 900, goal: 230, sail: 210, play: 190, swing: 150, bball: 150, rope: 140, volley: 130, tennis: 120, seesaw: 110, carousel: 110, dog: 110, sandbox: 100, spring: 90, reeds: 90, drink: 70, mast: 45, tombstone: 170, trash: 70, bin: 100, pylon: 900, solar: 260, kit: 70 };
 const PLAY_STEPS = [0.2, 0.5, 1];
 function playground(field: PropField, q: Quality, models: ReturnType<typeof versions>, material: THREE.Material) {
   for (const [name, list] of models) {

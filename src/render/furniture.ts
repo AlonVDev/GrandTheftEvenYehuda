@@ -9,10 +9,18 @@ import type { Quality } from './quality.ts';
 type Look = 'metal' | 'leaf' | 'shell' | 'weave' | 'bulb' | 'led';
 interface Places { pieces: Record<string, { look: Look; at: number[][] }>; flags: number[][] }
 
+/** Metres the shadow of the highest flag reaches from its foot, with the sun where src/render/sky.ts has it. */
+const SHADOW = 15;
+
 export class Furniture {
   private readonly wave = { value: 0 };
   private readonly group = new THREE.Group();
   private readonly centre = new THREE.Vector3();
+  /** Everything here with the longest shadow it throws. */
+  private readonly reach = new THREE.Box3();
+  private readonly frustum = new THREE.Frustum();
+  private readonly matrix = new THREE.Matrix4();
+  private readonly throwers: THREE.Object3D[];
 
   static async load(scene: THREE.Scene, a: Assets): Promise<Furniture> {
     const [model, places] = await Promise.all([a.model(`landmarks/furniture${a.q.suffix}.glb`), a.json<Places>(`landmarks/furniture${a.q.suffix}.json`)]);
@@ -32,10 +40,18 @@ export class Furniture {
       if (look === 'metal') { mesh.geometry.computeBoundingSphere(); this.centre.copy(mesh.geometry.boundingSphere!.center); }
     }
     this.flags(this.group, places.flags);
+    this.throwers = this.group.children.filter((m) => m.castShadow);
+    this.reach.setFromObject(this.group).expandByScalar(SHADOW);
     scene.add(this.group);
   }
 
-  update(dt: number, eye: THREE.Vector3) { this.wave.value += dt; this.group.visible = eye.distanceTo(this.centre) < this.q.furniture; }
+  update(dt: number, camera: THREE.PerspectiveCamera) {
+    this.wave.value += dt; this.group.visible = camera.position.distanceTo(this.centre) < this.q.furniture;
+    if (!this.group.visible) return;
+    // Behind the camera there is no need to draw it for its shadow either.
+    const seen = this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(this.reach);
+    for (const m of this.throwers) m.castShadow = seen;
+  }
 
   /** Cloths that hang from their pole side and wave more toward the free end. */
   private flags(into: THREE.Group, at: number[][]) {
