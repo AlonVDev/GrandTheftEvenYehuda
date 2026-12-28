@@ -3,7 +3,7 @@ import type { Layer, Tile } from '../schema.gen.ts';
 import { type Items, type Meshes, type Packed, Part, type RGB, type Solid, type V3, rgb } from './mesh.ts';
 
 export const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-const KERB = [rgb('#b9b4a8'), rgb('#9c4a3f'), rgb('#ddd8cc'), rgb('#cda23c')];
+const KERB = [rgb('#b9b4a8'), rgb('#9c4a3f'), rgb('#ddd8cc'), rgb('#cda23c'), rgb('#2f5f9e'), rgb('#33342f')];
 const KERB_TOP = 0.165, KERB_WIDTH = 0.16;
 
 /** How the bricks of a pavement are laid and coloured: see PAVING in render/surfaces.ts. The number goes into the colour channel. */
@@ -88,6 +88,33 @@ export function cracks(t: Tile, m: Meshes) {
   }
 }
 
+/** Metres along the street, height, and how many strips the hump is made of. */
+const BUMP = { length: 3, height: 0.08, steps: 8, tooth: 0.55, gap: 0.8 }, HUMP = rgb('#5b5c5d'), TOOTH = rgb('#dedcd3');
+/** Speed bumps: a dark hump over the asphalt with rows of white triangles on both ramps. */
+export function bumps(t: Tile, m: Meshes, solid: Solid) {
+  if (!t.bumps.length) return;
+  const ground = heights(t), { length, height, steps, tooth, gap } = BUMP;
+  for (const [x, y, dx, dy, ax, ay, bx, by] of t.bumps) {
+    const w = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / w, uy = (by - ay) / w, u0 = (ax - x) * ux + (ay - y) * uy;
+    const at = (u: number, v: number, lift = 0): V3 => {
+      const px = x + ux * (u0 + u) + dx * (v - length / 2), py = y + uy * (u0 + u) + dy * (v - length / 2);
+      return [px, py, ground(px, py) + 0.004 + lift + height * Math.sin((Math.PI * v) / length) ** 1.4];
+    };
+    // Seen from above the corners must turn left.
+    const left = ux * dy - uy * dx > 0, face = (q: V3[], c: RGB) => m.face('mark', left ? q : q.reverse(), c);
+    const across = Math.max(2, Math.round(w / 2));
+    for (let i = 0; i < across; i++) for (let k = 0; k < steps; k++) {
+      const a = (w * i) / across, b = (w * (i + 1)) / across, v = (length * k) / steps, e = (length * (k + 1)) / steps, q = [at(a, v), at(b, v), at(b, e), at(a, e)];
+      face(q, HUMP); solid.quad(q[0], q[1], q[2], q[3]);
+    }
+    for (let u = 0.35; u + tooth < w - 0.2; u += gap) for (const back of [false, true]) for (let k = 0; k < 3; k++) {
+      const v = (s: number) => (back ? length - 0.12 - s * 1.15 : 0.12 + s * 1.15), half = (s: number) => (tooth / 2) * (1 - s), c = u + tooth / 2, s0 = k / 3, s1 = (k + 1) / 3;
+      const q = [at(c - half(s0), v(s0), 0.009), at(c + half(s0), v(s0), 0.009), at(c + half(s1), v(s1), 0.009), at(c - half(s1), v(s1), 0.009)];
+      face(back ? q.reverse() : q, TOOTH);
+    }
+  }
+}
+
 /** Height of the ground at a point, on the same triangles the map build used. */
 function heights(t: Tile): (x: number, y: number) => number {
   const { step, n } = t.heights, cm = new Int16Array(bytes(t.heights.cm).buffer);
@@ -98,11 +125,16 @@ function heights(t: Tile): (x: number, y: number) => number {
   };
 }
 
+/** Plates that hang on a post of their own; the map keeps the foot of the post. */
+const SIGNS = new Set(['sign_yield', 'sign_stop']);
 export function props(t: Tile, items: Items) {
-  for (const [name, list] of Object.entries(t.props)) for (const [x, y, z, yaw, scale] of list) {
-    // The map keeps the foot of a sign; its plate hangs on the pole.
-    items.put(name, x, y, name === 'sign_yield' ? z + 2.1 : z, yaw, scale);
+  for (const n of t.names) items.put('sign_pole', n.x, n.y, n.z, 0);
+  for (const [name, list] of Object.entries(t.props)) for (const [x, y, z, yaw, scale, slope] of list) {
+    if (name === 'guard_rail') { items.put(name, x, y, z, yaw, scale, 1, 1, slope); continue; }
+    if (name === 'sign_round') { items.put('sign_yield', x, y, z + 2.1, yaw); items.put('sign_pole', x, y, z, yaw); }
+    if (name === 'crossing_pole') items.put('crossing_sign', x, y, z, yaw);
+    items.put(name, x, y, SIGNS.has(name) ? z + 2.1 : z, yaw, scale);
     if (name === 'palm_trunk') items.put('palm_crown', x, y, z, yaw, scale);
-    if (name === 'sign_yield') items.put('sign_pole', x, y, z, yaw, scale);
+    if (SIGNS.has(name)) items.put('sign_pole', x, y, z, yaw, scale);
   }
 }

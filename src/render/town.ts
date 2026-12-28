@@ -14,7 +14,7 @@ import { HEDGE_BAY } from '../world/build/fence.ts';
 import { hedgeLevels } from './hedge.ts';
 import { Furniture } from './furniture.ts';
 import { loadExtras } from './extras.ts';
-import { signs } from './signs.ts';
+import { signs, streetNames } from './signs.ts';
 import { stopPictures } from './busstop.ts';
 import { Surfaces } from './surfaces.ts';
 import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
@@ -27,10 +27,10 @@ const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'p
 const SHEETED = new Set<Surface>(['glass', 'shop', 'shutter', 'plaster', 'stone']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
 
-/** Metres from which road cracks are drawn. */
-const CRACKS = 40;
+/** Metres from which road cracks and street-name boards are drawn. */
+const CRACKS = 40, NAMES = 60;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; own: THREE.BufferGeometry[]; x0: number; y0: number }
+interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; own: THREE.BufferGeometry[]; x0: number; y0: number }
 
 export class Town {
   readonly field: PropField;
@@ -143,6 +143,8 @@ export class Town {
     if (this.q.phone || this.q.joined) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
     const sign = signs(t.shops, this.q.phone);
     if (sign) { group.add(sign); own.push(sign.geometry); }
+    const names = streetNames(t.names, this.q.phone);
+    if (names) { group.add(names); own.push(names.geometry); }
     if (t.wires.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(t.wires, 3));
       group.add(new THREE.LineSegments(g, this.wire)); own.push(g);
@@ -150,7 +152,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), own, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, own, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -166,9 +168,13 @@ export class Town {
 
   update(camera: THREE.PerspectiveCamera, look: THREE.Vector3, dt: number) {
     this.field.update(camera, look);
-    // Cracks are thinner than a pixel from the next tile on.
+    // From the next tile on cracks are thinner than a pixel and names too small to read.
     const { x, z } = camera.position, size = this.index.size;
-    for (const t of this.tiles.values()) if (t.cracks) t.cracks.visible = Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - size), Math.max(t.y0 + z, 0, -z - t.y0 - size)) < CRACKS;
+    for (const t of this.tiles.values()) {
+      const away = Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - size), Math.max(t.y0 + z, 0, -z - t.y0 - size));
+      if (t.cracks) t.cracks.visible = away < CRACKS;
+      if (t.names) t.names.visible = away < NAMES;
+    }
     this.furniture?.update(dt, camera.position);
   }
 }

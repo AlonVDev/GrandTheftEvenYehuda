@@ -27,7 +27,8 @@ def main():
     mid = lambda ring: (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
     touches = lambda pts: any(inside(*p[:2]) for p in pts) or (min(p[0] for p in pts) < x1 and max(p[0] for p in pts) > x0 and min(p[1] for p in pts) < y1 and max(p[1] for p in pts) > y0)
     st, places, trees = read("data/in/wc/streets.json"), read("data/in/wc/places.json"), read("data/in/wc/trees.json")
-    town = border()
+    town, items = border(), read("data/in/wc/street_items.json")
+    first = lambda q: q[0] if isinstance(q[0], list) else q
     prepare(town)
     here = lambda ring: town.contains(Point(mid(ring)))
     out = {
@@ -39,6 +40,7 @@ def main():
             "sidewalk": [p for p in st["sidewalk"] if touches(p[0])],
             "paths": [p for p in st["paths"] if touches(p[0])],
             "crossings": [c for c in read("data/in/wc/marks.json")["crossings"] if inside(c[0], c[1])],
+            "items": {**{k: [q for q in v if inside(*first(q)[:2])] for k, v in items.items() if k not in ("note", "paint")}, "paint": {k: [q for q in v if inside(*q[0][:2])] for k, v in items["paint"].items()}},
             "places": {k: [p for p in v if inside(p[0], p[1])] for k, v in places.items() if k != "power_pole"},
             "details": details.load(inside, town),
             "trees": [t for t in trees["trees"] if inside(t[0], t[1])],

@@ -1,7 +1,7 @@
 // Shop signs: raised boards with the shop's real name in our own lettering. Never a logo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Shop } from '../world/schema.gen.ts';
+import type { Shop, StreetName } from '../world/schema.gen.ts';
 
 const PX = 88, HEIGHT = 0.82, DEPTH = 0.12, SHEET = 1024;
 
@@ -46,4 +46,35 @@ function board(s: Shop, u: number, v: number, du: number, dv: number): THREE.Buf
   g.rotateY(Math.atan2(s.nx, -s.ny));
   g.translate(s.x + s.nx * DEPTH * 0.6, s.z, -(s.y + s.ny * DEPTH * 0.6));
   return g;
+}
+
+const BOARD = { w: 1.2, h: 0.3, depth: 0.025, up: 2.45, off: 0.06, px: 128, blue: '#1f4f96' };
+
+/** Street-name boards of a tile, readable from both sides, in one mesh and one picture. */
+export function streetNames(list: StreetName[], phone: boolean): THREE.Mesh | null {
+  if (!list.length) return null;
+  const names = [...new Set(list.map((n) => n.name))], px = phone ? BOARD.px / 2 : BOARD.px, w = Math.round(BOARD.w * px), h = Math.round(BOARD.h * px), columns = Math.min(4, names.length), rows = Math.ceil(names.length / columns);
+  const canvas = document.createElement('canvas');
+  canvas.width = columns * w; canvas.height = rows * h;
+  const c = canvas.getContext('2d')!;
+  names.forEach((name, i) => {
+    const x = (i % columns) * w, y = Math.floor(i / columns) * h;
+    c.fillStyle = BOARD.blue; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, h * 0.05); c.strokeRect(x + h * 0.08, y + h * 0.08, w - h * 0.16, h * 0.84);
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+    c.font = `700 ${h * 0.56}px "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif`;
+    c.fillText(name, x + w / 2, y + h * 0.54, w * 0.88);
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = phone ? 2 : 8;
+  const parts = list.map((n) => {
+    const i = names.indexOf(n.name), g = new THREE.BoxGeometry(BOARD.w, BOARD.h, BOARD.depth), uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    // Faces 4 and 5 of the box are the two sides; the edges take the blue from the board's corner.
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % columns) + (k >= 16 ? uv.getX(k) : 0.01)) / columns, 1 - (Math.floor(i / columns) + 1 - (k >= 16 ? uv.getY(k) : 0.03)) / rows);
+    g.translate(0, 0, BOARD.off); g.rotateY(Math.atan2(n.dy, n.dx)); g.translate(n.x, n.z + BOARD.up, -n.y);
+    return g;
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ map, roughness: 0.45 }));
+  mesh.name = 'names';
+  return mesh;
 }

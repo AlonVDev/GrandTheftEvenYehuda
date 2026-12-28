@@ -1,10 +1,10 @@
 // Turns one map file into meshes, placed objects and solid triangles. Runs in the worker.
-import type { Shop, Tile } from '../schema.gen.ts';
+import type { Shop, StreetName, Tile } from '../schema.gen.ts';
 import { fence, gate } from './fence.ts';
 import { house } from './house.ts';
-import { Items, Meshes, type Packed, Solid, type Surface, rgb } from './mesh.ts';
+import { Items, Meshes, type Packed, type RGB, Solid, type Surface, rgb } from './mesh.ts';
 import { plants } from './plants.ts';
-import { PAVING_STYLES, bytes, cracks, kerbs, layer, props, wires } from './street.ts';
+import { PAVING_STYLES, bumps, bytes, cracks, kerbs, layer, props, wires } from './street.ts';
 
 export interface BuiltTile {
   key: string;
@@ -20,26 +20,27 @@ export interface BuiltTile {
   /** Lawn, dry grass, soil and sand per 2 m cell, 0..255; what is missing to 255 is paving. */
   cover: { n: number; step: number; rgba: Uint8Array };
   shops: Shop[];
+  names: StreetName[];
 }
 
-const WHITE = rgb('#ffffff'), MARK = rgb('#e4e4de');
+const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e') };
+const RAIL = { half: 2, thick: 0.1, height: 0.86 };
 // Share of lawn, dry grass, soil and sand per ground class of the map (see Cover in the schema).
 const COVER: [number, number, number, number][] = [[0, 0.7, 0.3, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [0, 0, 0, 0], [0.55, 0, 0.45, 0], [0, 0, 1, 0]];
 const POSTS: Record<string, [number, number]> = { pole: [0.16, 9], lamp_green: [0.14, 6], lamp_modern: [0.12, 6], palm_trunk: [0.24, 7], ey_cypress: [0.35, 6], traffic_light: [0.1, 3.4], sign_yield: [0.05, 2.3] };
 const TRUNK = { radius: 0.24, height: 3 };
 
 export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile {
-  const m = new Meshes(), items = new Items(), solid = new Solid(), shade = new Solid(), meshes: [Surface, Packed][] = [];
-  const paved: Packed[] = [];
+  const m = new Meshes(), items = new Items(), solid = new Solid(), shade = new Solid(), meshes = new Map<Surface, Packed[]>();
+  const add = (s: Surface, p: Packed) => { const l = meshes.get(s); if (l) l.push(p); else meshes.set(s, [p]); };
   for (const [name, l] of Object.entries(t.layers)) {
     const [base, style] = name.split(':');
     const surface = (base === 'paint' ? 'mark' : base) as Surface, k = PAVING_STYLES.indexOf(style ?? '');
     // The paving shader reads the style from the red channel and the direction from the fourth value.
-    const built = layer(t, l, base === 'paving' ? [(k + 0.5) / PAVING_STYLES.length, 1, 1] : base === 'paint' ? MARK : WHITE, base === 'paving' ? 0.3 : base === 'path' ? 0.1 : 0);
-    if (base === 'paving') paved.push(built.mesh); else meshes.push([surface, built.mesh]);
+    const built = layer(t, l, base === 'paving' ? [(k + 0.5) / PAVING_STYLES.length, 1, 1] : base === 'paint' ? PAINTS[style] : WHITE, base === 'paving' ? 0.3 : base === 'path' ? 0.1 : 0);
+    add(surface, built.mesh);
     if (base !== 'paint') solid.add(built.pos, built.idx);
   }
-  if (paved.length) meshes.push(['paving', join(paved)]);
   for (const b of t.buildings) house(b, m, items, solid, shade);
   for (const f of t.fences) fence(f, m, items, solid, shade);
   for (const g of t.gates) gate(g, m, items);
@@ -47,16 +48,21 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   props(t, items);
   plants(t, items);
   cracks(t, m);
+  bumps(t, m, solid);
+  for (const [x, y, z, yaw, share, slope] of t.props.guard_rail ?? []) {
+    const dx = Math.cos(yaw) * RAIL.half * share, dy = Math.sin(yaw) * RAIL.half * share, rise = slope * RAIL.half * share;
+    solid.wall(x - dx, y - dy, x + dx, y + dy, RAIL.thick, z - 1, z - rise + RAIL.height, z + rise + RAIL.height);
+  }
   const posts: number[] = [];
   for (const [name, list] of Object.entries(t.props)) { if (name === 'pole_trafo') continue; const p = POSTS[name.split('_')[0]] ?? POSTS[name]; if (p) for (const [x, y, z] of list) posts.push(x, z, -y, p[0], p[1]); }
   for (const [x, y, z, k, w, h, yaw] of t.trees) {
     items.put('tree_' + treeKinds[k], x, y, z, yaw, w, h, w);
     posts.push(x, z, -y, TRUNK.radius * Math.min(1.3, w), TRUNK.height);
   }
-  for (const [s, p] of m.parts) meshes.push([s, p.pack()]);
+  for (const [s, p] of m.parts) add(s, p.pack());
   const classes = bytes(t.cover.classes), rgba = new Uint8Array(classes.length * 4);
   classes.forEach((c, i) => COVER[c].forEach((v, j) => (rgba[i * 4 + j] = v * 255)));
-  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes, items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pack(), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops };
+  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pack(), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names };
 }
 
 function join(list: Packed[]): Packed {

@@ -9,6 +9,7 @@ from multiprocessing import get_context
 
 import far
 import numpy as np
+import islands
 import plan
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
 from drape import Mesh, Terrain
@@ -20,13 +21,14 @@ Roads = import_module("5_street").Roads
 TOWN = None
 PAVED = {"primary", "secondary", "tertiary", "residential", "living_street", "service"}
 
-SIDEWALK, MARK, PATH = 0.15, 0.012, 0.04
-CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
+SIDEWALK, MARK, TAR, PATH, BED = 0.15, 0.012, 0.004, 0.04, 0.14
+ISLAND_PAVING = "cream"
+CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "lamp_median": "lamp_median", "crossing_pole": "crossing_pole", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
            "hoop_rail": "hoop_rail", "manhole": "manhole", "manhole_sq": "manhole_sq", "drain_grate": "drain_grate", "elec_cabinet": "elec_cabinet", "hydrant": "hydrant", "park_bin": "park_bin",
            "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield"}
 POLES = {0: "wood", 1: "concrete", 2: "steel"}
 TRAFO = (0.48, 6.25)  # how far behind its pole a transformer hangs, and how high
-ON_PAVING = {"lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
+ON_PAVING = {"crossing_pole", "lamp_median", "lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
 
 
 def b64(a):
@@ -66,7 +68,12 @@ class Town:
         garden = union([poly(p) for p in st["paths"]])
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)
         self.slab = Cells(sidewalk.difference(asphalt.buffer(0.15, join_style=2)).difference(self.pit))
-        self.stripes = Cells(union([poly(s) for s in st["stripes"]]))
+        paint = {k: [poly(q) for q in v] for k, v in st["paint"].items()}
+        self.paint = {"white": Cells(union([poly(s) for s in st["stripes"]] + paint.pop("white"))), **{k: Cells(union(v)) for k, v in paint.items()}}
+        self.beds = Cells(union([poly(q) for i in lay["islands"] for q in i.get("bed", [])]))
+        self.islands = Cells(union([poly(i["shape"]) for i in lay["islands"]]))
+        self.edging = Cells(self.islands.shape.buffer(-0.15).difference(self.beds.shape))
+        self.rise = islands.rise([i["dome"] for i in lay["islands"] if "dome" in i])
         self.bodies = Cells(union([poly([b["ring"]]) for b in self.buildings] + [poly([self.karaso["ring"]])]).buffer(0.5))
         # the pavement round the centre is one design, whatever street it touches
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
@@ -77,10 +84,22 @@ class Town:
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", self.buildings, lambda b: mean(b["ring"])), ("fences", st["fences"], lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", st["gates"], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("plants", st["plants"], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
+                                   ("gates", st["gates"], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
+                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", st["plants"], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)
                 self.by.setdefault((kind, int(p[0] // self.size), int(p[1] // self.size)), []).append(q)
+
+    def names(self, signs):
+        """Boards with street names on their own posts; none on a road or in a house."""
+        return [{"name": name, "x": x, "y": y, "z": round(self.T.at(x, y) + SIDEWALK, 2), "dx": dx, "dy": dy} for x, y, dx, dy, name in signs if self.sidewalk.has(x, y) and not self.bodies.has(x, y)]
+
+    def rail(self, ax, ay, bx, by, side):
+        """A guard rail between two posts: middle, direction, share of the model's 4 m, rise per metre."""
+        if side > 0:  # its front looks at the road
+            ax, ay, bx, by = bx, by, ax, ay
+        l, a, b = math.dist((ax, ay), (bx, by)), self.T.at(ax, ay), self.T.at(bx, by)
+        return [round((ax + bx) / 2, 2), round((ay + by) / 2, 2), round((a + b) / 2, 2), round(math.atan2(by - ay, bx - ax), 3), round(l / 4, 3), round((b - a) / l, 3)]
 
     def turn(self, x, y):
         """Direction the paving is laid in: along the street, in steps of 5 degrees."""
@@ -88,7 +107,7 @@ class Town:
         return math.radians(round(math.degrees(n[1] if n else 0) / 5) * 5 % 180)
 
     def lift(self, x, y):
-        return SIDEWALK if self.sidewalk.has(x, y) else 0
+        return SIDEWALK if self.sidewalk.has(x, y) else self.rise(x, y) if self.beds.has(x, y) else 0
 
     def layers(self, x0, y0):
         here, out = box(x0, y0, x0 + self.size, y0 + self.size), {}
@@ -102,7 +121,8 @@ class Town:
                 out[name] = r
 
         asphalt, garden = self.asphalt.near(here), self.garden.near(here)
-        add("ground", here.difference(asphalt).difference(self.sidewalk.near(here)).difference(self.pit).difference(garden), 0)
+        add("ground", here.difference(asphalt).difference(self.sidewalk.near(here)).difference(self.pit).difference(garden).difference(self.islands.near(here)), 0)
+        add("ground:bed", self.beds.near(here), self.rise)
         add("asphalt", asphalt.difference(self.pit), 0)
         slab = self.slab.near(here)
         by = {self.karaso["paving"]: pieces(slab.intersection(self.forecourt), 0.01)}
@@ -110,15 +130,22 @@ class Town:
             q = p.representative_point()
             n = self.roads.near(q.x, q.y, PAVED, 25)
             by.setdefault(self.styles[n[0]["id"]] if n else "mixed", []).append(p)
+        by.setdefault(ISLAND_PAVING, []).extend(pieces(self.edging.near(here), 0.01))
         for s, ps in sorted(by.items()):
             if ps:
                 add(f"paving:{s}", union(ps), SIDEWALK, True)
         add("path", garden, PATH, True)
-        add("paint", self.stripes.near(here), MARK)
+        for k, v in sorted(self.paint.items()):
+            add(f"paint:{k}", v.near(here), TAR if k == "tar" else MARK)
         return out
 
     def props(self, x0, y0):
         out = {}
+        rails, rounds = (self.by.get((k, int(x0 // self.size), int(y0 // self.size)), []) for k in ("rails", "rounds"))
+        if rails:
+            out["guard_rail"] = rails
+        if rounds:
+            out["sign_round"] = [[x, y, round(self.T.at(x, y) + SIDEWALK, 2), round(math.atan2(dx, -dy), 3), 1] for x, y, dx, dy in rounds]
         for k, v in self.places.items():
             for q in v if k in CLASSES else []:
                 x, y = q[:2]
@@ -159,7 +186,7 @@ class Town:
             "cover": {"step": g["coverStep"], "n": m + 2, "classes": b64(self.cover[r0 : r0 + m + 2, c0 : c0 + m + 2])},
             "layers": self.layers(x0, y0), "kerbs": here("kerbs"), "buildings": here("buildings"), "fences": here("fences"), "gates": here("gates"),
             "props": self.props(x0, y0), "trees": [[round(t[0], 2), round(t[1], 2), round(T.at(t[0], t[1]) + self.lift(t[0], t[1]), 2), t[3], round(t[4], 3), round(t[5], 3), round(t[6], 2)] for t in here("trees")],
-            "wires": here("wires"), "plants": self.plants(x0, y0, here("plants")), "cracks": self.cracks(here("cracks")), "shops": here("shops"),
+            "wires": here("wires"), "plants": self.plants(x0, y0, here("plants")), "cracks": self.cracks(here("cracks")), "shops": here("shops"), "bumps": here("bumps"), "names": here("names"),
         }
 
 
