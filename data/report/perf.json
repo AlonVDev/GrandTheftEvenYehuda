@@ -4,97 +4,97 @@
   "places": {
    "street": {
     "calls": 375,
-    "triangles": 2915896,
-    "scriptMs": 0.76,
+    "triangles": 2916726,
+    "scriptMs": 0.63,
     "textures": 73,
     "geometries": 308
    },
    "above": {
     "calls": 445,
-    "triangles": 2507369,
-    "scriptMs": 0.85,
+    "triangles": 2507792,
+    "scriptMs": 1.04,
     "textures": 86,
     "geometries": 466
    },
    "karaso": {
     "calls": 422,
-    "triangles": 2771949,
-    "scriptMs": 0.73,
+    "triangles": 2772446,
+    "scriptMs": 0.63,
     "textures": 86,
     "geometries": 486
    },
    "strip": {
     "calls": 391,
-    "triangles": 2566585,
-    "scriptMs": 0.63,
+    "triangles": 2566998,
+    "scriptMs": 0.52,
     "textures": 88,
     "geometries": 492
    }
   },
-  "heapMB": 167
+  "heapMB": 157
  },
  "phone": {
   "downloadMB": 4.73,
   "places": {
    "street": {
     "calls": 160,
-    "triangles": 423255,
-    "scriptMs": 1.3,
+    "triangles": 423305,
+    "scriptMs": 1.12,
     "textures": 66,
     "geometries": 150
    },
    "above": {
     "calls": 131,
-    "triangles": 319965,
-    "scriptMs": 0.82,
+    "triangles": 320015,
+    "scriptMs": 0.65,
     "textures": 74,
     "geometries": 173
    },
    "karaso": {
     "calls": 152,
-    "triangles": 376206,
-    "scriptMs": 0.64,
+    "triangles": 376204,
+    "scriptMs": 0.58,
     "textures": 78,
     "geometries": 186
    },
    "strip": {
     "calls": 112,
-    "triangles": 290108,
-    "scriptMs": 0.46,
+    "triangles": 290100,
+    "scriptMs": 0.43,
     "textures": 78,
     "geometries": 186
    }
   },
-  "heapMB": 77
+  "heapMB": 72
  },
  "strong": {
   "downloadMB": 18.23,
   "places": {
    "street": {
     "calls": 264,
-    "triangles": 1586343,
-    "scriptMs": 0.64,
+    "triangles": 1587041,
+    "scriptMs": 0.62,
     "textures": 75,
     "geometries": 261
    },
    "above": {
     "calls": 276,
-    "triangles": 1321927,
-    "scriptMs": 0.57,
+    "triangles": 1322133,
+    "scriptMs": 0.39,
     "textures": 85,
     "geometries": 356
    },
    "karaso": {
     "calls": 277,
-    "triangles": 1641485,
-    "scriptMs": 0.68,
+    "triangles": 1641777,
+    "scriptMs": 0.46,
     "textures": 85,
     "geometries": 367
    },
    "strip": {
     "calls": 230,
-    "triangles": 1364092,
-    "scriptMs": 0.5,
+    "triangles": 1364312,
+    "scriptMs": 0.35,
     "textures": 87,
     "geometries": 371
    }
