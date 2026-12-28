@@ -2,7 +2,7 @@
 // and buttons. The buttons and the stick are drawn by src/ui/hud.ts.
 const RADIUS = 58;
 
-export interface TouchParts { root: HTMLElement; stick: HTMLElement; knob: HTMLElement; jump: HTMLElement; use: HTMLElement }
+export interface TouchParts { root: HTMLElement; stick: HTMLElement; knob: HTMLElement; jump: HTMLElement; use: HTMLElement; fly: HTMLElement; sink: HTMLElement }
 
 export class Touch {
   readonly move: [number, number] = [0, 0];
@@ -10,16 +10,21 @@ export class Touch {
   private jump = false;
   private held = false;
   private use = false;
+  private fly = false;
+  private sink = false;
   private stickId = -1;
   private lookId = -1;
   private origin = [0, 0];
   private last = [0, 0];
 
   constructor(private readonly parts: TouchParts, onUse: () => void) {
-    const { root, jump, use } = parts;
+    const { root, jump, use, fly, sink } = parts;
     jump.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.jump = this.held = true; });
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) jump.addEventListener(t, () => (this.held = false));
     use.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.use = true; });
+    fly.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.fly = true; });
+    sink.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.sink = true; });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) sink.addEventListener(t, () => (this.sink = false));
     root.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return;
       onUse();
@@ -52,8 +57,8 @@ export class Touch {
 
   /** Look in pixels and presses since the last read. */
   read() {
-    const r = { lookX: this.look[0], lookY: this.look[1], jump: this.jump, held: this.held, use: this.use, run: Math.hypot(...this.move) > 0.92 };
-    this.look[0] = this.look[1] = 0; this.jump = this.use = false;
+    const r = { lookX: this.look[0], lookY: this.look[1], jump: this.jump, held: this.held, use: this.use, fly: this.fly, sink: this.sink, run: Math.hypot(...this.move) > 0.92 };
+    this.look[0] = this.look[1] = 0; this.jump = this.use = this.fly = false;
     return r;
   }
 }

@@ -31,6 +31,8 @@ One line each. Replace a line when it changes; git keeps the history.
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's
   style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
+- Both maps can be 3D or flat, with a switch for each on the big map; 3D is the start value. A debug switch
+  there, off at first, allows flying and teleporting; the border holds in debug mode too (Alon, 2026-12-28).
 - Private interiors are not in the first version (Alon, 2026-12-26).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
 - Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple
@@ -57,3 +59,5 @@ One line each. Replace a line when it changes; git keeps the history.
 - Patios, carports, pergolas, roof rooms, solar panels and house numbers move with their house (data/build/houseparts.py);
   what has no room there is left out. School gates step back until they are off the road (session, 2026-12-28).
 - A school or library named after a person carries its name without the person (session, 2026-12-28).
+- Cars stand on our own springs and tyres (src/game/car.ts, tyres.ts), not on Rapier's vehicle, whose tyres hold twice as well as real ones
+  and never lean. One kind of car is one line of real numbers in src/game/carspecs.ts (Amit, 2026-12-28, with the car plan).

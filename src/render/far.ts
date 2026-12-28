@@ -118,6 +118,9 @@ export class FarTown {
     for (const t of this.trees) t.visible = t.boundingSphere!.center.distanceTo(camera) - t.boundingSphere!.radius < to[0];
   }
 
+  /** The blocks of one kind with their shapes, for the maps. */
+  pieces(name: 'far houses' | 'far land') { return this.blocks.filter((b) => b.mesh.name === name).map((b) => ({ geometry: b.mesh.geometry, from: b.from })); }
+
   /** The simplest shapes of the trees round a point (Three.js frame), as throwers of still shadows. */
   castFrom(x: number, z: number, reach: number) {
     for (const o of [...this.shade.children]) if (o instanceof THREE.InstancedMesh) { this.shade.remove(o); o.dispose(); }

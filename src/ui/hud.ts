@@ -5,20 +5,24 @@ import type { Plan } from '../world/query.ts';
 import { BigMap } from './bigmap.ts';
 import { MiniMap, type Player } from './minimap.ts';
 import { PlanDrawing } from './plandraw.ts';
+import { Settings } from './settings.ts';
 import { CREDITS, Text, type TextKey } from './text.ts';
+import type { TownModel } from './townmodel.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export class Hud {
   readonly text = new Text();
-  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use') };
+  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink') };
+  readonly settings = new Settings();
   /** The two maps; their pictures come once the town is standing. */
-  readonly map = new BigMap(el('map'), el('map').querySelector('canvas')!, this.text);
+  readonly map = new BigMap(el('map'), el('map').querySelector('canvas')!, this.text, this.settings);
   onPlay: () => void = () => {};
   onMap: () => void = () => {};
   private mini: MiniMap | null = null;
   private device: Device = 'keyboard';
   private driving = false;
+  private flying = false;
   private near = false;
   private helpUntil = 0;
   private shown = '';
@@ -37,7 +41,10 @@ export class Hud {
     el('fps').hidden = !this.counter;
   }
 
-  town(plan: Plan) { const d = new PlanDrawing(plan); this.map.drawing = d; this.mini = new MiniMap(el('mini').querySelector('canvas')!, d); }
+  town(plan: Plan, model: TownModel) { const d = new PlanDrawing(plan); this.map.town(d, model); this.mini = new MiniMap(el('mini').querySelector('canvas')!, d, model, this.settings); }
+  travelling(on: boolean) { el('travel').hidden = !on; }
+  /** Show the short help again, for example after debug mode was switched. */
+  help() { this.helpUntil = performance.now() + 9000; this.refresh(); }
   where(p: Player) { this.mini?.update(p); }
   progress(share: number) { el('bar').style.scale = `${share} 1`; }
   ready() { el('loading').hidden = true; el<HTMLButtonElement>('play').disabled = false; el('play').hidden = false; }
@@ -47,10 +54,10 @@ export class Hud {
   setDevice(d: Device) { this.device = d; el('touch').hidden = d !== 'touch'; el('hud').classList.toggle('touch', d === 'touch'); this.refresh(); }
 
   /** Called every frame; touches the page only when something changed. */
-  update(driving: boolean, nearCar: boolean, speed: number, atEdge: boolean) {
-    if (driving !== this.driving || nearCar !== this.near) {
-      if (driving !== this.driving) this.helpUntil = performance.now() + 9000;
-      this.driving = driving; this.near = nearCar; this.refresh();
+  update(driving: boolean, flying: boolean, nearCar: boolean, speed: number, atEdge: boolean) {
+    if (driving !== this.driving || flying !== this.flying || nearCar !== this.near) {
+      const other = driving !== this.driving || flying !== this.flying;
+      this.driving = driving; this.flying = flying; this.near = nearCar; if (other) this.help(); else this.refresh();
     }
     const state = `${driving ? Math.round(Math.abs(speed) * 3.6) : ''}|${atEdge}|${performance.now() < this.helpUntil}`;
     if (state === this.shown) return;
@@ -62,9 +69,10 @@ export class Hud {
   }
 
   private refresh() {
-    const t = this.text;
-    el('help').textContent = t.get(`${this.driving ? 'drive' : 'help'}_${this.device}`);
-    el('jump').textContent = t.get(this.driving ? 'handbrake' : 'jump');
+    const t = this.text, debug = this.settings.get('debug');
+    el('help').textContent = t.get(`${this.flying ? 'fly' : debug ? 'debug' : this.driving ? 'drive' : 'help'}_${this.device}`);
+    el('jump').textContent = t.get(this.flying ? 'up' : this.driving ? 'handbrake' : 'jump');
+    el('fly').hidden = !debug; el('fly').textContent = t.get(this.flying ? 'land' : 'fly'); el('sink').hidden = !this.flying;
     el('use').textContent = t.get(this.driving ? 'leave' : 'enter');
     el('use').hidden = !this.driving && !this.near;
     const key = this.device === 'gamepad' ? 'Y' : 'F';

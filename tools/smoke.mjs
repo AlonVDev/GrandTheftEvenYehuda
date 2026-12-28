@@ -64,15 +64,58 @@ const kerbs = async (places) => {
 
 /** The big map opens from the small one, shows a drawn town in many colours, can be moved and closes again. */
 const maps = async () => {
-  const el = (q) => document.querySelector(q), colors = (c) => new Set(new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer)).size, rest = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  for (let i = 0; i < 100 && colors(el('#mini canvas')) < 5; i++) { window.__test.frame(0); await new Promise((r) => setTimeout(r, 50)); }
-  const mini = colors(el('#mini canvas'));
-  el('#mini').click(); await rest();
-  const big = el('#map canvas'), open = !el('#map').hidden, near = big.toDataURL();
-  el('#map [data-do=all]').click(); await rest();
-  const all = colors(big), moved = big.toDataURL() !== near;
-  el('#map [data-do=close]').click();
-  return { mini, open, all, moved, closed: el('#map').hidden };
+  const t = window.__test, el = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const small = document.createElement('canvas'), g = small.getContext('2d', { willReadFrequently: true }); small.width = 240; small.height = 160;
+  /** Colours in the part of the game's own picture, or of a map's drawing, that lies in a frame. */
+  const colors = (c, r = { left: 0, top: 0, width: innerWidth, height: innerHeight }, k = c.width / innerWidth) => { g.clearRect(0, 0, 240, 160); g.drawImage(c, r.left * k, r.top * k, r.width * k, r.height * k, 0, 0, 240, 160); return new Set(new Uint32Array(g.getImageData(0, 0, 240, 160).data.buffer)).size; };
+  const own = (q) => { const c = el(q); return colors(c, { left: 0, top: 0, width: c.width, height: c.height }, 1); }, view = el('#view');
+  const drawn = async () => { for (let i = 0; i < 200; i++) { await wait(50); if (!t.hud.map.waiting) return; } }, press = async (q) => { el(q).click(); await drawn(); };
+  const switches = [...document.querySelectorAll('[data-switch]')].map((b) => b.ariaPressed).join();
+  for (let i = 0; i < 100 && !el('#mini').classList.contains('model'); i++) { t.frame(0.02); await wait(50); }
+  t.frame(0.02);
+  const mini3d = colors(view, el('#mini').getBoundingClientRect());
+  await press('#mini');
+  const open = !el('#map').hidden, near = colors(view);
+  await press('#map [data-do=in]'); await press('#map [data-do=in]'); await press('#map [data-do=in]');
+  const world = colors(view), loaded = t.tiles.complete;
+  await press('#map [data-switch=big3d]'); await press('#map [data-switch=mini3d]'); await press('#map [data-do=all]');
+  const flat = own('#map canvas'), plain = !el('#map').classList.contains('model');
+  await press('#map [data-do=close]');
+  for (let i = 0; i < 4; i++) t.frame(0.02);
+  const miniFlat = own('#mini canvas');
+  await press('#mini'); await press('#map [data-switch=big3d]'); await press('#map [data-switch=mini3d]'); await press('#map [data-do=close]');
+  return { switches, mini3d, open, near, world, loaded, flat, plain, miniFlat, closed: el('#map').hidden };
+};
+
+/** Debug mode: a pin on the big map brings the player, and the car with its driver, to a free spot there; flying goes through walls and lands on the ground. */
+const debug = async () => {
+  const t = window.__test, el = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
+  const settle = async () => { for (let i = 0; i < 400; i++) { t.frame(1 / 60); if (el('#travel').hidden && i > 2) break; await wait(20); } for (let i = 0; i < 90; i++) t.frame(1 / 60); };
+  const real = t.renderer.render; t.renderer.render = () => {}; // only where things are is asked here
+  const gap = (p) => p.y - (t.world.ground(p.x, p.y + 1, p.z, 60) ?? -99);
+  t.frame(1 / 60, { fly: true }); out.off = t.me.flying;
+  el('#mini').click(); el('[data-switch=debug]').click();
+  // A pin lands where the map was last drawn, and on a busy machine that takes longer than any fixed wait.
+  const drawn = async (page) => { const until = Date.now() + 20000; for (let at = null; Date.now() < until && !(at && Math.hypot(at[0] - page.x, at[1] - page.y) < 5); at = page.pick(innerWidth / 2, innerHeight / 2)) await wait(50); };
+  const go = async (x, z) => { if (el('#map').hidden) el('#mini').click(); const page = t.hud.map.page; page.x = x; page.y = z; await drawn(page); t.hud.map.accept(); el('[data-do=go]').click(); await settle(); };
+  const away = (p, x, z) => Math.hypot(p.x - x, p.z - z);
+  await go(600, -900); out.foot = [away(t.me.position, 600, -900), gap(t.me.position)];
+  await go(4000, -900); out.beyond = t.world.toEdge(t.me.position.x, -t.me.position.z);
+  const m = t.me, start = m.position.clone();
+  t.frame(1 / 60, { fly: true }); out.flying = m.flying;
+  for (let i = 0; i < 60; i++) t.frame(1 / 60, { jumpHeld: true });
+  out.up = m.position.y - start.y;
+  t.view.yaw = Math.PI / 2; t.view.pitch = 0.2;
+  for (let i = 0; i < 120; i++) t.frame(1 / 60, { moveY: 1, run: true });
+  out.far = Math.hypot(m.position.x - start.x, m.position.z - start.z);
+  t.frame(1 / 60, { fly: true }); await settle(); out.landed = [m.flying, gap(m.position)];
+  await go(t.ride.position.x, t.ride.position.z);
+  for (let i = 0; i < 3 && !t.ride.driven; i++) { m.place(t.ride.position.x + 2, t.ride.position.y + 0.3, t.ride.position.z); t.frame(1 / 60); t.frame(1 / 60, { use: true }); }
+  await go(700, 400); out.car = [t.ride.driven, away(t.ride.position, 700, 400), gap(t.ride.position)];
+  t.frame(1 / 60, { use: true });
+  el('#mini').click(); el('[data-switch=debug]').click(); el('[data-do=close]').click();
+  t.renderer.render = real;
+  return out;
 };
 
 async function play(b, url, size) {
@@ -104,13 +147,14 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
-      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town', map.mini > 5 && map.open && map.all > 20 && map.moved && map.closed, JSON.stringify(map)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
+      ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
+      ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);
     for (const l of bad) console.log('  ' + l);

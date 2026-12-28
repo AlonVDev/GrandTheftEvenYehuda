@@ -36,6 +36,7 @@ export class Car {
   private flipped = 0;
   /** Angle between where the car points and where it goes. */
   private slide = 0;
+  private held = false;
   private readonly tmp = new THREE.Vector3();
   private readonly q = new THREE.Quaternion();
   private readonly p = new THREE.Vector3();
@@ -72,6 +73,7 @@ export class Car {
   get heading() { this.tmp.set(0, 0, 1).applyQuaternion(this.turn); return Math.atan2(this.tmp.x, this.tmp.z); }
 
   step(dt: number, a: Actions | null) {
+    if (this.held) return;
     this.locate();
     const s = this.spec, speed = this.v.dot(this.ahead), abs = Math.abs(speed);
     let engine = 0, brake = s.mass * CAR.coast, hand = !a;
@@ -85,7 +87,7 @@ export class Car {
     this.model.setLamps(!!a && (hand || brake > s.mass), engine < 0);
     this.suspend();
     this.body.resetForces(false);
-    for (let i = 0; i < 4; i++) this.hold(i, dt, engine, brake, hand);
+    for (let i = 0; i < 4; i++) this.roll(i, dt, engine, brake, hand);
     // Air holds a fast car back.
     this.push.copy(this.v).multiplyScalar(-CAR.drag * this.v.length() * dt);
     this.body.applyImpulse(this.push, true);
@@ -139,7 +141,7 @@ export class Car {
   /** Speed of the body at a point of the world. */
   private at(p: THREE.Vector3) { return this.speedAt.copy(p).sub(this.mid).cross(this.w).negate().add(this.v); }
 
-  private hold(i: number, dt: number, engine: number, brake: number, hand: boolean) {
+  private roll(i: number, dt: number, engine: number, brake: number, hand: boolean) {
     const w = this.wheels[i], front = i < 2, steer = front ? this.steer : 0, c = this.contact;
     if (!w.hit || !w.load) { w.roll += (this.speed / this.tyreR) * dt; return; }
     this.along.set(Math.sin(steer), 0, Math.cos(steer)).applyQuaternion(this.q).addScaledVector(w.normal, -this.along.dot(w.normal)).normalize();
@@ -173,6 +175,20 @@ export class Car {
     this.turn.slerpQuaternions(this.from.q, this.to.q, alpha);
     this.model.group.position.copy(this.position); this.model.group.quaternion.copy(this.turn);
     for (let i = 0; i < 4; i++) { const w = this.wheels[i]; this.model.setWheel(i, WHEELS[i], -Math.min(w.offset, CAR.spring.up + 0.02), i < 2 ? this.steer : 0, w.roll); }
+  }
+
+  /** A car stands still while the street under it is not loaded. */
+  hold(on: boolean) {
+    if (on === this.held) return;
+    this.held = on; this.body.setGravityScale(on ? 0 : 1, true);
+    if (on) { this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.body.setAngvel({ x: 0, y: 0, z: 0 }, true); }
+  }
+
+  /** Put on its wheels at another place. */
+  place(x: number, y: number, z: number) {
+    this.body.setTranslation({ x, y: y + 0.4, z }, true); this.reset();
+    for (const s of [this.from, this.to]) s.p.set(x, y + 0.4, z);
+    this.position.copy(this.to.p); this.speed = 0;
   }
 
   /** Back on its wheels where it stands. */

@@ -115,7 +115,10 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from; uniform sampler2D tLoaded; uniform vec4 uArea;
       void main(){
         vec2 to = cameraPosition.xz-place.xz; float a = atan(to.x,to.y); float v = mod(floor(a/6.2831853*${VIEWS}.+.5),${VIEWS}.);
-        vec2 side = normalize(vec2(to.y,-to.x)); vec3 p = place.xyz+vec3(side.x,0.,side.y)*position.x*look.x+vec3(0.,position.y*look.y,0.);
+        vec2 side = normalize(vec2(to.y,-to.x)); vec3 p = place.xyz+vec3(side.x,0.,side.y)*position.x*look.x;
+        // Seen from high up the card leans back round its crown, or it would be a thin streak; the trunk shrinks under it.
+        float up = atan(cameraPosition.y-place.y-look.y*.6,length(to)), lean = up*smoothstep(.3,.8,up), h = (position.y-.6)*look.y*(position.y < .6 ? mix(1.,.45,sin(lean)) : 1.);
+        p.y += .6*look.y+h*cos(lean); p.xz -= normalize(to)*h*sin(lean);
         vUv = vec2((v+clamp(position.x*.5+.5,.01,.99))/${VIEWS}., (place.w+clamp(position.y,.004,.99))/rows); vTone = vec4(vec3(look.z),1.);
         vec4 mv = viewMatrix*vec4(p,1.); vDist = -mv.z; gl_Position = projectionMatrix*mv;
         bool model = textureLod(tLoaded,(vec2(place.x,-place.z)-uArea.xy)*uArea.zw,0.).r > .5;

@@ -16,6 +16,9 @@ export class World {
   /** Keep a step (metres, data frame) inside the play area. */
   allowed(x: number, y: number, dx: number, dy: number): [number, number] { return this.area.stop(x, y, dx, dy); }
 
+  /** The place itself, or the nearest one inside the border. */
+  inside(x: number, y: number): [number, number] { return this.area.snapInside(x, y) as [number, number]; }
+
   /** Distance to the border of the play area, metres. */
   toEdge(x: number, y: number): number { return -this.area.signed(x, y).d; }
 }
