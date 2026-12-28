@@ -1,6 +1,6 @@
 // Turns one map file into meshes, placed objects and solid triangles. Runs in the worker.
 import { blocks, boxes, shells } from './built.ts';
-import type { Shop, StreetName, Tile } from '../schema.gen.ts';
+import type { Plate, Shop, StreetName, Tile } from '../schema.gen.ts';
 import { fence, gate } from './fence.ts';
 import { house } from './house.ts';
 import { Items, Meshes, type Packed, type RGB, Solid, type Surface, bytes, rgb } from './mesh.ts';
@@ -22,6 +22,8 @@ export interface BuiltTile {
   cover: { n: number; step: number; rgba: Uint8Array };
   shops: Shop[];
   names: StreetName[];
+  plates: Plate[];
+  flags: number[][];
 }
 
 const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e') };
@@ -59,6 +61,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   }
   const posts: number[] = [];
   for (const [name, list] of Object.entries(t.props)) { if (name === 'pole_trafo') continue; const p = POSTS[name.split('_')[0]] ?? POSTS[name]; if (p) for (const [x, y, z] of list) posts.push(x, z, -y, p[0], p[1]); }
+  for (const [x, y, z, , , , pole] of t.flags) if (pole > 3) posts.push(x, z, -y, 0.07, pole);
   for (const [x, y, z, k, w, h, yaw] of t.trees) {
     items.put('tree_' + treeKinds[k], x, y, z, yaw, w, h, w);
     posts.push(x, z, -y, TRUNK.radius * Math.min(1.3, w), TRUNK.height);
@@ -66,7 +69,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   for (const [s, p] of m.parts) add(s, p.pack());
   const classes = bytes(t.cover.classes), rgba = new Uint8Array(classes.length * 4);
   classes.forEach((c, i) => COVER[c].forEach((v, j) => (rgba[i * 4 + j] = v * 255)));
-  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pack(), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names };
+  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pack(), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
 }
 
 function join(list: Packed[]): Packed {

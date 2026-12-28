@@ -1,7 +1,7 @@
 // Shop signs: raised boards with the shop's real name in our own lettering. Never a logo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Shop, StreetName } from '../world/schema.gen.ts';
+import type { Plate, Shop, StreetName } from '../world/schema.gen.ts';
 
 const PX = 88, HEIGHT = 0.82, DEPTH = 0.12, SHEET = 1024;
 
@@ -87,5 +87,34 @@ export function streetNames(list: StreetName[], phone: boolean): THREE.Mesh | nu
   });
   const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ map, roughness: 0.45 }));
   mesh.name = 'names';
+  return mesh;
+}
+
+const PLATE = { w: 0.46, h: 0.4, depth: 0.04, px: 220, columns: 8, blue: '#173a8a', frame: '#e9ecef' };
+
+/** House numbers beside the front doors: the number large, the street below it. One mesh and one picture per tile. */
+export function plates(list: Plate[], phone: boolean): THREE.Mesh | null {
+  if (!list.length) return null;
+  const px = phone ? PLATE.px / 2 : PLATE.px, w = Math.round(PLATE.w * px), h = Math.round(PLATE.h * px), columns = Math.min(PLATE.columns, list.length), rows = Math.ceil(list.length / columns);
+  const canvas = document.createElement('canvas');
+  canvas.width = columns * w; canvas.height = rows * h;
+  const c = canvas.getContext('2d')!;
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
+  const parts = list.map((p, i) => {
+    const col = i % columns, row = Math.floor(i / columns), x = col * w, y = row * h, line = h * 0.045;
+    c.fillStyle = PLATE.frame; c.fillRect(x, y, w, h);
+    c.fillStyle = PLATE.blue; c.fillRect(x + line, y + line, w - 2 * line, h - 2 * line);
+    c.fillStyle = '#fff';
+    c.font = `700 ${h * 0.56}px Arial, sans-serif`; c.fillText(p.number, x + w / 2, y + h * 0.38, w * 0.84);
+    c.font = `700 ${h * 0.21}px "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif`; c.fillText(p.street, x + w / 2, y + h * 0.79, w * 0.84);
+    const g = new THREE.BoxGeometry(PLATE.w, PLATE.h, PLATE.depth), uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let k = 0; k < uv.count; k++) { const front = k >= 16 && k < 20; uv.setXY(k, (col + (front ? uv.getX(k) : 0.01)) / columns, 1 - (row + 1 - (front ? uv.getY(k) : 0.01)) / rows); }
+    g.translate(0, 0, PLATE.depth / 2); g.rotateY(Math.atan2(p.nx, -p.ny)); g.translate(p.x, p.z, -p.y);
+    return g;
+  });
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = phone ? 2 : 8;
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ map, roughness: 0.4 }));
+  mesh.name = 'plates';
   return mesh;
 }

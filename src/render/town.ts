@@ -14,7 +14,8 @@ import { HEDGE_BAY } from '../world/build/fence.ts';
 import { hedgeLevels } from './hedge.ts';
 import { Furniture } from './furniture.ts';
 import { loadExtras } from './extras.ts';
-import { signs, streetNames } from './signs.ts';
+import { Flags } from './flags.ts';
+import { plates, signs, streetNames } from './signs.ts';
 import { stopPictures } from './busstop.ts';
 import { Surfaces } from './surfaces.ts';
 import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
@@ -30,9 +31,9 @@ const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manho
 const ROWS = /^(ey_fen3_|guard_rail|hoop_rail|lamp_|palm_|ey_cypress|bus_stop|solar_heater)/;
 
 /** Metres from which road cracks and street-name boards are drawn. */
-const CRACKS = 40, NAMES = 60;
+const CRACKS = 40, NAMES = 60, PLATES = 25;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; own: THREE.BufferGeometry[]; x0: number; y0: number }
+interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; own: { dispose(): void }[]; x0: number; y0: number }
 
 export class Town {
   readonly field: PropField;
@@ -45,6 +46,7 @@ export class Town {
   readonly loaded: Loaded;
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
 
+  private readonly flags = new Flags();
   constructor(private readonly scene: THREE.Scene, private readonly assets: Assets, private readonly q: Quality, private readonly index: WorldIndex) {
     this.field = new PropField(scene, q.shadow.radius * 1.62, q.joined);
     this.surfaces = new Surfaces(assets);
@@ -142,7 +144,7 @@ export class Town {
   }
 
   add(t: BuiltTile) {
-    const group = new THREE.Group(), own: THREE.BufferGeometry[] = [], half = t.size / 2;
+    const group = new THREE.Group(), own: { dispose(): void }[] = [], half = t.size / 2;
     for (const [surface, p] of t.meshes) {
       if (!p.idx.length) continue;
       const mesh = new THREE.Mesh(geometry(p), this.surfaces.material[surface]);
@@ -153,9 +155,13 @@ export class Town {
     }
     if (this.q.phone || this.q.joined) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
     const sign = signs(t.shops, this.q.phone);
-    if (sign) { group.add(sign); own.push(sign.geometry); }
+    if (sign) { group.add(sign); own.push(...parts(sign)); }
     const names = streetNames(t.names, this.q.phone);
-    if (names) { group.add(names); own.push(names.geometry); }
+    if (names) { group.add(names); own.push(...parts(names)); }
+    const numbers = plates(t.plates, this.q.phone);
+    if (numbers) { group.add(numbers); own.push(...parts(numbers)); }
+    const cloth = this.flags.mesh(t.flags);
+    if (cloth) { group.add(cloth); own.push(cloth.geometry); }
     if (t.wires.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(t.wires, 3));
       group.add(new THREE.LineSegments(g, this.wire)); own.push(g);
@@ -163,7 +169,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, own, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, own, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -185,9 +191,17 @@ export class Town {
       const away = Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - size), Math.max(t.y0 + z, 0, -z - t.y0 - size));
       if (t.cracks) t.cracks.visible = away < CRACKS;
       if (t.names) t.names.visible = away < NAMES;
+      if (t.plates) t.plates.visible = away < PLATES;
     }
+    this.flags.update(dt);
     this.furniture?.update(dt, camera.position);
   }
+}
+
+/** What a mesh with a picture of its own leaves on the graphics card. */
+function parts(mesh: THREE.Mesh): { dispose(): void }[] {
+  const m = mesh.material as THREE.MeshStandardMaterial;
+  return [mesh.geometry, m, ...(m.map ? [m.map] : [])];
 }
 
 /** The walls of a tile as they are drawn into the shadow map, and nowhere else. */

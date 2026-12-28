@@ -9,7 +9,7 @@ from shapely import affinity, contains_xy, prepare
 from shapely.geometry import MultiPoint, Point, Polygon, box
 from shapely.strtree import STRtree
 
-SOURCES = ["parks", "mall", "campus", "irus", "yard"]
+SOURCES = ["parks", "mall", "campus", "irus", "yard", "boards"]
 FLOOR = 0.055  # how high a playground floor lies over the ground
 WATER = 0.07   # the pond over its lowest bank
 SINK = 0.13    # White City lays its loose paving 0.19 over the ground, we lay it 0.06
@@ -17,6 +17,8 @@ LOW = 0.35     # a kerb: each piece lies on the ground by itself
 APRON = 3      # gaps of up to twice this between a pavement and a building are paved
 TOUCH = 0.3    # pieces this close move up or down together
 CREASE = 0.75  # edges sharper than about 40 degrees stay sharp
+GATE_BACK = 9  # metres
+NOISE = ("#cdbda4", "#a6a299")
 EDGES = {"cloth": -1, "heap": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
 
 
@@ -61,10 +63,14 @@ def cover_with(cover, shape, x0, y0, step, cls):
 
 
 class Built:
-    def __init__(self, T, keep_out):
+    def __init__(self, T, keep_out, asphalt, houses):
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
         self.floors(src, keep_out)
-        self.signs = [s for d in src for s in d.get("signs", [])]
+        raised = lambda q, x, y, z: round(z + (T.at(x, y) - q["land"] if q.get("land") is not None else 0), 2)
+        self.signs = [{**{k: v for k, v in s.items() if k != "land"}, "z": raised(s, s["x"], s["y"], s["z"])} for d in src for s in d.get("signs", [])]
+        gates = [self.gate(g, keep_out, asphalt, houses) for d in src for g in d.get("gates", [])]
+        self.signs += [s for g in gates for s in g[1]]
+        self.flags = [[*f["at"][:2], raised(f, *f["at"]), *(f[k] for k in ("yaw", "w", "h", "pole", "tilt"))] for d in src for f in d.get("flags", [])]
         self.covers = [(c["kind"], union([poly(p) for p in c["shapes"]])) for d in src for c in d.get("covers", [])]
         self.paved = Cells(union([s for kind, s in self.covers if kind == "paved"]))
         self.open = Cells(union([poly(p) for d in src for p in d.get("open", [])]))  # no garden walls here
@@ -77,6 +83,9 @@ class Built:
         for d in src:
             self.stand(d.get("boxes", {}), d.get("rigid"))
             self.stand(d.get("each", {}), each=True)
+            self.rest([("paint", b[:3] + b[4:]) for b in d.get("roofs", [])])
+            self.noise(d.get("noise", []))
+            self.rest([q for g in gates for q in g[0]] if "gates" in d else [])
             for q in d.get("sheets", []):
                 self.sheet(q)
             moved = [self.shell(s, d.get("rigid")) for s in d.get("shells", [])]
@@ -131,6 +140,35 @@ class Built:
                 gap[k] = sum(mean[g]) / len(mean[g])
         for (s, b), up in zip(rows, gap):
             self.boxes.setdefault(self.tile(b[0], b[1]), {}).setdefault(s, []).append([round(b[0], 2), round(b[1], 2), round(b[2] + up, 2), b[4], b[5], b[6], b[7], *b[8:]])
+
+    def rest(self, rows):
+        """Boxes that already have their height."""
+        for s, b in rows:
+            self.boxes.setdefault(self.tile(b[0], b[1]), {}).setdefault(s, []).append(b)
+
+    def gate(self, g, paving, asphalt, houses):
+        """A school gate in one piece on our ground. It steps back from the street until its pillars are off the road and, where the school leaves room, off the pavement."""
+        ox, oy = g["out"]
+        feet = [b[:2] for b in g["stone"]]
+        clear = lambda x, y, r, road=paving: road.near(Point(x, y).buffer(r)).is_empty and houses.near(Point(x, y).buffer(r)).is_empty
+        steps = [(k / 2, road, r) for road, r in ((paving, 0.7), (asphalt, 0.5)) for k in range(GATE_BACK * 2 + 1)]
+        back = next((k for k, road, r in steps if all(clear(x - ox * k, y - oy * k, r, road) for x, y in feet)), 0)
+        at = lambda b: [round(b[0] - ox * back, 2), round(b[1] - oy * back, 2)]
+        up = float(sum(self.T.at(*at(f)) for f in feet)) / 2 - g["land"]
+        rows = [(s, [*at(b), round(b[2] + up, 2), *b[4:]]) for s in ("stone", "paint") for b in g[s]]
+        rows += [("paint", [*at(b), round(b[2] + float(self.T.at(*at(b))) - g["land"], 2), *b[4:]]) for b in g["each"] if clear(*at(b), 1.7)]
+        return rows, [{**s, "x": at([s["x"], s["y"]])[0], "y": at([s["x"], s["y"]])[1], "z": round(s["z"] + up, 2)} for s in g["signs"]]
+
+    def noise(self, pieces):
+        """A wall against traffic noise: bays of blocks between concrete posts, each level with its highest ground."""
+        for k in range(0, len(pieces) - 2, 3):
+            a, b = pieces[k], pieces[k + 2]
+            if math.dist(pieces[k][2:4], pieces[k + 1][:2]) + math.dist(pieces[k + 1][2:4], b[:2]) > 0.1:
+                continue
+            x, y, l, yaw = (a[0] + b[2]) / 2, (a[1] + b[3]) / 2, math.dist(a[:2], b[2:4]), math.atan2(b[3] - a[1], b[2] - a[0])
+            low, high = sorted((self.T.at(*a[:2]), self.T.at(*b[2:4])))
+            row = lambda px, py, foot, length, thick, top, color: [round(px, 2), round(py, 2), round(foot, 2), round(length, 2), thick, round(top - foot, 2), round(yaw, 3), color]
+            self.rest([("stone", row(x, y, low - 0.4, l + 0.05, 0.22, high + a[4] - 0.4, NOISE[0])), ("paint", row(*a[:2], low - 0.4, 0.32, 0.32, high + a[4] - 0.25, NOISE[1]))])
 
     def sheet(self, s):
         """Loose paving follows our ground; where White City raises it on a terrace it keeps its height, with a soft change between."""

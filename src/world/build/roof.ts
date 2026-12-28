@@ -4,6 +4,7 @@ import { type XY, pointInRing } from '../geom.ts';
 import type { Building } from '../schema.gen.ts';
 import { type Meshes, type RGB, type V3, rgb } from './mesh.ts';
 
+const RIDGE = { half: 0.12, high: 0.09, pieces: 2 };
 const EAVES = 0.45, MAX_RISE = 4.6;
 const TRIM = rgb('#efece5'), SOFFIT = rgb('#d9d4ca');
 export const PARAPET = 0.65;
@@ -81,6 +82,19 @@ function facing(q: V3[], n: V3): V3[] {
   return cx * n[0] + cy * n[1] + cz * n[2] < 0 ? [...q].reverse() : q;
 }
 
+const along = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+/** A row of ridge tiles: two narrow slopes that meet over the edge, left out over a pit. */
+function ridge(m: Meshes, a: V3, b: V3, color: RGB, pits: Wing[]) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (l < 0.1 || pits.some((f) => inWing(f, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.1))) return;
+  const nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l;
+  for (const k of [1, -1]) {
+    const n: V3 = [nx * k * 0.6, ny * k * 0.6, 0.8], low = (p: V3): V3 => [p[0] + nx * k * RIDGE.half, p[1] + ny * k * RIDGE.half, p[2]], high = (p: V3): V3 => [p[0], p[1], p[2] + RIDGE.high];
+    m.face('paint', facing([low(a), low(b), high(b), high(a)], n), color, n);
+  }
+}
+
 function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wing[], plain = false) {
   const lu = alongW(r), W = (lu ? r.w : r.d) / 2 + EAVES, D = (lu ? r.d : r.w) / 2 + EAVES;
   const rise = Math.min(MAX_RISE, D * r.pitch), k = rise / r.pitch, c = lu ? r.c : r.s, s = lu ? r.s : -r.c;
@@ -103,6 +117,10 @@ function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wi
     m.face('plaster', facing([at(u, 0, -D + EAVES), at(u, 0, D - EAVES), at(u, h, mid), at(u, h, -mid)], n), wall, n);
   }
   if (plain) return;
+  // Darker tiles over the ridge and the hips.
+  const dark: RGB = [tiles[0] * 0.62, tiles[1] * 0.4, tiles[2] * 0.33], hips: [V3, V3][] = flat ? [] : [[at(r0, rise, 0), at(r1, rise, 0)]];
+  for (const v of [-1, 1]) { if (!g0) hips.push([at(-W, 0, v * D), at(r0, rise, v * mid)]); if (!g1) hips.push([at(W, 0, v * D), at(r1, rise, v * mid)]); }
+  for (const [a, b] of hips) for (let i = 0; i < RIDGE.pieces; i++) ridge(m, along(a, b, i / RIDGE.pieces), along(a, b, (i + 1) / RIDGE.pieces), dark, pits);
   // Boxed eaves: the underside and the white board at its edge.
   const e: V3[] = [at(-W, -0.02, -D), at(W, -0.02, -D), at(W, -0.02, D), at(-W, -0.02, D)];
   m.face('paint', facing(e, [0, 0, -1]), SOFFIT, [0, 0, -1]);

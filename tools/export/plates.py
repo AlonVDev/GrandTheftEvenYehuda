@@ -135,4 +135,42 @@ def rail():
     return {"p": P, "n": N, "c": C, "i": I}
 
 
+def solar_panel(near=True):
+    """A solar panel on its stand, tilted to the south: a dark pane with its frame and, from close by, its cells and legs."""
+    P, N, C, I = [], [], [], []
+    metal, pane, line, leg = (0.4, 0.42, 0.44), (0.008, 0.014, 0.028), (0.07, 0.1, 0.16), (0.27, 0.3, 0.32)
+    c, s = math.cos(0.3), math.sin(0.3)
+
+    def block(w, h, d, x, y, z, color, tilt=False, sides=(0, 1, 2, 3, 4, 5)):
+        for k in sides:
+            axis, way = k // 2, 1 - 2 * (k % 2)
+            n = [way if a == axis else 0 for a in range(3)]
+            a, b = [i for i in range(3) if i != axis]
+            m = len(P) // 3
+            for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                v = [n[0] * w / 2, n[1] * h / 2, n[2] * d / 2]
+                v[a], v[b] = p * (w, h, d)[a] / 2, q * (w, h, d)[b] / 2
+                e = list(n)
+                if tilt:
+                    v[1:], e[1:] = [v[1] * c - v[2] * s, v[1] * s + v[2] * c], [e[1] * c - e[2] * s, e[1] * s + e[2] * c]
+                P.extend((v[0] + x, v[1] + y, v[2] + z))
+                N.extend(e)
+                C.extend(color)
+            turn = (way > 0) == (axis != 1)
+            I.extend((m, m + 1, m + 2, m, m + 2, m + 3) if turn else (m, m + 2, m + 1, m, m + 3, m + 2))
+
+    block(1.02, 0.035, 1.7, 0, 0.42, 0, metal, True)
+    up = lambda h, z: (0, 0.42 + h * c - z * s, h * s + z * c)
+    block(0.97, 0, 1.65, *up(0.0185, 0), pane, True, (2,))
+    if near:
+        for x in (-0.243, 0, 0.243):
+            block(0.012, 0, 1.65, x, *up(0.0195, 0)[1:], line, True, (2,))
+        for z in (-0.55, -0.28, 0, 0.28, 0.55):
+            block(0.97, 0, 0.01, *up(0.0195, z), line, True, (2,))
+        for x in (-0.42, 0.42):
+            block(0.04, 0.66, 0.04, x, 0.33, -0.74, leg, sides=(0, 1, 4, 5))
+            block(0.04, 0.18, 0.04, x, 0.09, 0.74, leg, sides=(0, 1, 4, 5))
+    return {"p": P, "n": N, "c": C, "i": I}
+
+
 PLATES = {"sign_yield": give_way, "sign_stop": stop, "sign_round": roundabout, "crossing_sign": crossing, "crossing_pole": striped}

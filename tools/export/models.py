@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from glb import Glb, triangles, weld_soup  # noqa: E402
-from plates import PLATES, rail  # noqa: E402
+from plates import PLATES, rail, solar_panel  # noqa: E402
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else "out/export"
 OUT = "public"
@@ -114,6 +114,7 @@ def main():
         g = Glb()
         for n in PARK:
             levels(g, n, park[n], "paint", phone)
+        levels(g, "solar_panel", [solar_panel(), solar_panel(), solar_panel(False)], "paint", phone)
         ok &= save(g, f"props/park{end}.glb")
     T = json.load(open(f"{RAW}/trees_raw.json"))
     # one file per distance: desktops load all three, phones only the farthest

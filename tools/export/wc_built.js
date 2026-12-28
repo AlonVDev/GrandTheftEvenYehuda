@@ -25,5 +25,8 @@
   // height of White City's ground under every piece, so that it can stand on ours
   const land = (x, z) => round(window.__EYMY(x, z));
   const under = { box: R.box.map((b) => land(b[2], b[4])), tri: R.tri.map((t) => land(t[2][0], t[2][2])), face: R.face.map((t) => land(t[2][0], t[2][2])), other: R.other.map((b) => land(b[2], b[4])), flag: R.flag.map((f) => land(f[0], f[2])), board: R.board.map((f) => land(f[3], f[5])) };
-  return JSON.stringify({ letters: round(window.__SOLP), irus: round({ beds: window.__IRUS.BED, cycles: window.__IRUS.BK, site: window.__IRSITE }), under, other: round(R.other), board: round(R.board), flag: round(R.flag), box: round(R.box), face: round(R.face), tri: round(R.tri), floor: round(R.floor), push: round(R.push), sign: round(R.sign), had, models, at, places, digits, swings: round(window.__EYPK.SW.map((q) => [q.x + E.DX, -(q.z + E.DZ), q.y, q.h, q.b ? 1 : 0])), houses });
+  // the walls against traffic noise: x, height, z of both ends of every piece and how tall it is
+  const noise = [];
+  window.__wc.scene.traverse((o) => { if (o.name === 'ey_noisewall') { const p = o.geometry.attributes.position.array; for (let k = 0; k < p.length; k += 12) noise.push([...p.slice(k, k + 6), p[k + 7] - p[k + 4]]); } });
+  return JSON.stringify({ noise: round(noise), letters: round(window.__SOLP), irus: round({ beds: window.__IRUS.BED, cycles: window.__IRUS.BK, site: window.__IRSITE }), under, other: round(R.other), board: round(R.board), flag: round(R.flag), box: round(R.box), face: round(R.face), tri: round(R.tri), floor: round(R.floor), push: round(R.push), sign: round(R.sign), had, models, at, places, digits, numbers: window.__EYBIZ.H, streets: window.__EYBIZ.NS, swings: round(window.__EYPK.SW.map((q) => [q.x + E.DX, -(q.z + E.DZ), q.y, q.h, q.b ? 1 : 0])), houses });
 })();

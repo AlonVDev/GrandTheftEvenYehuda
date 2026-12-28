@@ -1,7 +1,8 @@
 {
   "note": "Corrections by hand to data/in/shops.json. match: part of the name. set: fields that replace the old ones.",
   "shops": [
-    { "match": "הספרייה הציבורית", "set": { "name": "הספרייה הציבורית אבן יהודה" }, "why": "no private person's name in the game" },
+    { "match": "הספרייה הציבורית", "set": { "name": "הספרייה הציבורית אבן יהודה", "w": 10.5, "h": 1.9, "bg": "#2f3a44", "fg": "#ffffff" }, "why": "no private person's name in the game; White City's board" },
+    { "match": "מועצה מקומית אבן יהודה", "set": { "w": 14, "h": 2.52, "bg": "#1c4f8a", "fg": "#ffffff" }, "why": "the big board on the roof, as in White City" },
     { "match": "המרכז של קרסו", "set": { "bg": "#a01236", "fg": "#ffffff", "w": 10.1, "h": 2.9, "z": 58.15 }, "why": "the big red board on the roof, as in White City v174" }
   ]
 }

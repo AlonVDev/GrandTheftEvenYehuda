@@ -5,7 +5,9 @@ import json
 import os
 import sys
 
+import boards
 import campus
+import houses
 from campus import X, Z, css
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
@@ -151,7 +153,7 @@ def main():
     standing = {k: d["places"][k] for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv")}
     graves = unary_union([Polygon([(x - 7, y - 7), (x + 7, y - 7), (x + 7, y + 7), (x - 7, y + 7)]) for x, y, *_ in standing["tombstone"]]).buffer(4).buffer(-6)
     lawn = [campus.ring(p) for p in getattr(graves, "geoms", [graves])]
-    ok = all([write("yard", {"covers": [{"kind": "lawn", "shapes": lawn}], "note": "Gravestones, bins and power pylons from White City, by tools/export/built.py", "standing": standing}), write("parks", parks(d)), write("mall", mall(d)), write("campus", campus.campus(d, hang, sign)), write("irus", campus.irus(d, boxes, hang))])
+    ok = all([write("yard", {"covers": [{"kind": "lawn", "shapes": lawn}], "note": "Gravestones, bins and power pylons from White City, by tools/export/built.py", "standing": standing}), write("parks", parks(d)), write("mall", mall(d)), write("campus", campus.campus(d, hang, sign)), write("irus", campus.irus(d, boxes, hang)), write("houses", houses.houses(d)), write("boards", boards.boards(d, sign))])
     sys.exit(0 if ok else 1)
 
 

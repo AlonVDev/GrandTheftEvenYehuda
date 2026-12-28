@@ -29,6 +29,16 @@ export interface StreetName {
   dx: number;
   dy: number;
 }
+/** A house number with its street, on the wall; nx ny looks away from the wall */
+export interface Plate {
+  x: number;
+  y: number;
+  z: number;
+  nx: number;
+  ny: number;
+  number: string;
+  street: string;
+}
 export type Numbers = number[];
 export interface Heights {
   step: number;
@@ -69,6 +79,14 @@ export interface Building {
   parts?: (number | string)[][];
   /** edge, metres along it, centre above the floor, width, height, kit name or shop, how far the shutter is down 0..1 */
   openings: (number | string)[][];
+  /** Stair rooms on a flat roof: x, y, width, depth, direction */
+  rooms?: Numbers[];
+  /** Solar panels on the roof: x, y, direction */
+  solar?: Numbers[];
+  /** Wood or stone on a stretch of wall: edge, from, to, surface, colour */
+  panels?: (number | string)[][];
+  /** A pergola stands in front of the door */
+  pergola?: boolean;
   posSource: string;
   annex?: boolean;
   /** Colour of the window frames where they are not the usual ones */
@@ -146,6 +164,9 @@ export interface Tile {
   /** Speed bumps: x, y, direction of the street, both ends across it, ground height */
   bumps: Numbers[];
   names: StreetName[];
+  plates: Plate[];
+  /** x, y, z of the pole's foot, direction, width and height of the cloth, length of the pole, how far it leans */
+  flags: Numbers[];
   /** By surface: x, y, z of the foot, length, width, height, direction of the length, colour, colour of the top where it differs */
   boxes: Record<string, (number | string)[][]>;
   /** Loose shapes by surface; cloth is seen from both sides */
