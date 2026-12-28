@@ -34,7 +34,7 @@ vec3 N = normalize(vFace); float tp = step(.72, abs(N.y));
 vec2 tn = normalize(vec2(-N.z,N.x)+vec2(1e-5,0.));
 bumpA = mix(vec3(tn.x,0.,tn.y), vec3(1.,0.,0.), tp); bumpB = mix(vec3(0.,1.,0.), vec3(0.,0.,1.), tp);
 vec2 q = mix(vec2(dot(vPlace.xz,tn), vPlace.y), vPlace.xz, tp);
-vec3 col = diffuseColor.rgb*vColor.rgb; float px = max(fwidth(q.x),fwidth(q.y)); float above = vColor.a*4.;
+vec3 col = diffuseColor.rgb*vColor.rgb, paint0 = vColor.rgb; float px = max(fwidth(q.x),fwidth(q.y)); float above = vColor.a*4.;
 vec3 we = texture2D(tWear, q*.16+vec2(0.,.13)).rgb; float big = texture2D(tWear, q.yx*.043+.31).r-.5;
 `;
 /** Earth splashed up by rain and a damp line where a wall meets the ground. */
@@ -45,7 +45,7 @@ const FOOT = /* glsl */ `
 const BODY: Partial<Record<Surface, string>> = {
   plaster: /* glsl */ `
 vec3 a = texture2D(tPlaster,q*.8).rgb; vec3 c = texture2D(tPlaster,q.yx*.21+.37).rgb;
-col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .62)*1.16; col *= 1.+(a.b-.5)*.53+(c.b-.5)*.32; col *= 1.+(we.r-.5)*.2+big*.22;
+col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .45)*.94; col *= 1.+(a.b-.5)*.53+(c.b-.5)*.32; col *= 1.+(we.r-.5)*.2+big*.22;
 col *= mix(vec3(1.), vec3(.74,.71,.66), we.b*.6*(1.-tp));
 bump = (a.rg-.5)*1.2+(c.rg-.5)*.62;
 ${FOOT}`,
@@ -63,7 +63,10 @@ vec4 b = 1.-smoothstep(vec4(0.),vec4(.03),ed); bump = (vec2(b.y-b.x,b.w-b.z)*.7*
 col *= 1.+(we.r-.5)*.22+big*.2;
 ${FOOT}`,
   paint: /* glsl */ `
-vec3 a = texture2D(tPlaster, q*1.25+vPlace.y*.37).rgb; col *= 1.+(a.b-.5)*.36+(we.r-.5)*.26+big*.12; col *= 1.-we.b*.2*(1.-tp); bump = (a.rg-.5)*.8;`,
+vec3 a = texture2D(tPlaster, q*1.25+vPlace.y*.37).rgb; col *= 1.+(a.b-.5)*.36+(we.r-.5)*.26+big*.12; col *= 1.-we.b*.2*(1.-tp); bump = (a.rg-.5)*.8;
+// Painted kerbs lose their colour where tyres and shoes rub them, and grey dust settles in.
+float kerb = step(paint0.g*1.9,paint0.r), chip = smoothstep(.56,.74,texture2D(tWear,q*1.9+.1).r*.6+texture2D(tWear,q*.7).r*.4+(a.b-.5)*.3);
+col = mix(col, vec3(.40,.38,.35), clamp(kerb*(.16+chip*.6)+tp*chip*.28,0.,1.));`,
   roof: /* glsl */ `
 bumpB = normalize(cross(vec3(bumpA.x,0.,bumpA.z),N)); if(bumpB.y<0.) bumpB = -bumpB;
 bumpA = vec3(tn.x,0.,tn.y); vec2 u = vec2(dot(vPlace.xz,tn), vPlace.y/max(sqrt(1.-N.y*N.y),.2))*.4;
@@ -80,7 +83,7 @@ col *= mix(.35,1.5,clamp(lf*.6+lg*.4,0.,1.2))*(1.+big*.5); bump = (texture2D(tBu
   asphalt: /* glsl */ `
 q = vPlace.xz; vec2 u = q*.3333, u2 = mat2(.8,-.6,.6,.8)*u*.83+vec2(.37,.71); float bl = smoothstep(.38,.62,texture2D(tWear,q*.037).r);
 vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = texture2D(tBump,u).rgb;
-g = max(g+(g-vec3(.083,.079,.071))*.8, .012); col = g*vec3(2.0,2.03,2.08)*(1.+(we.r-.5)*.22+big*.4); col *= 1.-.28*smoothstep(.62,.8,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
+col = max(g+(g-vec3(.083,.079,.071))*.05, .012)*vec3(1.84,1.86,1.90)*(1.+(we.r-.5)*.1+big*.16); col *= 1.-.16*smoothstep(.55,.85,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
 bump = (n1.xy-.5)*1.5;`,
   mark: /* glsl */ `
 float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); col = mix(col*(1.+(we.r-.5)*.3), vec3(.09), worn*.65);`,
@@ -106,7 +109,7 @@ float n0 = texture2D(tWear,q*.31).r-.5, n2 = texture2D(tWear,q*.11+.2).r-.5;
 w = max(w+vec4(n0+n2,-n0,n2-n0,-n2)*.45*step(.02,w),0.); pave = max(pave+(n0)*.3*step(.02,pave),0.); float s = w.x+w.y+w.z+w.w+pave; w /= s; pave /= s;
 vec4 wp = pow(w,vec4(2.2)); float pp = pow(pave,2.2); s = dot(wp,vec4(1.))+pp; wp /= s; pp /= s;
 vec2 u2 = mat2(.8,-.6,.6,.8)*q; float bl = smoothstep(.4,.6,texture2D(tWear,q*.037).r);
-vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.60,.84,.42),vec3(.86,.94,.50),smoothstep(-.12,.34,big+n0*.3));
+vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.62,.72,.44),vec3(.86,.86,.52),smoothstep(-.12,.34,big+n0*.3));
 vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.98,.92,.80), g3 = texture2D(tSoil,q*.3333).rgb*vec3(.98,.78,.62), g4 = texture2D(tSand,q*.55).rgb;
 vec3 g5 = vec3(.36,.335,.29)*(1.+(texture2D(tPlaster,q*.9).b-.5)*.5); { vec2 f = fract(q/.4); float e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); g5 *= mix(.6,1.,smoothstep(.008,.02+px*2.,e)); }
 col = g1*wp.x+g2*wp.y+g3*wp.z+g4*wp.w+g5*pp; col *= 1.+(we.r-.5)*.3+big*.34;

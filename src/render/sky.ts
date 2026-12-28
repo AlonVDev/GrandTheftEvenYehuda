@@ -5,18 +5,25 @@ import { LIGHT } from './light.ts';
 import type { Quality } from './quality.ts';
 
 const SKY = /* glsl */ `
-varying vec3 vDir; uniform vec3 top, horizon, ground, toSun, sun; uniform float clouds, disc;
-float h(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
-float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y); }
-float fbm(vec2 p){ float a = .5, s = 0.; for(int i = 0; i < 6; i++){ s += a*n(p); p = mat2(1.6,1.2,-1.2,1.6)*p+3.1; a *= .5; } return s; }
+varying vec3 vDir; uniform vec3 top, horizon, ground, toSun, sun; uniform float disc, street; uniform sampler2D tClouds;
+float h(float p){ return fract(sin(p*127.1)*43758.5453); }
 void main(){
-  vec3 d = normalize(vDir); float up = max(d.y,0.);
-  vec3 c = mix(horizon, top, pow(smoothstep(0.,.7,up),.72));
-  float s = max(dot(d,toSun),0.); c += sun*(pow(s,8.)*.10+pow(s,90.)*.22);
-  if(d.y > .015){ vec2 p = d.xz/(d.y+.16)*1.15; float f = fbm(p+fbm(p*.7+4.)*.6), l = fbm(p*1.03+toSun.xz*.16+fbm(p*.7+4.)*.6);
-    float k = smoothstep(1.-clouds-.02, 1.-clouds+.17, f)*smoothstep(.015,.16,d.y);
-    c = mix(c, mix(vec3(.70,.76,.84),vec3(1.06,1.04,1.01), clamp(.62+(f-l)*3.2,0.,1.)), k*.92); }
-  c = mix(c, ground, smoothstep(0.,-.12,d.y)); c += sun*disc*smoothstep(.99955,.9998,dot(d,toSun))*12.;
+  vec3 d = normalize(vDir); float up = max(d.y,0.), s = max(dot(d,toSun),0.), round = atan(d.x,-d.z)/6.2831853;
+  // Pale and thick with haze at the horizon, deep blue above.
+  vec3 c = mix(horizon, top, 1.-exp(-up*3.4)); c = mix(c, c*.86, smoothstep(.45,1.,up));
+  vec3 halo = sun*(pow(s,6.)*.10+pow(s,60.)*.22+pow(s,700.)*.8); c += halo;
+  vec2 k = texture2D(tClouds, vec2(round, pow(asin(up)/1.5707963,.7142857))).rg;
+  k.g = smoothstep(.05,.97,k.g);
+  c = mix(c, mix(vec3(.62,.69,.80),vec3(1.02,1.0,.96),smoothstep(.2,.95,k.r))+halo*.5, k.g*.96*smoothstep(.05,.22,d.y));
+  c = mix(c, ground, smoothstep(0.,-.12,d.y)); c += sun*disc*smoothstep(.99955,.9998,dot(d,toSun))*12.*(1.-k.g);
+  // What smooth things mirror also has a street in it: a row of trees and houses, and the road below.
+  if(street > .5){
+    float cell = floor(round*34.), r = h(cell), lit = .55+.45*dot(normalize(d.xz),-normalize(toSun.xz)), in1 = fract(round*34.);
+    float tall = r > .45 ? .10+.10*h(cell+7.) : (.11+.13*h(cell+3.))*sqrt(max(0.,1.-pow(in1*2.-1.,2.)));
+    vec3 row = r > .45 ? mix(vec3(.26,.29,.34),vec3(.92,.86,.77),lit) : mix(vec3(.035,.05,.025),vec3(.10,.14,.05),lit);
+    c = mix(c, row, smoothstep(.012,-.012,d.y-max(tall,.05)));
+    c = mix(c, d.y < -.22 ? vec3(.20,.195,.185) : vec3(.36,.29,.26), smoothstep(-.03,-.05,d.y));
+  }
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -43,6 +50,8 @@ ${loop}
 
 export class Sky {
   private readonly far: THREE.DirectionalLight;
+  /** What paint and window panes mirror: the sky over a street. */
+  readonly street: THREE.Texture;
   readonly sun: THREE.DirectionalLight;
   private readonly dome: THREE.Mesh;
   private readonly reach: number;
@@ -55,9 +64,9 @@ export class Sky {
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, q: Quality) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, q: Quality, clouds: THREE.Texture) {
     const color = (s: string) => ({ value: new THREE.Color(s) });
-    const uniforms = { top: color(LIGHT.top), horizon: color(LIGHT.horizon), ground: color(LIGHT.ground), sun: color(LIGHT.sun), toSun: { value: LIGHT.toSun }, clouds: { value: LIGHT.clouds }, disc: { value: 0 } };
+    const uniforms = { top: color(LIGHT.top), horizon: color(LIGHT.horizon), ground: color(LIGHT.ground), sun: color(LIGHT.sun), toSun: { value: LIGHT.toSun }, tClouds: { value: clouds }, disc: { value: 0 }, street: { value: 1 } };
     const material = new THREE.ShaderMaterial({
       uniforms, fragmentShader: SKY, side: THREE.BackSide, depthWrite: false, depthTest: false,
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.); gl_Position = p; }',
@@ -65,12 +74,13 @@ export class Sky {
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), material);
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
+    clouds.wrapT = THREE.ClampToEdgeWrapping; clouds.generateMipmaps = false; clouds.minFilter = THREE.LinearFilter;
     // The light that comes from the whole sky, taken from the same picture that is drawn.
+    const only = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
+    only.add(this.dome); material.toneMapped = false;
+    this.street = pmrem.fromScene(only, 0, 0.1, 50).texture; uniforms.street.value = 0;
     const seen = [uniforms.top.value, uniforms.horizon.value, uniforms.ground.value].map((c) => c.clone());
     uniforms.top.value.set(LIGHT.fillTop); uniforms.horizon.value.set(LIGHT.fillHorizon); uniforms.ground.value.set(LIGHT.fillGround);
-    const only = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
-    only.add(this.dome);
-    material.toneMapped = false;
     scene.environment = pmrem.fromScene(only, 0, 0.1, 50).texture;
     scene.environmentIntensity = LIGHT.skyPower;
     pmrem.dispose();

@@ -46,9 +46,10 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.foot.fov, 1, VIEW.near, VIEW.far), assets = new Assets(q, BASE);
   assets.onProgress = (s) => hud.progress(s);
   const index = await assets.json<WorldIndex>('world/index.json');
-  const sky = new Sky(renderer, scene, q);
   const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/hatch${q.suffix}.glb`), assets.textures()]);
+  const sky = new Sky(renderer, scene, q, assets.tex.clouds);
   const town = new Town(scene, assets, q, index), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, new PlayArea(playArea.ring as XY[]));
+  for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
   tiles.onTile = (t) => { town.add(t); physics.addTile(t); if (map) map.stale = true; };
   tiles.onDrop = (k) => { town.drop(k); physics.dropTile(k); };
@@ -64,7 +65,7 @@ async function start() {
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
   scene.add(me.model);
-  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full'), put(PARKED[0], PARKED[1]), PARKED[2]);
+  const ride = new Car(physics, world, new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street), put(PARKED[0], PARKED[1]), PARKED[2]);
   scene.add(ride.model.group);
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
