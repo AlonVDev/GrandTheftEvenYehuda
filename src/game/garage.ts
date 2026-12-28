@@ -15,7 +15,7 @@ import { GARAGE } from './config.ts';
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
 export type Spot = [number, number, number, CarKind?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null; bb: number[] }
-interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: ((kind: CarKind) => Promise<GLTF>) | null; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
+interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number }
 
 const noise = (x: number, y: number, k: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
@@ -220,7 +220,7 @@ export class Garage {
   }
 
   /** The insides of the doors come after the car itself. */
-  fit(kind: CarKind, m: CarModel) { this.kit?.inner?.(kind).then((g) => m.line(g), (e) => console.warn(e)); }
+  fit(kind: CarKind, m: CarModel) { this.kit?.inner(kind).then((g) => m.line(g), (e) => console.warn(e)); }
 
   /** Far away again: back to a light model where it was left. */
   private retire(c: Car) {

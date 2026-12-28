@@ -12,11 +12,12 @@ import { NOT_LOOSE } from './debris.ts';
 import type { Figure } from './figure.ts';
 import { type Motion, drive, springs } from './drive.ts';
 
-const WHEELS: (keyof CarShape['wheels'])[] = ['fl', 'fr', 'rl', 'rr'], G = 9.81;
+const WHEELS: (keyof CarShape['wheels'])[] = ['fl', 'fr', 'rl', 'rr'], G = 9.81, UP = new THREE.Vector3(0, 1, 0);
 /** Free height under the solid body: more than the highest kerb with the nose dipped, or kerbs would stop the car dead. */
 const LIFT = 0.36;
 /** Metres above the wheel's middle from which it looks for the road. */
 const EYE = 0.4;
+const FLAPS: CarPart[] = ['FL', 'FR', 'RL', 'RR', 'hood', 'boot', 'boot2'];
 /** Seconds on its side or roof before a driven car is put back on its wheels. */
 const FLIPPED = 2;
 
@@ -35,7 +36,7 @@ export class Car {
   driver: Figure | null = null;
   /** Somebody is getting in or out: it stands still. */
   wait = false;
-  /** 1 as new, 0 the engine is dead. */
+  /** 1 as new, 0 as battered as it gets: it smokes, but it always drives (Amit). */
   health = 1;
   onCrash: ((c: Crash) => void) | null = null;
   /** A part flew off. */
@@ -107,7 +108,7 @@ export class Car {
     if (this.held) return;
     if (this.wait) a = null; else if (!a && this.pilot) a = this.pilot(dt);
     this.locate();
-    const m = this.motion, before = m.ahead, hits = this.suspend(dt), hand = !a || a.jumpHeld, gas = this.health > 0 ? a?.moveY ?? 0 : 0;
+    const m = this.motion, before = m.ahead, hits = this.suspend(dt), hand = !a || a.jumpHeld, gas = a?.moveY ?? 0;
     // The ground plane under the wheels, with the car's directions on it.
     this.ahead.addScaledVector(this.face, -this.ahead.dot(this.face)).normalize(); this.left.crossVectors(this.face, this.ahead);
     const up = this.v.dot(this.face), was = this.v.dot(this.ahead), slip = this.v.dot(this.left);
@@ -129,12 +130,20 @@ export class Car {
       this.body.applyTorqueImpulse(this.push, true);
     } else { this.push.set(0, (-CAR.fall - this.physics.world.gravity.y) * this.spec.mass * dt, 0); this.body.applyImpulse(this.push, true); }
     const w = this.body.angvel(); this.push.set(w.x, w.y, w.z); this.push.addScaledVector(this.face, m.yaw + spin - this.push.dot(this.face));
-    this.body.setAngvel(this.push, true);
+    this.upright(dt, hits); this.body.setAngvel(this.push, true);
     this.border(dt);
     const go = this.body.linvel(); this.sent.set(go.x, go.y, go.z);
     this.speed = m.ahead;
     this.flipped = a && this.up.y < 0.35 && this.v.length() < 2 ? this.flipped + dt : 0;
     if (this.p.y < -50 || this.flipped > FLIPPED) this.reset();
+  }
+
+  /** A car never tips over: past the lean of a hard bend, the roll in `push` turns back towards the road, or in the air towards level. */
+  private upright(dt: number, hits: number) {
+    const n = hits > 1 ? this.face : UP, side = this.tmp.set(1, 0, 0).applyQuaternion(this.q), tilt = Math.atan2(-side.dot(n), this.up.dot(n)), over = Math.abs(tilt) - CAR.lean;
+    if (over <= 0) return;
+    const to = Math.sign(tilt), back = Math.min(3.5, over * 9), roll = this.push.dot(this.ahead) * to;
+    if (roll < back) this.push.addScaledVector(this.ahead, (back - roll) * to * Math.min(1, dt * 25));
   }
 
   /** Where the body is and how it moves, for this step. */
@@ -260,11 +269,41 @@ export class Car {
 
   private swing(dt: number) {
     const full = this.look.full;
-    if (Math.abs(this.speed) > 4.5) for (const p of ['FL', 'FR'] as const) { const s = this.swings.get(p); if (s && s.to === 1) s.to = 0; }
-    for (const [p, s] of this.swings) { s.v += THREE.MathUtils.clamp(s.to - s.v, -dt * s.rate, dt * s.rate); if (full) { full.split(); full.setOpen(p, s.v * s.v * (3 - 2 * s.v)); } if (!s.v && !s.to) this.swings.delete(p); }
+    // The wind shuts what somebody left open; what a crash bent open keeps flapping.
+    if (Math.abs(this.speed) > 4.5) for (const s of this.swings.values()) if (s.to === 1) s.to = 0;
+    for (const [p, s] of this.swings) { s.v += THREE.MathUtils.clamp(s.to - s.v, -dt * s.rate, dt * s.rate); full?.setOpen(p, s.v * s.v * (3 - 2 * s.v)); if (!s.v && !s.to) this.swings.delete(p); }
     if (!full) return;
-    if (this.inside || this.pilot || this.driven) { full.split(); full.setSteer(-this.motion.steer * 5); } else if (!this.swings.size) full.join();
+    const steered = this.inside || !!this.pilot || this.driven;
+    full.arrange(this.swings.keys(), steered, this.inside); if (steered) full.setSteer(-this.motion.steer * 5);
   }
+
+  /** The part somebody stands at, or null: small things first, as in White City. `p` is in the world. */
+  partAt(p: THREE.Vector3): CarPart | null {
+    const full = this.look.full;
+    if (!full || this.pilot || this.wait || Math.abs(this.speed) > 0.6 || this.up.y < 0.8) return null;
+    const at = this.tmp.copy(p).sub(this.position).applyQuaternion(this.q.copy(this.turn).invert()), bb = this.shape.bb, k = full.group.scale.x;
+    let best: CarPart | null = null, least = 1.5;
+    if (Math.abs(at.y) > 1.2) return null;
+    const flap = full.hingeOf('fuel'), box = full.hingeOf('box');
+    if (flap && Math.hypot(at.x - flap[0] * k, at.z - flap[2] * k) < 0.75) return 'fuel';
+    if (box && this.opened(-1) > 0.6 && Math.hypot(at.x - bb[0], at.z - box[2] * k) < 0.85) return 'box';
+    for (const part of FLAPS) {
+      const h = full.hingeOf(part);
+      if (!h) continue;
+      const end = part === 'hood' || part === 'boot' || part === 'boot2', twin = end && part !== 'hood' && !!full.hingeOf('boot2') && Math.abs(h[0]) > 0.2;
+      const d = end ? Math.hypot(Math.max(0, Math.abs(at.x - (twin ? Math.sign(h[0]) * 0.45 : 0)) - (twin ? 0.2 : 0.5)), at.z - (part === 'hood' ? bb[5] : bb[2])) : Math.hypot(at.x - (part.endsWith('L') ? bb[3] : bb[0]), Math.max(0, Math.abs(at.z - h[2] * k + 0.55) - 0.35));
+      // Two lids above each other take turns.
+      if (d < least || (d === least && part === 'boot2' && Math.abs(h[0]) < 0.2 && this.standsOpen('boot') !== this.standsOpen('boot2'))) { least = d; best = part; }
+    }
+    return best;
+  }
+  /** Open it if it is shut, shut it if it is open. Returns whether it opens. */
+  toggle(part: CarPart): boolean { const on = !this.standsOpen(part); this.door(part, on, part === 'fuel' ? 2.4 : part === 'box' ? 1.7 : part === 'hood' || part === 'boot' ? 1.15 : 1.9); return on; }
+  /** What the driver can open from the seat. */
+  get glovebox(): CarPart | null { return this.look.full?.hingeOf('box') ? 'box' : null; }
+  /** The nearest point of a part to `p`, in the world: where a hand goes. */
+  grip(part: CarPart, p: THREE.Vector3): THREE.Vector3 { const at = p.clone().sub(this.position).applyQuaternion(this.turn.clone().invert()); this.look.full?.box(part).clampPoint(at, at); return at.applyQuaternion(this.turn).add(this.position); }
+  standsOpen(part: CarPart) { return (this.swings.get(part)?.to ?? 0) > 0; }
 
   /** How wide a front door stands, 0..1; side 1 is the driver's. */
   opened(side: number) { const v = this.swings.get(side > 0 ? 'FL' : 'FR')?.v ?? 0; return v * v * (3 - 2 * v); }

@@ -25,7 +25,7 @@ export class ChaseCamera {
   private back = 0;
   private lean = 0;
   private faced = 0;
-  /** Out of the driver's eyes; how far the head is turned and bowed. */
+  /** Out of one's own eyes, at the wheel and on foot; how far the head is turned and bowed. */
   inside = false;
   private neck = { yaw: 0, pitch: 0 };
   private readonly spin = new THREE.Quaternion();
@@ -39,8 +39,9 @@ export class ChaseCamera {
   /** Jump behind something at once, for a start or a change of place. */
   behind(heading: number) { this.yaw = heading + Math.PI; this.fresh = true; }
 
-  update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: Chased | null, through = false) {
+  update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: Chased | null, through = false, walking = false) {
     if (car && this.inside) { this.seat(dt, a, car); return; }
+    if (walking && this.inside) { this.eyes(dt, a, target); return; }
     if (this.camera.near !== VIEW.near) { this.camera.near = VIEW.near; this.camera.updateProjectionMatrix(); this.fresh = true; }
     const v = car ? VIEW.car : VIEW.foot;
     this.yaw -= a.lookX;
@@ -62,6 +63,17 @@ export class ChaseCamera {
     this.camera.getWorldDirection(this.look);
     const fov = v.fov + (car ? Math.min(6, Math.abs(car.speed) * 0.16) : 0);
     if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 7); this.camera.updateProjectionMatrix(); }
+  }
+
+  /** On foot, out of the walker's eyes. */
+  private eyes(dt: number, a: Actions, feet: THREE.Vector3) {
+    const S = VIEW.seat, c = this.camera;
+    this.yaw -= a.lookX; this.pitch = THREE.MathUtils.clamp(this.pitch + a.lookY, -1.3, 1.35);
+    if (c.near !== S.near || c.fov !== S.fov) { c.near = S.near; c.fov = S.fov; c.updateProjectionMatrix(); this.fresh = true; }
+    if (this.fresh) { this.smooth.copy(feet); this.fresh = false; }
+    this.smooth.x = feet.x; this.smooth.z = feet.z; this.smooth.y += (feet.y - this.smooth.y) * Math.min(1, dt * VIEW.pull);
+    c.position.copy(this.smooth); c.position.y += VIEW.eyes;
+    c.quaternion.setFromEuler(this.nod.set(-this.pitch, this.yaw, 0)); c.getWorldDirection(this.look);
   }
 
   /** The driver's own view: moves with the car, and the head turns as far as a neck can. */

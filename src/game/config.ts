@@ -17,6 +17,7 @@ export const CAR = {
   /** Springs: share of full bounce damped going in and coming out, metres a wheel can hang down, how much harder the stop is, metres of road over which a bump is evened out. */
   spring: { dampIn: 0.35, dampOut: 0.5, down: 0.12, stop: 9, soft: 0.8 },
   /** Metres of the centre of mass above the road, how much of its push the nose feels when braking, m/s² down in the air, share of a knock's spin that fades per second. */
+  /** Radians a car may lean before it is held; the hardest bend takes less. */ lean: 0.11,
   low: 0.5, dive: 0.8, fall: 19, calm: 3.2,
   /** Metres from the side of a car from which one can get in. */
   /** Metres per second below which somebody can walk up and open the door. */ stopped: 3, enter: 1.8,
@@ -34,6 +35,8 @@ export const CROWD = { near: 22, far: 62, scare: 9 };
 export const VIEW = {
   /** From the driver's seat: how far the head turns and nods, radians. */
   seat: { near: 0.08, fov: 62, yaw: 2.1, down: -0.75, up: 0.4 },
+  /** Metres from the ground to the eyes of somebody who walks. */
+  eyes: 1.64,
   foot: { fov: 50, distance: 3.9, height: 1.5, side: 0.32, pitch: 0.16 },
   /** White City's chase camera; length and height of the car are added to distance and height. */
   car: { fov: 52, distance: 4.1, height: 1.2, side: 0, pitch: 0.13 },

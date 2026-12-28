@@ -332,7 +332,8 @@ def car(src, ours, theirs, paint, wheels):
                     lining.add(f"{s}_inn", dark, pos - np.sign(pos[:, :1]) * [[0.045, 0, 0]], nor, None, tri[low])
     if not lining.j["nodes"]:
         lining.add("shell_inn", dark, np.array([[0, 0.3, 0], [0, 0.3, 0.01], [0.01, 0.3, 0]]), np.tile([0, 1.0, 0], (3, 1)), None, np.array([[0, 1, 2]]))
-    lining.save(f"public/cars/{ours}_in.glb")
+    for size in ("", "_s"):
+        lining.save(f"public/cars/{ours}_in{size}.glb")
     print(f"PASS {ours}: desktop {big[0]} in {big[1]:.2f} MB, phone {small[0]} in {small[1]:.2f} MB, door {e.get('hinge', {}).get('FL', '-')}, driver at {[round(x, 2) for x in e['eye']]}, roof {e['bb'][4]:.2f}")
 
 
