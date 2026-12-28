@@ -266,7 +266,8 @@ export class Car {
   /** How wide a front door stands, 0..1; side 1 is the driver's. */
   opened(side: number) { const v = this.swings.get(side > 0 ? 'FL' : 'FR')?.v ?? 0; return v * v * (3 - 2 * v); }
   hinge(side: number) { return this.look.full?.turnOf(side > 0 ? 'FL' : 'FR') ?? null; }
-  doorway(side: number) { return this.look.full?.box(side > 0 ? 'FL' : 'FR') ?? null; }
+  /** Null for a car without doors, too: you climb in. */
+  doorway(side: number) { return this.hinge(side) ? this.look.full!.box(side > 0 ? 'FL' : 'FR') : null; }
   /** -1..1, left is positive. */
   get steering() { return THREE.MathUtils.clamp(this.motion.steer / 0.55, -1, 1); }
 

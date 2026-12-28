@@ -39,6 +39,19 @@ export const SPECS = {
   truck_tip: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
   truck_bin: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
   truck_flat: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
+  // Racing and classic cars.
+  f40: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
+  aidoru: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
+  g3gtr: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
+  boxer: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
+  cavallo: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
+  gt4: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
+  kongei: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
+  milano: { mass: 1000, acc: 10, top: 48, grip: 7.2, size: 1 },
+  nsx: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
+  silber: { mass: 1000, acc: 10, top: 48, grip: 7.2, size: 1 },
+  spirit: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
+  zentek: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
 } satisfies Record<string, CarSpec>;
 export type CarKind = keyof typeof SPECS;
 
@@ -49,6 +62,7 @@ const OWN: Partial<Record<CarKind, number[]>> = { cop: [0xf4f6f8], copsuv: [0xf4
 const OFTEN: Record<CarKind, number> = {
   dcab: 9, mini: 9, micra: 15, c3: 15, leon: 16, prius: 5, tesla: 15, mkz: 15, ccc: 9, charger: 6, patrol: 11, pat0: 7, jeep: 4, sprinter: 9, t2: 3, amb: 2, fire: 2, etron: 11, tt: 6, a2: 10, gt: 10, impala: 3,
   cyber: 3, coupe: 7, mustang: 3, crown: 4, cop: 2, copsuv: 2, truck_box: 2, truck_tip: 2, truck_bin: 2, truck_flat: 2,
+  f40: 1, aidoru: 0, g3gtr: 0, boxer: 2, cavallo: 1, gt4: 1, kongei: 1, milano: 0, nsx: 2, silber: 0, spirit: 2, zentek: 0,
 };
 /** The same place always has the same car. a and b are 0..1. */
 export function pickCar(a: number, b: number, always?: CarKind): { kind: CarKind; color: number } {

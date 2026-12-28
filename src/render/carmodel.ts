@@ -73,6 +73,9 @@ export class CarModel {
       const far = o.name.startsWith('far_'), name = o.name.replace(/^far_/, ''), src = mesh.material as THREE.MeshStandardMaterial;
       if (detail === 'full' ? far : !far && gltf.scene.getObjectByName('far_' + name)) return;
       const textured = !!src.map;
+      // A picture that is the paint itself shines like paint.
+      const skin = textured && src.name === 'skin';
+      if (skin && !this.shiny.includes(src)) { src.envMap = envMap; this.shiny.push(src); }
       const mat = name.startsWith('body_paint') ? paint : name === 'glass_win' ? glass : name.startsWith('glass_x') ? lens : name.startsWith('body_lampx') ? lamps : textured ? src : src.metalness > 0.5 ? bright : plain;
       const g = bake(mesh, gltf.scene), c = mat === paint || textured ? WHITE : src.color.toArray();
       if (mat !== lamps) tint(g, c);
@@ -84,7 +87,7 @@ export class CarModel {
       const mesh = new THREE.Mesh(merge(list.map((q) => q.g)), mat);
       this.joined.push({ mesh, from: sorted(mesh.geometry, list.map((q) => q.part)) });
       // The cabin, lamps and trim lie inside the shadow of the body.
-      mesh.castShadow = mat === paint || mat === plain; mesh.receiveShadow = mat !== glass;
+      mesh.castShadow = mat === paint || mat === plain || mat.name === 'skin'; mesh.receiveShadow = mat !== glass;
       if (mat === glass) mesh.renderOrder = 1; if (mat === lens) mesh.renderOrder = 2;
       this.group.add(mesh);
     }

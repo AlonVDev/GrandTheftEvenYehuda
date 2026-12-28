@@ -11,13 +11,16 @@ from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import Polygon, box
 
+from racing import RACING
 from thin import thin
 
 CARLA = "a2 amb c3 ccc charger cop copsuv coupe crown cyber dcab etron fire gt impala jeep leon micra mini mkz mustang pat0 patrol prius sprinter t2 tesla tt"
 TRUCKS = "truck_box truck_tip truck_bin truck_flat"
-# our name (the same as in src/game/carspecs.ts): White City's file. Its 12 racing cars stay out while makers' logos are in their pictures.
+# our name (the same as in src/game/carspecs.ts): White City's file. Its 12 racing cars are made by racing.py.
 CARS = {**{k: "car_c_" + k for k in CARLA.split()}, **{k: k for k in TRUCKS.split()}}
 FAR = "far_"
+# Where the player's car stands, as in src/main.ts.
+START = (810.7, 274.1)
 
 
 def read(path):
@@ -143,7 +146,7 @@ def inner(src, out):
 
 def one_of_each():
     """Every kind of car once, in the car parks by the Karaso centre (traced in data/fixes/streets.json): two rows facing each other
-    south of it, and the long ones along the edge of the one to the west. A place with a name is always taken by that kind."""
+    south of it, the long ones along the edge of the one to the west. A place with a name is always taken by that kind."""
     lots = {s["name"]: Polygon(s["road"]) for s in json.load(open("data/fixes/streets.json"))["streets"]}
     south, west = lots["The car park south of the Karaso centre"], lots["West of the Karaso centre"]
     long = ["fire", *TRUCKS.split()]
@@ -171,6 +174,10 @@ def spots():
     """Places at the kerb where White City parks cars: x, y and the heading of a car that has the kerb on its right."""
     bays = json.load(open("data/in/wc/street_items.json"))["bays"]
     all_ = [[round(x, 2), round(y, 2), round(math.atan2(y - ky, x - kx), 3)] for x, y, kx, ky, *_ in bays]
+    # The racing cars stand at the kerb, one in every second place counted from where the player starts.
+    near = sorted(all_, key=lambda s: math.dist(s[:2], START))
+    for place, k in zip(near[::2], RACING):
+        place.append(k)
     all_ += one_of_each()
     json.dump(all_, open("public/cars/spots.json", "w"), separators=(",", ":"))
     print(f"PASS cars/spots.json {len(all_)} places")
