@@ -30,7 +30,7 @@ export async function loadExtras(assets: Assets, field: PropField, q: Quality, c
     field.define(name, used.map(([l, mesh], i): Level[] => [{
       geometry: bake(mesh), material: kind === 'bush' ? body : name === 'coat_any' ? any : kind === 'coat' || kind === 'plant' ? leaf : solid,
       to: i === used.length - 1 ? reach : reach * steps[l], shadow: kind === 'pole' || (!q.phone && (kind === 'bush' || kind === 'plant') && !(q.joined && FLAT_BEDS.test(name))),
-    }]));
+    }]), kind === 'bush' || name === 'coat_any' ? undefined : kind === 'coat' || kind === 'plant' ? 'plants' : 'parts');
   }
 }
 
@@ -56,6 +56,9 @@ const READ_ROW = /* glsl */ `
 int row = 0;
 #ifdef USE_INSTANCING_COLOR
 row = int(instanceColor.r+.5);
+#endif
+#ifdef USE_BATCHING_COLOR
+row = int(getBatchingColor(getIndirectIndex(gl_DrawID)).r+.5);
 #endif
 vLeaf = texelFetch(tRow, ivec2(0,row), 0); vFlower = texelFetch(tRow, ivec2(1,row), 0); vColor = vec4(1.);
 `;

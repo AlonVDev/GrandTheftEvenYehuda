@@ -96,3 +96,12 @@ test('the leaves of a bush stay on their side of a garden wall', () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test('speed bumps lie across the road and guard rails follow the land', () => {
+  let bumps = 0, rails = 0;
+  for (const { f, t } of tiles) {
+    for (const [, , dx, dy, ax, ay, bx, by] of t.bumps) { const w = Math.hypot(bx - ax, by - ay); bumps++; assert.ok(w > 2.5 && w < 13 && Math.abs(((bx - ax) * dx + (by - ay) * dy) / w) < 0.5, `${f} bump ${w} m wide`); }
+    for (const [, , , , , slope] of t.props.guard_rail ?? []) { rails++; assert.ok(Math.abs(slope) < 0.35, `${f} rail slope ${slope}`); }
+  }
+  assert.ok(bumps > 200 && rails > 200, `${bumps} bumps, ${rails} rails`);
+});

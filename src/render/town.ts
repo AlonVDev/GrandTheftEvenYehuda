@@ -26,6 +26,8 @@ const SMALL = new Set<Surface>(['glass', 'shop', 'paint', 'shutter', 'hedge', 'p
 /** Of these the shadow of a whole tile is one sheet when draws are joined. */
 const SHEETED = new Set<Surface>(['glass', 'shop', 'shutter', 'plaster', 'stone']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
+/** Kinds that stand in rows are drawn by kind; everything else together in one call. */
+const ROWS = /^(ey_fen3_|guard_rail|hoop_rail|lamp_|palm_|ey_cypress|bus_stop|solar_heater)/;
 
 /** Metres from which road cracks and street-name boards are drawn. */
 const CRACKS = 40, NAMES = 60;
@@ -36,6 +38,7 @@ export class Town {
   readonly field: PropField;
   readonly surfaces: Surfaces;
   private readonly tiles = new Map<string, View>();
+  private readonly together = new Map<string, THREE.Material>();
   private shapes = new Map<string, Level[][]>();
   private furniture: Furniture | null = null;
   private cards!: TreeCards;
@@ -79,14 +82,22 @@ export class Town {
       // Joined draws: two versions are enough where nobody sees the third.
       const two = wall || fence || /^(solar_heater|lamp_|hoop_)/.test(name);
       const share = /^palm/.test(name) ? [0.16, 0.8, 1] : [0.16, 0.42, 1], all = list.sort((a, b) => a[0] - b[0]), used = this.q.phone && /^door_/.test(name) ? all.slice(-1) : this.q.joined && two && all.length > 2 ? all.filter((_, i) => i !== 1) : all;
+      const few = ROWS.test(name) ? undefined : wall ? 'kits' : 'street', shared = own[name] ?? (few ? this.few(few, base) : base);
       const extra = name === 'bus_stop' ? stopPictures(this.q.phone) : null;
       this.field.define(name, used.map(([l, mesh], i): Level[] => {
         const g = bake(mesh);
         if (!g.hasAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(g.getAttribute('position').count * 3).fill(255), 3, true));
         const to = i === used.length - 1 ? reach : reach * (this.q.joined && two ? 0.3 : share[l]);
-        return [{ geometry: g, material: own[name] ?? base, to, shadow: !wall && !FLOOR.test(name) && !(fence && this.q.phone) }, ...(extra ? [{ ...extra, to, shadow: false }] : [])];
-      }));
+        return [{ geometry: g, material: shared, to, shadow: !wall && !FLOOR.test(name) && !(fence && this.q.phone) }, ...(extra ? [{ ...extra, to, shadow: false }] : [])];
+      }), few);
     }
+  }
+
+  /** Models drawn together have a material of their own: switching one between both ways of drawing costs time in every frame. */
+  private few(family: string, base: THREE.Material): THREE.Material {
+    let m = this.together.get(family);
+    if (!m) this.together.set(family, (m = base.clone()));
+    return m;
   }
 
   async landmark(): Promise<{ pos: Float32Array; idx: Uint32Array }> {
