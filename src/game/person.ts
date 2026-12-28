@@ -13,6 +13,8 @@ export class Person {
   readonly model: THREE.Object3D;
   /** Something else moves the body now: getting into a car, or sitting in one. */
   busy = false;
+  /** Out of one's own eyes the body turns with the look, not with the way; null from outside. */
+  facing: number | null = null;
   /** Feet, Three.js frame, smoothed between physics steps. */
   readonly position = new THREE.Vector3();
   heading: number;
@@ -84,7 +86,7 @@ export class Person {
     this.speed = Math.hypot(m.x, m.z) / dt;
     this.from.copy(this.to);
     this.to.set(t.x + m.x, t.y + m.y - WALK.height / 2, t.z + m.z);
-    if (Math.hypot(this.v.x, this.v.z) > 0.25) {
+    if (this.facing === null && Math.hypot(this.v.x, this.v.z) > 0.25) {
       const d = Math.atan2(this.v.x, this.v.z) - this.heading;
       this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * WALK.turn);
     }
@@ -97,7 +99,8 @@ export class Person {
     if (this.busy) return;
     this.position.lerpVectors(this.from, this.to, alpha);
     this.model.position.copy(this.position);
+    if (this.facing !== null) { const d = this.facing - this.heading; this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14); }
     this.model.rotation.y = this.heading;
-    this.figure.walk(dt, this.speed);
+    this.figure.walk(dt, this.speed, this.facing !== null && this.v.x * Math.sin(this.heading) + this.v.z * Math.cos(this.heading) < -0.3);
   }
 }

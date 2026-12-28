@@ -5,6 +5,7 @@ import { type Assets, bake } from './assets.ts';
 import type { Level, PropField } from './propfield.ts';
 import type { Quality } from './quality.ts';
 import { THROUGH_LEAVES } from './trees.ts';
+import { SWAY, lit } from './lit.ts';
 
 /** Cells of the plant picture side by side. */
 const CELLS = 4;
@@ -85,6 +86,7 @@ const TONE = 'color.rgb*color.rgb*6.';
 function bodyMaterial(picture: THREE.Texture, rows: THREE.Texture): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.8 });
   m.onBeforeCompile = (s) => {
+    lit(s);
     s.uniforms.tRow = { value: rows }; s.uniforms.tPlant = { value: picture };
     const more = 'varying vec3 vPlace, vFace, vTone; varying float vUp;\n';
     s.vertexShader = ROW + more + s.vertexShader.replace('#include <color_vertex>', READ_ROW + `vTone = ${TONE};`).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -104,18 +106,28 @@ function bodyMaterial(picture: THREE.Texture, rows: THREE.Texture): THREE.MeshSt
   return m;
 }
 
+const PLANT_SWAY = `
+#ifdef USE_INSTANCING
+transformed += sway(position, instanceMatrix[3].xyz, clamp(position.y,0.,3.)*1.6);
+#endif
+#ifdef USE_BATCHING
+transformed += sway(position, batchingMatrix[3].xyz, clamp(position.y,0.,3.)*1.6);
+#endif`;
+
 /** Leaf shoots and flowers from the plant picture (`any`: one shape for all kinds, which finds its leaves through the row); thick leaves, stems and pots carry their own colour. */
 function plantMaterial(picture: THREE.Texture, rows: THREE.Texture, phone: boolean, any: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: picture, vertexColors: true, roughness: 0.76, envMapIntensity: 0.8, side: THREE.DoubleSide, alphaTest: 0.45 });
   m.alphaToCoverage = !phone;
   m.onBeforeCompile = (s) => {
+    lit(s);
     s.uniforms.tRow = { value: rows }; s.uniforms.tPlant = { value: picture };
     const more = 'varying vec3 vTone; varying float vPetal, vSkin;\n';
     s.vertexShader = ROW + more + s.vertexShader.replace('#include <color_vertex>', READ_ROW + /* glsl */ `
       vTone = ${TONE}; float petal = color.a*2.; vPetal = step(.5,petal); vSkin = step(.75,uv.x)*step(uv.y,.25);
       ${any ? `vSkin = 0.; vec4 r = texelFetch(tRow, ivec2(2,row), 0); vMapUv = petal > .5 ? mix(r.xy,r.zw,uv) : vec2((mod(vLeaf.w,4.)+uv.x)*.25, 1.-(floor(vLeaf.w*.25)+uv.y)*.25);` : ''}`)
       // Flowers whose turn has not come are folded away.
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(petal > .5 && fract(petal) > vFlower.w) transformed = vec3(0.,-.4,0.);');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(petal > .5 && fract(petal) > vFlower.w) transformed = vec3(0.,-.4,0.);\n' + PLANT_SWAY);
+    s.vertexShader = SWAY + s.vertexShader;
     s.fragmentShader = ROW + more + s.fragmentShader
       .replace('#include <map_fragment>', /* glsl */ `{
         vec4 t = texture2D(tPlant, vMapUv); vec3 c = t.rgb*vLeaf.rgb; if(vSkin < .5) c = leafy(c);

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Surface } from '../world/build/mesh.ts';
 import type { Assets } from './assets.ts';
+import { HOMES, lit } from './lit.ts';
 
 type Uniforms = Record<string, THREE.IUniform>;
 
@@ -151,7 +152,8 @@ export class Surfaces {
     // Its picture comes after the start.
     this.material.crack = new THREE.MeshStandardMaterial({ roughness: 0.92, transparent: true, depthWrite: false, visible: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.material.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.25, envMapIntensity: 1.25 });
-    this.material.shop = new THREE.MeshStandardMaterial({ map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, emissiveIntensity: 0.28, roughness: 0.08, envMapIntensity: 0.8 });
+    inside(this.material.glass, 'glass', 'totalEmissiveRadiance += homes(vColor.a);');
+    this.material.shop = new THREE.MeshStandardMaterial({ map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, roughness: 0.08, envMapIntensity: 0.8 }); shopLight(this.material.shop);
   }
 
   /** Copy one tile's ground kinds (which carry a border of one cell) into the shared picture. */
@@ -164,6 +166,14 @@ export class Surfaces {
     this.cover.needsUpdate = true;
   }
 }
+
+/** Light from behind a pane. */
+function inside(m: THREE.MeshStandardMaterial, name: string, glow: string) {
+  m.onBeforeCompile = (s) => { lit(s); s.fragmentShader = HOMES + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + glow); };
+  m.customProgramCacheKey = () => 'inside ' + name;
+}
+/** The rooms of shops are lit all day, and shine in the evening. */
+export const shopLight = (m: THREE.MeshStandardMaterial) => inside(m, 'shop', 'totalEmissiveRadiance *= uHomes.z;');
 
 function palette(): THREE.DataTexture {
   const data = new Float32Array(9 * PAVING.length * 4), c = new THREE.Color();
@@ -183,6 +193,7 @@ function surface(name: string, body: string, roughness: number, uniforms: Unifor
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => `uniform sampler2D ${k};`).join('\n');
   m.onBeforeCompile = (s) => {
+    lit(s);
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = 'varying vec3 vPlace; varying vec3 vFace;\n' + s.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vPlace = (modelMatrix*vec4(transformed,1.)).xyz; vFace = normalize(mat3(modelMatrix)*objectNormal);`);

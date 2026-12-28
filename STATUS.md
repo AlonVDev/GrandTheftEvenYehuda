@@ -19,6 +19,9 @@ Updated 2026-12-28.
   A tapped square offers Google's Street View of the place. New photos
   are added after each night's download, houses first. Alon will make the
   repository private once the running work is finished.
+- The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
+  Clouds drift, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
+  shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body. Lamps throw no shadows.
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.

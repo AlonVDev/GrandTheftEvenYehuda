@@ -142,7 +142,7 @@ const streets = async () => {
   const tail = at.clone().set(0, 0, c.shape.bb[2] - 0.45).applyQuaternion(c.turn).add(c.position); t.me.place(tail.x, t.world.ground(tail.x, 200, tail.z, 300) + 0.05, tail.z); t.frame(1 / 60, {});
   for (let i = 0; i < 400 && !c.dressed.full; i++) { t.frame(1 / 60, {}); await wait(10); }
   out.lid = c.partAt(t.me.position); t.frame(1 / 60, { open: true }); t.frame(1 / 60, {}); out.lifted = c.standsOpen('boot');
-  t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eyes = t.camera.position.y - t.me.position.y; out.unseen = !t.me.model.visible; t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
+  t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eyes = t.camera.position.y - t.me.position.y; out.body = t.me.model.visible; t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
   // A car without doors from 1936: its full model has to be there, or nothing shows whether you can climb in.
   c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); const o = t.garage.make('milano', 0xffffff, at.clone(), h); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z);
   for (let i = 0; i < 400 && !o.dressed.full; i++) { t.frame(1 / 60, {}); await wait(10); }
@@ -152,6 +152,18 @@ const streets = async () => {
   const { fleet, fine } = t.garage.kit, spot = [...t.garage.parked.values?.() ?? t.garage.parked][0];
   if (spot) { const see = (d) => { t.me.place(spot.at.x + d, spot.at.y + 1, spot.at.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, {}); return fleet.is[spot.id].level; }; out.near = see(8); out.far = see(fine.reach + 45); out.top = fine.files.length - 1; }
   t.renderer.render = real;
+  return out;
+};
+
+// The day: by day it is bright, in the evening dark with lamps and windows lit; leaves fall, and later goes to another hour.
+const daylight = () => {
+  const t = window.__test, out = {}, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = 64; c.height = 36;
+  // The middle of the picture, below the sky, as light 0 to 255.
+  const see = () => { t.frame(1 / 60, {}); g.drawImage(t.renderer.domElement, 0, 0, 64, 36); const d = g.getImageData(12, 19, 40, 12).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length * 0.75); };
+  const real = t.renderer.render, go = (n, a = {}) => { t.renderer.render = () => {}; for (let i = 0; i < n; i++) t.frame(1 / 60, a); t.renderer.render = real; }, lamps = t.scene.getObjectByName('lamps');
+  go(400); out.leaves = t.scene.getObjectByName('falling leaves').count; out.day = see(); out.off = lamps.visible;
+  t.clock.hour = 20.5; see(); out.night = see(); out.lamps = lamps.visible ? lamps.geometry.drawRange.count : 0;
+  go(1, { later: true }); go(400); out.hour = t.clock.hour; t.clock.hour = 9.5; see(); out.again = see();
   return out;
 };
 
@@ -213,15 +225,16 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), life = await page.evaluate(streets);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), life = await page.evaluate(streets), sky = await page.evaluate(daylight);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['others drive and walk', life.cars > 1 && life.people > 1 && life.went > 25, JSON.stringify(life)], ['a car is stolen, its driver thrown out', life.stolen && life.thrown, JSON.stringify(life)], ['a crash dents the car', life.dents > 0 && life.deep > 0.1 && life.health < 1, JSON.stringify(life)],
-      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.unseen, life.eyes], ['a lamp falls', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, life.open], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
+      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp falls', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, life.open], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
+      ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);

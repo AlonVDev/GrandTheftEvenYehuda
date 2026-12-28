@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Batch } from './batch.ts';
 import { ITEM } from '../world/build/mesh.ts';
+import { MOVING } from './lit.ts';
 
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Simpler shape that throws the shadow instead of this one. */ thrower?: THREE.BufferGeometry; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
 interface Model { name: string; /** Drawn together with other models, level k as shape `ids[k]`. */ batch: Batch | null; ids: number[]; levels: Level[][]; /** One shape per part that throws the shadow of every level: a draw per part and not per level. */ cast: Level[]; caster: THREE.InstancedMesh[]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
@@ -144,6 +145,7 @@ export class PropField {
     const mesh = new THREE.InstancedMesh(geometry, p.material, size);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    const moving = MOVING.get(p.material); if (moving) mesh.customDepthMaterial = moving;
     mesh.name = m.name; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.userData.tint = p.tint;
     this.scene.add(mesh);
     return mesh;
@@ -175,7 +177,7 @@ export class PropField {
       mesh.castShadow = p.shadow && !p.thrower;
       if (p.shadow && p.thrower) {
         const t = new THREE.InstancedMesh(p.thrower, p.material, 0);
-        t.instanceMatrix = mesh.instanceMatrix; t.name = m.name; t.frustumCulled = false; t.castShadow = true;
+        t.instanceMatrix = mesh.instanceMatrix; t.name = m.name; t.frustumCulled = false; t.castShadow = true; t.customDepthMaterial = mesh.customDepthMaterial;
         t.onBeforeShadow = () => { t.count = m.near[k]; }; t.onAfterShadow = () => { t.count = 0; };
         m.throwers[k].push(t); this.scene.add(t);
       } else if (p.shadow) { mesh.onBeforeShadow = () => { mesh.count = m.near[k]; }; mesh.onAfterShadow = () => { mesh.count = m.count[k]; }; }

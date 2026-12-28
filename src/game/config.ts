@@ -37,6 +37,8 @@ export const VIEW = {
   seat: { near: 0.08, fov: 62, yaw: 2.1, down: -0.75, up: 0.4 },
   /** Metres from the ground to the eyes of somebody who walks. */
   eyes: 1.64,
+  /** Metres that the eyes are in front of the middle of the body, standing, and how much more at a run, when it leans forward. */
+  ahead: [0.15, 0.16],
   foot: { fov: 50, distance: 3.9, height: 1.5, side: 0.32, pitch: 0.16 },
   /** White City's chase camera; length and height of the car are added to distance and height. */
   car: { fov: 52, distance: 4.1, height: 1.2, side: 0, pitch: 0.13 },

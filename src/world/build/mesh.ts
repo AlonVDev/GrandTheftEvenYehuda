@@ -38,6 +38,9 @@ export function normalOf(a: V3, b: V3, c: V3): V3 {
   return [x / l, y / l, z / l];
 }
 
+/** A number for each window pane, 0 to 1: it decides behind which there is light in the evening. */
+const pane = (p: V3) => { const v = Math.sin(p[0] * 12.9898 + p[1] * 78.233 + p[2] * 37.719) * 43758.5453; return 0.002 + 0.996 * (v - Math.floor(v)); };
+
 export class Part {
   pos: number[] = [];
   nrm: number[] = [];
@@ -74,9 +77,9 @@ export class Meshes {
 
   /** A flat convex polygon, counter-clockwise when seen from its front. */
   face(s: Surface, pts: readonly V3[], color: RGB, normal?: V3) {
-    const part = this.part(s), n = normal ?? normalOf(pts[0], pts[1], pts[2]);
+    const part = this.part(s), n = normal ?? normalOf(pts[0], pts[1], pts[2]), own = s === 'glass' ? pane(pts[0]) : 0;
     const first = part.pos.length / 3;
-    for (const p of pts) part.vertex(p, n, color, (p[2] - this.foot) / 4);
+    for (const p of pts) part.vertex(p, n, color, own || (p[2] - this.foot) / 4);
     for (let i = 1; i < pts.length - 1; i++) part.idx.push(first, first + i, first + i + 1);
   }
 

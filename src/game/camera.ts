@@ -3,7 +3,7 @@ import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import type { Actions } from '../input/input.ts';
 import type { Physics } from '../world/physics.ts';
-import { VIEW } from './config.ts';
+import { VIEW, WALK } from './config.ts';
 
 export interface Chased { heading: number; speed: number; velocity: THREE.Vector3; size: { long: number; high: number }; position: THREE.Vector3; turn: THREE.Quaternion; shape: { eye: readonly number[]; bb: readonly number[] } }
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -27,6 +27,9 @@ export class ChaseCamera {
   private faced = 0;
   /** Out of one's own eyes, at the wheel and on foot; how far the head is turned and bowed. */
   inside = false;
+  /** Speed of the walker, and how far the eyes are ahead of the feet for it. */
+  pace = 0;
+  private bent = VIEW.ahead[0];
   private neck = { yaw: 0, pitch: 0 };
   private readonly spin = new THREE.Quaternion();
   private readonly nod = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -72,7 +75,9 @@ export class ChaseCamera {
     if (c.near !== S.near || c.fov !== S.fov) { c.near = S.near; c.fov = S.fov; c.updateProjectionMatrix(); this.fresh = true; }
     if (this.fresh) { this.smooth.copy(feet); this.fresh = false; }
     this.smooth.x = feet.x; this.smooth.z = feet.z; this.smooth.y += (feet.y - this.smooth.y) * Math.min(1, dt * VIEW.pull);
-    c.position.copy(this.smooth); c.position.y += VIEW.eyes;
+    c.position.copy(this.smooth); c.position.y += VIEW.eyes; 
+    this.bent += (VIEW.ahead[0] + VIEW.ahead[1] * Math.min(1, this.pace / WALK.run) - this.bent) * Math.min(1, dt * 6);
+    c.position.x -= Math.sin(this.yaw) * this.bent; c.position.z -= Math.cos(this.yaw) * this.bent;
     c.quaternion.setFromEuler(this.nod.set(-this.pitch, this.yaw, 0)); c.getWorldDirection(this.look);
   }
 

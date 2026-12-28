@@ -8,6 +8,7 @@ import type { Loaded } from './far.ts';
 import type { Level } from './propfield.ts';
 import type { Quality } from './quality.ts';
 import { LIGHT } from './light.ts';
+import { MOVING, SWAY, lit } from './lit.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
 const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347' };
@@ -24,11 +25,25 @@ export const THROUGH_LEAVES = `#include <lights_fragment_end>
         { float back = max(dot(-normal, directionalLights[0].direction), 0.); reflectedLight.directDiffuse += back*.32*directionalLights[0].color*diffuseColor.rgb*vec3(1.1,1.15,.55)*RECIPROCAL_PI; }
         #endif`;
 
+/** Crowns lean and their leaves shake; the shadow does the same. */
+const LEAF_SWAY = `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  transformed += sway(position, instanceMatrix[3].xyz, max(position.y,0.));
+#endif`;
+export function leafShadow(leaf: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ map: leaf.map, alphaTest: leaf.alphaTest, side: leaf.side });
+  m.onBeforeCompile = (s) => { lit(s); s.vertexShader = SWAY + s.vertexShader.replace('#include <begin_vertex>', LEAF_SWAY); };
+  m.customProgramCacheKey = () => 'leaf shadow';
+  return m;
+}
+
 export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map: a.tex.leaves, normalMap: a.q.phone ? null : a.tex.leaves_n, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78, envMapIntensity: 0.85 });
   a.tex.leaves.wrapS = a.tex.leaves.wrapT = THREE.ClampToEdgeWrapping;
   m.alphaToCoverage = !a.q.phone;
   m.onBeforeCompile = (s) => {
+    lit(s);
+    s.vertexShader = SWAY + s.vertexShader.replace('#include <begin_vertex>', LEAF_SWAY);
     s.fragmentShader = s.fragmentShader
       // Mute the scanned green, then let the tree's own colour decide.
       .replace('#include <map_fragment>', `#include <map_fragment>
@@ -40,6 +55,7 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
       .replace('#include <lights_fragment_end>', THROUGH_LEAVES);
   };
   m.customProgramCacheKey = () => 'leaf';
+  MOVING.set(m, leafShadow(m));
   return m;
 }
 
@@ -110,7 +126,7 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   target.texture.anisotropy = 4;
   const fog = scene.fog as THREE.Fog;
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...border.uniforms, inside: { value: 0 }, map: { value: target.texture }, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
+    uniforms: { ...border.uniforms, inside: { value: 0 }, map: { value: target.texture }, tint: LIGHT.tint, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
     // Each instance is an upright card that turns to the camera and shows the photograph taken from that side.
     vertexShader: MISTY + /* glsl */ `
       uniform float inside; attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from; uniform sampler2D tLoaded; uniform vec4 uArea;
@@ -125,8 +141,8 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         bool model = textureLod(tLoaded,(vec2(place.x,-place.z)-uArea.xy)*uArea.zw,0.).r > .5;
         vIn = model ? (distance(cameraPosition,place.xyz)-from+${FADE + 2}.)/${FADE}. : 1.; if(vIn <= 0. || (inside > .5 && outside(place.xz) > 0.)) gl_Position = vec4(2.,2.,2.,1.); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform vec3 fogColor; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn;
-      void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38 || vIn < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; c.rgb = c.rgb/c.a*vTone.rgb;
+      uniform sampler2D map; uniform vec3 fogColor, tint; uniform float fogNear, fogFar; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn;
+      void main(){ vec4 c = texture2D(map,vUv); if(c.a < .38 || vIn < fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; c.rgb = c.rgb/c.a*vTone.rgb*tint;
         gl_FragColor = vec4(mix(c.rgb,fogColor,smoothstep(fogNear,fogFar,vDist)),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
