@@ -174,7 +174,7 @@ def apply():
     sure = [q for q in rows if q["score"] and not known(q["at"], "wrong") and (q["verdict"] != "new" or known(q["at"], "right"))]
     waiting = sum(q["verdict"] == "new" and not known(q["at"], "wrong") and not known(q["at"], "right") for q in rows)
     marks = read(pc.ROOT / "data" / "in" / "wc" / "marks.json")["crossings"]
-    gone = [m[:2] for m in marks if pc.PHOTO.has([m[:2]]) and not hidden(m) and not any(math.dist(m[:2], p) < NEAR for p in eye["keep"])]
+    gone = [m[:2] for m in marks if m[:2] in eye["gone"] or pc.PHOTO.has([m[:2]]) and not hidden(m) and not any(math.dist(m[:2], p) < NEAR for p in eye["keep"])]
     note = "Crossings from the aerial photo (tools/photo_read.py apply, after a look by eye). seen: [x, y, direction across the road, length]. gone: White City's marks that the photo rules out or shows better."
     body = ",\n".join(f' "{k}": {json.dumps(v)}' for k, v in (("note", note), ("seen", sorted([*q["at"], q["turn"], q["length"]] for q in sure)), ("gone", gone)))
     FIXES.write_text("{\n" + body + "\n}\n", encoding="utf-8")
