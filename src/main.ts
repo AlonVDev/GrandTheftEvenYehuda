@@ -4,6 +4,7 @@ import playArea from '../data/in/gey/playarea.json';
 import { Car } from './game/car.ts';
 import { ChaseCamera } from './game/camera.ts';
 import { CAR, VIEW } from './game/config.ts';
+import { Travel } from './game/travel.ts';
 import { Person } from './game/person.ts';
 import { type Actions, Input, NO_ACTIONS } from './input/input.ts';
 import { Assets } from './render/assets.ts';
@@ -15,7 +16,9 @@ import { LIGHT } from './render/light.ts';
 import { Sky, patchSunShadows } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
 import { Town } from './render/town.ts';
+import { TownModel3D } from './render/townmodel.ts';
 import type { XY } from './world/geom.ts';
+import { Heights } from './world/heights.ts';
 import { Tiles } from './world/load.ts';
 import { Physics, STEP } from './world/physics.ts';
 import { loadPlan } from './world/plan.ts';
@@ -56,7 +59,7 @@ async function start() {
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
   const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
-  const far = town.far(await distant, picture);
+  const built = await distant, far = town.far(built, picture), land = new Heights(built.land, index, q.town.land);
   physics.mesh(solid.pos, solid.idx);
   while (!tiles.complete) { tiles.step(); await new Promise((r) => setTimeout(r, 0)); }
   physics.world.step();
@@ -69,6 +72,7 @@ async function start() {
   scene.add(ride.model.group);
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
+  const travel = new Travel(physics, world, tiles, land, me, ride);
 
   let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0;
   const governor = new Governor(q, () => resize());
@@ -76,7 +80,7 @@ async function start() {
   addEventListener('resize', resize); resize();
   input.onDevice = (d) => hud.setDevice(d); hud.setDevice(input.device);
   canvas.addEventListener('click', () => { if (playing) input.lock(); });
-  hud.onPlay = () => { playing = true; hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p), (e) => console.error(e)); };
+  hud.onPlay = () => { playing = true; hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); };
   const player: Player = { x: 0, y: 0, heading: 0, yaw: 0, driving: false, car: [0, 0] };
   const where = () => {
     const at = ride.driven ? ride.position : me.position;
@@ -84,37 +88,25 @@ async function start() {
     return player;
   };
   hud.onMap = () => { document.exitPointerLock?.(); hud.map.show(where()); };
-  hud.map.onClose = () => input.lock();
+  hud.map.onClose = () => { model.leave(); view.jump(); left = 0; tiles.around(where().x, -player.y); input.lock(); };
+  hud.map.onTravel = (x, y) => travel.go(x, y);
+  hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
   const swap = () => {
     if (ride.driven) {
       const out = ride.exit(); ride.driven = false; me.setPresent(true); me.place(out.x, out.y, out.z, ride.heading);
-    } else if (near) { ride.driven = true; me.setPresent(false); }
+    } else if (near && !me.flying) { ride.driven = true; me.setPresent(false); }
   };
 
-  /** Advance the game by dt seconds and draw it. */
-  const frame = (dt: number, forced?: Partial<Actions>) => {
-    const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
-    jump ||= a.jump;
-    if (a.use) swap();
-    if (a.map) hud.onMap();
-    left = Math.min(left + dt, 0.1);
-    while (left >= STEP) {
-      left -= STEP;
-      if (!ride.driven) { me.step(STEP, { ...a, jump }, view.yaw); jump = false; }
-      ride.step(STEP, ride.driven ? a : null);
-      physics.world.step();
-      ride.read();
-    }
-    const alpha = left / STEP;
-    if (!ride.driven) me.draw(dt, alpha);
-    ride.draw(alpha);
-    const at = ride.driven ? ride.position : me.position;
-    near = !ride.driven && me.position.distanceTo(ride.position) < CAR.enter;
-    view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null);
-    if (++tick % 20 === 0) tiles.around(at.x, -at.z);
-    tiles.step();
-    test.pose?.(camera, view.look);
+  /** Debug mode: take off, out of the car if need be, or land. */
+  const fly = () => {
+    if (me.flying) { const p = me.position; me.setFlying(false); travel.go(p.x, p.z, p.y); return; }
+    if (ride.driven) swap();
+    me.setFlying(true);
+  };
+
+  /** Draws the game's world as the camera stands. `at` is where the action is. */
+  const show = (at: THREE.Vector3, dt: number) => {
     camera.updateMatrixWorld();
     sky.follow(camera, view.look);
     town.update(camera, view.look, dt);
@@ -124,17 +116,56 @@ async function start() {
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
     if (post) post.render(scene, camera); else renderer.render(scene, camera);
-    hud.where(where());
-    hud.update(ride.driven, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
   };
-  const test = installTest({ renderer, scene, camera, me, ride, view, world, town, tiles, frame, play: () => hud.onPlay() });
+  const model = new TownModel3D({
+    renderer, camera, far, built, index, quality: q, landmark: town.centre, land,
+    world: (at) => { tiles.around(at.x, -at.z); tiles.step(); camera.getWorldDirection(view.look); show(at, 0); return !tiles.complete; },
+  });
+
+  /** Advance the game by dt seconds and draw it. */
+  const frame = (dt: number, forced?: Partial<Actions>) => {
+    const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
+    jump ||= a.jump;
+    if (a.use) swap();
+    if (a.map) hud.onMap();
+    if (a.fly && hud.settings.get('debug') && !travel.busy) fly();
+    if (travel.step()) view.jump();
+    hud.travelling(travel.busy);
+    // Nobody moves while the ground under them is still loading.
+    const here = ride.driven ? ride.position : me.position, still = travel.busy || (!me.flying && !tiles.under(here.x, -here.z));
+    ride.hold(!tiles.under(ride.position.x, -ride.position.z));
+    left = Math.min(left + dt, 0.1);
+    while (left >= STEP) {
+      left -= STEP;
+      if (still) continue;
+      if (me.flying) me.fly(STEP, a, view.yaw, view.pitch, land.at(me.position.x, me.position.z));
+      else if (!ride.driven) { me.step(STEP, { ...a, jump }, view.yaw); jump = false; }
+      ride.step(STEP, ride.driven ? a : null);
+      physics.world.step();
+      ride.read();
+    }
+    const alpha = left / STEP;
+    if (!ride.driven) me.draw(dt, alpha);
+    ride.draw(alpha);
+    const at = ride.driven ? ride.position : me.position;
+    near = !ride.driven && me.position.distanceTo(ride.position) < CAR.enter;
+    view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying);
+    if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
+    tiles.step();
+    test.pose?.(camera, view.look);
+    show(at, dt);
+    hud.where(where());
+    model.showMini();
+    hud.update(ride.driven, me.flying, near, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+  };
+  const test = installTest({ renderer, scene, camera, me, ride, view, world, town, tiles, hud, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
     if (test.paused) return;
     if (hud.map.open) {
       const a = input.read(ms / 1000, false);
-      if (a.map) hud.map.close(); else hud.map.steer(Math.min(ms / 1000, 0.1), a.moveX, a.moveY, -Math.sign(a.lookY));
+      if (a.map) hud.map.close(); else { hud.map.steer(Math.min(ms / 1000, 0.1), a.moveX, a.moveY, Math.sign(a.lookX), -Math.sign(a.lookY)); if (a.jump) hud.map.accept(); }
       return;
     }
     if (playing) { hud.frame(ms); governor.frame(ms); }

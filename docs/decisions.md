@@ -29,6 +29,8 @@ One line each. Replace a line when it changes; git keeps the history.
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's
   style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
+- Both maps can be 3D or flat, with a switch for each on the big map; 3D is the start value. A debug switch
+  there, off at first, allows flying and teleporting; the border holds in debug mode too (Alon, 2026-12-28).
 - Private interiors are not in the first version (Alon, 2026-12-26).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
 - Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple

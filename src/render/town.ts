@@ -30,10 +30,12 @@ const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manho
 /** Kinds that stand in rows are drawn by kind; everything else together in one call. */
 const ROWS = /^(ey_fen3_|guard_rail|hoop_rail|lamp_|palm_|ey_cypress|bus_stop|solar_heater)/;
 
+/** Seen from higher up, wires are only black scratches over the streets. */
+const WIRES = 90;
 /** Metres from which road cracks and street-name boards are drawn. */
 const CRACKS = 40, NAMES = 60, PLATES = 25;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; own: { dispose(): void }[]; x0: number; y0: number }
+interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; x0: number; y0: number }
 
 export class Town {
   readonly field: PropField;
@@ -42,6 +44,8 @@ export class Town {
   private readonly together = new Map<string, THREE.Material>();
   private shapes = new Map<string, Level[][]>();
   private furniture: Furniture | null = null;
+  /** The Karaso centre, once landmark() is done. */
+  centre = new THREE.Object3D();
   private cards!: TreeCards;
   readonly loaded: Loaded;
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
@@ -114,7 +118,7 @@ export class Town {
     g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const kind = m.name.split('~')[0]; m.visible = kind !== 'ramp'; m.material = looks[kind] ?? looks.paint; m.castShadow = kind !== 'glass' && kind !== 'rooms' && kind !== 'bars' && !(this.q.phone && /^(metal|paint)/.test(m.name)); m.receiveShadow = true; });
     g.scene.position.set(mark.at[0], mark.at[2], -mark.at[1]);
     g.scene.updateMatrixWorld(true);
-    this.scene.add(g.scene);
+    this.scene.add(g.scene); this.centre = g.scene;
     // Solid copy: everything but the thin decoration.
     const pos: number[] = [], idx: number[] = [], v = new THREE.Vector3();
     g.scene.traverse((o) => {
@@ -162,14 +166,15 @@ export class Town {
     if (numbers) { group.add(numbers); own.push(...parts(numbers)); }
     const cloth = this.flags.mesh(t.flags);
     if (cloth) { group.add(cloth); own.push(cloth.geometry); }
+    let wires: THREE.LineSegments | undefined;
     if (t.wires.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(t.wires, 3));
-      group.add(new THREE.LineSegments(g, this.wire)); own.push(g);
+      wires = new THREE.LineSegments(g, this.wire); group.add(wires); own.push(g);
     }
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, own, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid.pos[1], own, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -186,9 +191,10 @@ export class Town {
   update(camera: THREE.PerspectiveCamera, look: THREE.Vector3, dt: number) {
     this.field.update(camera, look);
     // From the next tile on cracks are thinner than a pixel and names too small to read.
-    const { x, z } = camera.position, size = this.index.size;
+    const { x, y, z } = camera.position, size = this.index.size;
     for (const t of this.tiles.values()) {
-      const away = Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - size), Math.max(t.y0 + z, 0, -z - t.y0 - size));
+      const away = Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - size), Math.max(t.y0 + z, 0, -z - t.y0 - size), Math.max(0, y - t.low - 20));
+      if (t.wires) t.wires.visible = y - t.low < WIRES;
       if (t.cracks) t.cracks.visible = away < CRACKS;
       if (t.names) t.names.visible = away < NAMES;
       if (t.plates) t.plates.visible = away < PLATES;

@@ -65,5 +65,7 @@ export class Tiles {
   }
 
   get complete() { return this.ready.size > 0 && this.ready.size === this.wanted.size; }
+  /** Is the ground at this place there? Data frame. */
+  under(x: number, y: number) { const s = this.index.size; return this.has(`t_${Math.floor(x / s)}_${Math.floor(y / s)}`); }
   has(key: string) { return this.ready.has(key); }
 }

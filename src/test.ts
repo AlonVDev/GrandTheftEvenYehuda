@@ -7,10 +7,12 @@ import type { Actions } from './input/input.ts';
 import type { Town } from './render/town.ts';
 import type { Tiles } from './world/load.ts';
 import type { World } from './world/query.ts';
+import type { Hud } from './ui/hud.ts';
 
 export interface TestHandles {
   renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   me: Person; ride: Car; view: ChaseCamera; world: World; town: Town; tiles: Tiles;
+  hud: Hud;
   frame: (dt: number, a?: Partial<Actions>) => void; play: () => void;
 }
 

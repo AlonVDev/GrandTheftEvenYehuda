@@ -6,6 +6,12 @@ export const WALK = {
   grip: 9, turn: 11,
 };
 
+/** Debug mode. Flying in m/s; feet stay between the land and `ceiling` metres over it. */
+export const FLY = { slow: 14, fast: 60, grip: 6, ceiling: 400 };
+
+/** Metres: free room a person or car needs where it arrives, how far such a spot is looked for, how much the street may differ from the coarse land, and a height above everything. */
+export const TRAVEL = { person: 0.7, car: 2.7, reach: 90, level: 2.2, sky: 600 };
+
 export const CAR = {
   mass: 1250, engine: 5600, reverse: 2400, brake: 34, handBrake: 60, rolling: 1.6, topSpeed: 38, topReverse: 9,
   steer: 0.58, steerFast: 0.09, steerRate: 2.6, drag: 0.42,

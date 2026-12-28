@@ -21,17 +21,21 @@ small { opacity: .75; }
 #credit-list { display: grid; gap: .5rem; font-size: .86rem; opacity: .85; text-align: left; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000a; }
-#help, #hint, #edge { position: absolute; left: 50%; translate: -50% 0; background: #0f151ab8; border-radius: 9px; padding: .45em .95em; text-align: center; width: max-content; max-width: 92vw; }
+#help, #hint, #edge, #travel { position: absolute; left: 50%; translate: -50% 0; background: #0f151ab8; border-radius: 9px; padding: .45em .95em; text-align: center; width: max-content; max-width: 92vw; }
 #help { bottom: calc(1.1rem + env(safe-area-inset-bottom)); font-size: .9rem; }
 @media (orientation: portrait) { .touch #help { bottom: calc(10.8rem + env(safe-area-inset-bottom)); } }
 #hint { bottom: 24vh; font-weight: 700; }
 #edge { top: 16vh; }
+#travel { top: 42vh; font-weight: 700; }
 #speed { position: absolute; bottom: calc(1.2rem + env(safe-area-inset-bottom)); right: calc(1.4rem + env(safe-area-inset-right)); }
 .touch #speed { right: auto; left: calc(1.4rem + env(safe-area-inset-left)); bottom: auto; top: calc(.6rem + env(safe-area-inset-top)); }
 #speed-value { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
 #fps { position: absolute; top: calc(.6rem + env(safe-area-inset-top)); left: calc(.8rem + env(safe-area-inset-left)); font-size: .8rem; background: #0f151ab8; border-radius: 7px; padding: .25em .6em; font-variant-numeric: tabular-nums; }
 /* The maps keep White City's look: a white frame, and the player's own place at the same spot on every device. */
 #mini { position: absolute; pointer-events: auto; padding: 0; background: #f2efe9; left: calc(1.3rem + env(safe-area-inset-left)); bottom: calc(1.3rem + env(safe-area-inset-bottom)); width: 196px; height: 150px; border-radius: 6px; box-shadow: 0 0 0 3px #f3f5f1e6, 0 6px 20px #0006; overflow: hidden; }
+/* In 3D the town is drawn by the game's own picture, behind these frames. */
+#mini.model, #map.model { background: none; }
+.model-map #hud { display: none; }
 #mini canvas { position: static; }
 .touch #mini { left: auto; bottom: auto; top: calc(.75rem + env(safe-area-inset-top)); right: calc(.75rem + env(safe-area-inset-right)); width: 118px; height: 92px; }
 #map { position: fixed; inset: 0; background: #f2efe9; }
@@ -40,11 +44,19 @@ small { opacity: .75; }
 #map .tools { position: absolute; top: calc(.8rem + env(safe-area-inset-top)); right: calc(.8rem + env(safe-area-inset-right)); display: grid; gap: .5rem; justify-items: end; }
 #map .tools button { min-width: 46px; height: 46px; padding: 0 .9em; background: #fff; color: #4b4741; box-shadow: 0 2px 8px #0003; }
 #map .tools button:not([data-text]) { font-size: 1.35rem; padding: 0; }
+.switches { position: absolute; top: calc(.8rem + env(safe-area-inset-top)); left: calc(.8rem + env(safe-area-inset-left)); display: grid; gap: .4rem; justify-items: start; }
+.switches button { display: flex; align-items: center; gap: .6em; height: 40px; padding: 0 .8em; background: #fff; color: #4b4741; font-size: .88rem; box-shadow: 0 2px 8px #0003; }
+.switches button::before { content: ""; width: 2.1em; height: 1.2em; border-radius: .6em; background: radial-gradient(circle at .6em 50%, #fff .42em, #0000 .46em) #b9afa1; }
+.switches button[aria-pressed=true]::before { background: radial-gradient(circle at 1.5em 50%, #fff .42em, #0000 .46em) #1a73e8; }
+#map .how, #map .go { position: absolute; left: 50%; translate: -50% 0; bottom: calc(2.6rem + env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; }
+#map .how { background: #0f151ab8; border-radius: 9px; padding: .45em .95em; font-size: .9rem; }
+#map .go { box-shadow: 0 3px 12px #0005; }
 #map small { position: absolute; right: calc(.8rem + env(safe-area-inset-right)); bottom: calc(.5rem + env(safe-area-inset-bottom)); color: #4b4741; background: #ffffffb3; border-radius: 4px; padding: 0 .4em; direction: ltr; }
 #touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #stick { position: absolute; left: 0; top: 0; width: 116px; height: 116px; border-radius: 50%; border: 2px solid #ffffff8c; background: #0f151a40; }
 #knob { position: absolute; left: 33px; top: 33px; width: 50px; height: 50px; border-radius: 50%; background: #ffffffbf; }
 #touch button { position: absolute; inset-inline-end: calc(1.1rem + env(safe-area-inset-right)); padding: 0 1em; height: 60px; min-width: 60px; border-radius: 30px; background: #0f151a99; color: #fff; border: 2px solid #ffffff73; font-size: .9rem; }
 #jump { bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
-#use { bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
+#use, #sink { bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
+#touch #fly { inset-inline-end: calc(7rem + env(safe-area-inset-right)); bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }

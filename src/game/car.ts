@@ -91,6 +91,16 @@ export class Car {
     WHEELS.forEach((k, i) => this.model.setWheel(i, k, (this.vehicle.wheelSuspensionLength(i) ?? CAR.suspension.rest) - CAR.suspension.rest, i < 2 ? this.steer : 0, this.vehicle.wheelRotation(i) ?? 0));
   }
 
+  /** A car stands still while the street under it is not loaded. */
+  hold(on: boolean) { if (this.body.isEnabled() === on) this.body.setEnabled(!on); }
+
+  /** Put on its wheels at another place. */
+  place(x: number, y: number, z: number) {
+    this.body.setTranslation({ x, y: y + 0.4, z }, true); this.reset();
+    for (const s of [this.from, this.to]) s.p.set(x, y + 0.4, z);
+    this.position.copy(this.to.p); this.speed = 0;
+  }
+
   /** Back on its wheels where it stands. */
   reset() {
     const p = this.body.translation(), h = this.heading, y = this.world.ground(p.x, 200, p.z, 300) ?? p.y;
