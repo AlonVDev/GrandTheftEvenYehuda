@@ -109,6 +109,8 @@ Run once each; the results are in git. Only needed again to change a model.
 - `wc_details.js`: runs in White City's page and records plants, poles, wires, wall parts and cracks
   (data/in/wc/details.json). `plants.mjs`: the sizes of the plant models (data/facts/plants.json).
 - `models.py`, `karaso.py`, `furniture.py`: raw models to GLB files. They read out/export/*.json, which is
-  not in git; a copy is in the project's files (gtey-export/white_city_raw.tgz).
+  not in git. The Karaso recording is lost; what those two scripts made of it (out/export/full) and the shops'
+  strip_raw.json are in the project's files (gtey-export).
+- `karaso_size.py`: the Karaso centre from out/export/full to its real size, into public/landmarks. Needs strip_raw.json too.
 - `cars.py`: the cars. Phones get theirs without the parts they never draw.
 - `person.py`, `textures.py`: the person and the surface pictures.

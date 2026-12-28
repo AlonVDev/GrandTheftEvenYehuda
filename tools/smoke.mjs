@@ -95,9 +95,7 @@ const debug = async () => {
   const gap = (p) => p.y - (t.world.ground(p.x, p.y + 1, p.z, 60) ?? -99);
   t.frame(1 / 60, { fly: true }); out.off = t.me.flying;
   el('#mini').click(); el('[data-switch=debug]').click();
-  // A pin lands where the map was last drawn, and on a busy machine that takes longer than any fixed wait.
-  const drawn = async (page) => { const until = Date.now() + 20000; for (let at = null; Date.now() < until && !(at && Math.hypot(at[0] - page.x, at[1] - page.y) < 5); at = page.pick(innerWidth / 2, innerHeight / 2)) await wait(50); };
-  const go = async (x, z) => { if (el('#map').hidden) el('#mini').click(); const page = t.hud.map.page; page.x = x; page.y = z; await drawn(page); t.hud.map.accept(); el('[data-do=go]').click(); await settle(); };
+  const go = async (x, z) => { if (el('#map').hidden) el('#mini').click(); const page = t.hud.map.page; page.x = x; page.y = z; do await wait(50); while (t.hud.map.waiting); /* a pin lands where the last drawn picture looks */ t.hud.map.accept(); el('[data-do=go]').click(); await settle(); };
   const away = (p, x, z) => Math.hypot(p.x - x, p.z - z);
   await go(600, -900); out.foot = [away(t.me.position, 600, -900), gap(t.me.position)];
   await go(4000, -900); out.beyond = t.world.toEdge(t.me.position.x, -t.me.position.z);

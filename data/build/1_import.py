@@ -2,9 +2,10 @@
 import details
 from common import border, read, step_out
 from shapely import prepare
-from shapely.geometry import Point, box
+from shapely.geometry import Point, Polygon, box
 
 MARGIN = 60
+KARASO = read("data/facts/karaso.json")
 
 
 def shops():
@@ -16,7 +17,17 @@ def shops():
             raise SystemExit(f"data/fixes/shops.json: nothing is called {fix['match']}")
         for s in hits:
             s.update(fix["set"])
+    for s in out:
+        fit_karaso(s)
     return out
+
+
+def fit_karaso(s):
+    """White City's Karaso centre was too big: its signs go where the walls of the real size are."""
+    (a, b), (c, d) = KARASO["fit"]["x"], KARASO["fit"]["y"]
+    x, y = a * s["x"] + b, c * s["y"] + d
+    if Polygon(KARASO["ring"]).distance(Point(x, y)) < 3:
+        s.update(x=round(x, 2), y=round(y, 2), w=round(s["w"] * (abs(s["ny"]) * a + abs(s["nx"]) * c), 2))
 
 
 def main():
@@ -34,7 +45,7 @@ def main():
     out = {
         "area": a,
         "wc": {
-            "buildings": [b for b in read("data/in/wc/buildings.json")["buildings"] if here(b["ring"])],
+            "buildings": [{**b, "ring": KARASO["ring"]} if b["id"] == KARASO["id"] else b for b in read("data/in/wc/buildings.json")["buildings"] if here(b["ring"])],
             "roads": [r for r in st["roads"] if touches(r["pts"])],
             "asphalt": [p for p in st["asphalt"] if touches(p[0])],
             "sidewalk": [p for p in st["sidewalk"] if touches(p[0])],

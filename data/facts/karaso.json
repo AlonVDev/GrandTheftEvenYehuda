@@ -1,4 +1,7 @@
-{"note": "Hand facts about the Karaso centre (building 1115): its outline and the sunken courtyard cut out of the ground.", "source": "white-city v174 (karaso2.js)", "id": 1115, "origin": [839, 226, 46.126], "ring": [[843.6, 200.71], [844.14, 213.21], [834.46, 213.62], [823.85, 205.55], [815.11, 204.07], [810, 205.55], [807.18, 208.37], [805.84, 214.96], [806.37, 218.05], [818.07, 237.14], [819.81, 236.06], [829.49, 251.78], [872.5, 250.04], [870.48, 199.64]], "pit": [[843.6, 200.71], [844.14, 213.21], [834.46, 213.62], [823.85, 205.55]], "pitFloor": 42.48, "street": 45.88,
-  "ramps": [{"note": "the courtyard's east stairs end two steps below the pavement", "from": [[841.2, 202.4], [842.6, 202.4]], "low": 44.95, "to": [[841.2, 200.8], [842.6, 200.8]], "high": 46.2}],
-  "modelled": [1104], "paving": "herringbone", "pavingReach": 16
-}
+{"note": "Hand facts about the Karaso centre (building 1115): its outline and the sunken courtyard cut out of the ground, at the size the aerial photo shows. White City has it a third bigger; fit takes a point of White City to ours (x = a x + b, y = c y + d).", "source": "white-city v174 (karaso2.js)",
+  "id": 1115, "origin": [839, 226, 46.126],
+  "ring": [[835.8, 200.31], [836.22, 209.45], [828.77, 209.74], [820.61, 203.85], [813.89, 202.76], [809.96, 203.85], [807.79, 205.91], [806.76, 210.72], [807.17, 212.98], [816.17, 226.94], [817.51, 226.15], [824.95, 237.64], [858.03, 236.36], [856.48, 199.53]],
+  "pit": [[835.8, 200.31], [836.22, 209.45], [828.77, 209.74], [820.61, 203.85]], "pitFloor": 42.48, "street": 45.88,
+  "ramps": [{"note": "the courtyard's east stairs end two steps below the pavement", "from": [[833.96, 201.54], [835.03, 201.54]], "low": 44.95, "to": [[833.96, 200.37], [835.03, 200.37]], "high": 46.2}, {"note": "and so do the west stairs", "from": [[824.91, 206.1], [825.49, 205.3]], "low": 42.5, "to": [[822.06, 204.08], [822.64, 203.28]], "high": 45.97}],
+  "modelled": [1104], "paving": "herringbone", "pavingReach": 16,
+  "fit": {"x": [0.7691, 186.99], "y": [0.7309, 53.61]}}

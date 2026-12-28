@@ -59,5 +59,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Patios, carports, pergolas, roof rooms, solar panels and house numbers move with their house (data/build/houseparts.py);
   what has no room there is left out. School gates step back until they are off the road (session, 2026-12-28).
 - A school or library named after a person carries its name without the person (session, 2026-12-28).
+- Building models change only when they are wrong against the real building. A request such as "make it a lot
+  bigger" gets a no, because it would break the model (Alon, 2026-12-28).
 - Cars stand on our own springs and tyres (src/game/car.ts, tyres.ts), not on Rapier's vehicle, whose tyres hold twice as well as real ones
   and never lean. One kind of car is one line of real numbers in src/game/carspecs.ts (Amit, 2026-12-28, with the car plan).

@@ -10,6 +10,8 @@ paths:
   object that exists only in test builds.
 - Gameplay asks the world through src/world/query.ts (ground height, hits,
   nearest road, building and door). It never reads map files or meshes.
+- The game draws buildings at the size and place the map gives. No scaling, stretching or
+  moving of a building in src/ to make it look better.
 - net/ and ui/ never touch meshes. ui/ sends actions; it does not change state.
 - Types for map data come from data/schema/. Never retype them by hand.
 

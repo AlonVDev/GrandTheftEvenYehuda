@@ -1,4 +1,4 @@
-"""The Karaso centre and the row of shops beside it as two GLB files, for desktops and for phones:
+"""The Karaso centre and the row of shops beside it as two GLB files, for desktops and for phones, as big as White City has them (karaso_size.py makes them the real size):
 python3 tools/export/karaso.py [raw folder]
 Positions are metres from the centre's origin. Small loose parts (cups, screws, books) are left out."""
 import json
@@ -141,19 +141,6 @@ def pillars(g, near):
     return q
 
 
-def ramps(facts, ox, oh, oy):
-    """Slopes that are walked on but not drawn, where White City's stairs stop short of the pavement."""
-    out = {"p": [], "n": [], "c": [], "i": []}
-    for r in facts["ramps"]:
-        base = len(out["p"]) // 3
-        for (x, y), h in ((r["from"][0], r["low"]), (r["from"][1], r["low"]), (r["to"][1], r["high"]), (r["to"][0], r["high"])):
-            out["p"] += [x - ox, h - oh, -(y - oy)]
-            out["n"] += [0, 1, 0]
-            out["c"] += [1, 1, 1]
-        out["i"] += [base, base + 1, base + 2, base, base + 2, base + 3]
-    return out
-
-
 def main():
     raw, row = (json.load(open(f"{RAW}/{n}_raw.json")) for n in ("karaso", "strip"))
     ox, oh, oy = raw["origin"]
@@ -185,8 +172,7 @@ def main():
         glb = Glb()
         for mat, list_ in out.items():
             glb.mesh(f"{mat}~0", [(joined(list_), mat)])
-        glb.mesh("ramp~0", [(ramps(facts, ox, oh, oy), "paint")])
-        mb = glb.write(f"public/landmarks/{name}.glb") / 1e6
+        mb = glb.write(f"out/export/full/{name}.glb") / 1e6
         good = mb <= LIMIT[name]
         ok &= good
         print(f"{'PASS' if good else 'FAIL'} landmarks/{name}.glb {mb:.2f} MB, {count} triangles")
