@@ -286,7 +286,10 @@ async function feel(b, url) {
   } finally { await g.close(); }
 }
 
-const server = await serve(true), b = await browser();
-let ok = false;
-try { ok = (await Promise.all((process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling']).map((s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : play(b, server.url, s)).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })))).every(Boolean); } finally { await b.close(); await server.close(); }
+const server = await serve(true);
+const todo = process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling'], one = (b, s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : play(b, server.url, s));
+let ok = true;
+// Two browsers at a time: they draw without a graphics card, and more of them starve each other until one gives up.
+const run = async () => { const b = await browser(); try { for (let s = todo.shift(); s; s = todo.shift()) ok = (await one(b, s).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })) && ok; } finally { await b.close(); } };
+try { await Promise.all([run(), run()]); } finally { await server.close(); }
 process.exit(ok ? 0 : 1);
