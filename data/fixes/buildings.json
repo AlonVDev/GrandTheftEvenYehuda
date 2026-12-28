@@ -690,7 +690,7 @@
   "99314": "w9000000067",
   "99315": "w9000000068"
  },
- "remove": [99, 100, 248, 619, 659, 667, 674, 1040, 1084, 1131, 1140, 1238, 1258, 1469, 1485, 1539, 1958, 2670, 4470, 4472, 4477, 200803],
+ "remove": [1110, 99, 100, 248, 619, 659, 667, 674, 1040, 1084, 1131, 1140, 1238, 1258, 1469, 1485, 1539, 1958, 2670, 4470, 4472, 4477, 200803],
  "replace": {
   "1103": {"note": "The low house beside the Karaso centre, from the aerial photo; White City's centre stood on it.", "ring": [[863.4, 219.7], [875.3, 219.2], [874.6, 203.5], [862.7, 203.9]], "door": [868.5, 203.7], "doorEdge": 2, "custom": 0, "facade": "house", "floors": 1, "base": 45.98, "top": 49.4, "roof": 0, "wall": "#e9e2d3", "roofColor": "#c9c1b2"},
   "1114": {"note": "The house north of the Karaso centre, from the aerial photo; White City's centre stood on it.", "ring": [[836.54, 252.12], [841.22, 256.38], [844.86, 255.34], [845.48, 256.8], [851.93, 253.89], [847.14, 247.54], [842.26, 248.9], [841.42, 247.96], [837.16, 247.96], [836.02, 249.26], [837.78, 250.98]], "door": [843.04, 255.86], "doorEdge": 1, "custom": 0, "facade": "house", "floors": 2, "base": 45.98, "top": 52.5, "roof": 0, "wall": "#e4dccb", "roofColor": "#b9ab97"},

@@ -150,7 +150,8 @@ def traced(asphalt, sidewalk, streets):
         area, road = poly([s["area"]]), poly([s["road"]])
         old = union([asphalt.intersection(area), sidewalk.intersection(area), road.buffer(PAVEMENT).intersection(area)]).buffer(0.1, join_style=2).buffer(-0.1, join_style=2)
         asphalt, sidewalk = asphalt.difference(area).union(road.intersection(area)), sidewalk.difference(area).union(old.difference(road))
-    return asphalt, sidewalk
+    # closes the hairline that rounding leaves where a redrawn street meets the old one
+    return asphalt.buffer(0.03, join_style=2).buffer(-0.03, join_style=2), sidewalk
 
 
 def set_right(places, moved):
