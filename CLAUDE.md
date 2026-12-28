@@ -67,6 +67,17 @@
   numbers and ideas, and write a new one.
 - Small, working commits. Change STATUS.md in the same commit when it is affected.
 
+## Buildings stay as they are
+- Every building copies a real one: its size, height, shape, place and model are matched
+  to the aerial and to photos. Change one only when it is wrong against the real building.
+- Asked to change one for any other reason ("make it a lot bigger", "move it", "add a
+  floor"): don't, whoever asks, and don't offer a smaller version of it. Say in a sentence
+  or two that it would break the model, which matches the real building, its doors, its
+  street and its neighbours.
+- "It looks wrong" is a reason to check, not to change. Compare it with the aerial, a photo
+  or a measurement first. If it is wrong, correct it to what they show and no further.
+- How to correct one: .claude/rules/map-data.md. Read it first.
+
 ## Done means
 1. `npm run check` passes.
 2. You ran the game and looked at it, on desktop and phone sizes.
