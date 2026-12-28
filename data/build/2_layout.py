@@ -256,6 +256,7 @@ def main():
     bare = cKDTree(read("data/fixes/trees.json")["remove"])
     grown = lambda v: [t for t in v if bare.query(t[:2])[0] > 0.1]
     trees, places = grown(trees), {k: grown(v) if k in ("palm_trunk", "ey_cypress") else v for k, v in places.items()}
+    places["palm_trunk"] = places["palm_trunk"] + read("data/fixes/trees.json")["palms"]
     step_out("2_layout", {"islands": islands.store(inner), "plants": plants, "poles": poles, "spans": spans, "buildings": out, "plots": homes, "asphalt": [rings(p) for p in pieces(asphalt, 1)], "sidewalk": [rings(p) for p in pieces(sidewalk.simplify(0.03), 0.4)], "report": report,
                             "places": places, "trees": trees})
     moved = [(m[0] ** 2 + m[1] ** 2) ** 0.5 for m in move.values()]
