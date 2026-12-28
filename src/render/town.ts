@@ -194,7 +194,7 @@ export class Town {
       if (t.plates) t.plates.visible = away < PLATES;
     }
     this.flags.update(dt);
-    this.furniture?.update(dt, camera.position);
+    this.furniture?.update(dt, camera);
   }
 }
 

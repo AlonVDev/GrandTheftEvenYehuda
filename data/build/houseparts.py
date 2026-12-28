@@ -171,13 +171,13 @@ class HouseParts:
         yaw = math.atan2(nx, -ny)
         for p in feet:
             foot = self.T.at(*p) - 0.1
-            self.add("wood", *p, foot, 0.12, 0.12, z + H - foot, yaw, color)
-        self.add("wood", *at(0, 0.05), z + H - 0.2, W, 0.08, 0.18, yaw, color)
-        self.add("wood", *at(0, D - 0.08), z + H - 0.2, W + 0.3, 0.1, 0.2, yaw, color)
+            self.add("paint", *p, foot, 0.12, 0.12, z + H - foot, yaw, color)
+        self.add("paint", *at(0, 0.05), z + H - 0.2, W, 0.08, 0.18, yaw, color)
+        self.add("paint", *at(0, D - 0.08), z + H - 0.2, W + 0.3, 0.1, 0.2, yaw, color)
         for k in (-1, 1):
-            self.add("wood", *at(k * (W / 2 - 0.08), D / 2 + 0.1), z + H - 0.2, D + 0.2, 0.1, 0.2, yaw + math.pi / 2, color)
+            self.add("paint", *at(k * (W / 2 - 0.08), D / 2 + 0.1), z + H - 0.2, D + 0.2, 0.1, 0.2, yaw + math.pi / 2, color)
         for k in range(8):
-            self.add("wood", *at(0, 0.25 + 0.32 * k), z + H, W + 0.25, 0.05, 0.1, yaw, color)
+            self.add("paint", *at(0, 0.25 + 0.32 * k), z + H, W + 0.25, 0.05, 0.1, yaw, color)
 
     def plate(self, b, number, street):
         """The number beside the front door, clear of windows; over the door where there is no room."""
