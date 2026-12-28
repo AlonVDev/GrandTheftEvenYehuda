@@ -39,6 +39,20 @@ Tests: `.venv/bin/pytest tools`.
   marked "look" are not decided. Not to be trusted yet: roads (parked cars and brick
   pavements fool it) and missing trees (weeds and crops); about a quarter of the pools are wrong.
 
+## photo_read.py: crossings and roofs read from the aerial photo
+
+    .venv/bin/python tools/photo_read.py run        after `npm run map`, about 5 minutes
+    .venv/bin/python tools/photo_read.py look new
+    .venv/bin/python tools/photo_read.py apply
+
+- Crossings: `run` finds white stripes a metre apart on the asphalt. Look at every "new" one and list it in
+  data/report/photo_seen.json as right or wrong (guard rails and cypress shadows fool it). `apply` then
+  writes data/fixes/crossings.json. New finds that nobody looked at are not used.
+- Roofs: "tiled" is right in about two of three. Good ones go by hand under "roof" in data/fixes/buildings.json.
+  "grey" is nearly always a roof of grey tiles, so our map is right.
+- Trees on bare ground (`photo_check.py look bare --part trees`): about 9 of 10 right; data/fixes/trees.json.
+- Tried and dropped: floors from the length of the shadows. They follow the known heights far too loosely.
+
 ## map_page.py: data of the /map page
 
     python3 tools/map_page.py photos <folder with ortho/>   after each day's download
