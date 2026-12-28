@@ -36,3 +36,9 @@ test('menu navigation from d-pad and stick', () => {
   assert.ok(padActions(pad([0, -0.9, 0, 0]), prev, 0.016).up);
   assert.ok(!padActions(pad([0, -0.9, 0, 0]), prev, 0.016).up);
 });
+
+test('flying: the d-pad starts it once, B goes down as long as it is held', () => {
+  const prev: boolean[] = [], first = padActions(pad([0, 0, 0, 0], [12, 1]), prev, 0.016), held = padActions(pad([0, 0, 0, 0], [12, 1]), prev, 0.016);
+  assert.ok(first.fly && first.sink);
+  assert.ok(!held.fly && held.sink);
+});

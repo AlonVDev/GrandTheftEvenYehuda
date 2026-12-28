@@ -5,7 +5,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Actions } from '../input/input.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
-import { WALK } from './config.ts';
+import { FLY, WALK } from './config.ts';
 
 type Clip = 'idle' | 'walk' | 'run';
 
@@ -24,6 +24,8 @@ export class Person {
   private readonly to = new THREE.Vector3();
   private readonly v = { x: 0, y: 0, z: 0 };
   private grounded = true;
+  /** Debug mode: through the air and through walls. */
+  flying = false;
   private readonly half = WALK.height / 2 - WALK.radius;
 
   constructor(physics: Physics, private readonly world: World, gltf: GLTF, far: boolean, at: THREE.Vector3, heading: number) {
@@ -56,8 +58,24 @@ export class Person {
 
   get rigid() { return this.body; }
 
+  setFlying(on: boolean) { this.flying = on; this.collider.setEnabled(!on); this.v.x = this.v.y = this.v.z = 0; this.grounded = false; }
+
+  /** One step of flight along the look of the camera; `land` is the height of the land below. */
+  fly(dt: number, a: Actions, yaw: number, pitch: number, land: number) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), flat = Math.cos(pitch), speed = a.run ? FLY.fast : FLY.slow, k = Math.min(1, dt * FLY.grip), v = this.v;
+    v.x += ((-s * flat * a.moveY + c * a.moveX) * speed - v.x) * k;
+    v.z += ((-c * flat * a.moveY - s * a.moveX) * speed - v.z) * k;
+    v.y += ((-Math.sin(pitch) * a.moveY + (a.jumpHeld ? 0.7 : 0) - (a.sink ? 0.7 : 0)) * speed - v.y) * k;
+    const t = this.to, [mx, my] = this.world.allowed(t.x, -t.z, v.x * dt, -v.z * dt);
+    this.from.copy(t);
+    t.set(t.x + mx, THREE.MathUtils.clamp(t.y + v.y * dt, land, land + FLY.ceiling), t.z - my);
+    this.body.setTranslation({ x: t.x, y: t.y + WALK.height / 2, z: t.z }, false);
+    this.speed = 0;
+    if (Math.hypot(v.x, v.z) > 1) { const d = Math.atan2(v.x, v.z) - this.heading; this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * WALK.turn); }
+  }
+
   /** Take the person out of the world while driving, or put them back. */
-  setPresent(on: boolean) { this.model.visible = on; this.collider.setEnabled(on); }
+  setPresent(on: boolean) { this.model.visible = on; this.collider.setEnabled(on); this.flying = false; }
 
   place(x: number, y: number, z: number, heading = this.heading) {
     this.body.setTranslation({ x, y: y + WALK.height / 2, z }, true);

@@ -9,7 +9,9 @@ Updated 2026-12-28.
   street-name signs, playgrounds, sports courts, the pond, the skate park, footpaths and dirt tracks, trees, shop signs, the Karaso centre with furniture. You walk and drive
   through all of it; squares of the map load on the way and the rest stands in the distance.
   One person, one car, on keyboard, touch and gamepad. A mini-map in the corner and a big
-  map (M, a tap on the mini-map, or Back on a gamepad) in White City's style.
+  map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
+  flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
+  switch there allows flying (V) and teleporting from the map; the border still holds.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, the ones still to come by priority, and the game's own map, built again with every publish). New photos
   are added after each night's download, houses first. Alon will make the

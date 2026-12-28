@@ -106,11 +106,19 @@ function path<K>(of: Map<K, Path2D>, key: K): Path2D {
   return p;
 }
 
-/** The arrow that shows the player; the angle is clockwise from up. */
-export function arrow(g: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number, rim: string, fill: string) {
-  g.save(); g.translate(x, y); g.rotate(angle); g.scale(size, size);
+/** The arrow that shows the player; the angle is clockwise from up. `flat`: how much of its height is left when it lies on a tilted map. */
+export function arrow(g: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number, rim: string, fill: string, flat = 1) {
+  g.save(); g.translate(x, y); g.scale(1, flat); g.rotate(angle); g.scale(size, size);
   for (const [color, top, side, bottom, notch] of [[rim, -17, 12, 13, 7], [fill, -12, 8, 9, 4]] as const) { g.fillStyle = color; g.beginPath(); g.moveTo(0, top); g.lineTo(side, bottom); g.lineTo(0, notch); g.lineTo(-side, bottom); g.fill(); }
   g.restore();
+}
+
+/** The pin of a chosen place; its tip is at x, y. */
+export function pin(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.fillStyle = '#10262e40'; g.beginPath(); g.ellipse(x, y, 9, 4, 0, 0, 7); g.fill();
+  g.fillStyle = '#e5392d'; g.strokeStyle = '#fff'; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x - 4, y - 12, x - 13, y - 17, x - 13, y - 28); g.arc(x, y - 28, 13, Math.PI, 0); g.bezierCurveTo(x + 13, y - 17, x + 4, y - 12, x, y); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 28, 5, 0, 7); g.fill();
 }
 
 export function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {

@@ -19,10 +19,13 @@ export class ChaseCamera {
 
   constructor(readonly camera: THREE.PerspectiveCamera, private readonly physics: Physics) {}
 
+  /** Follow at once instead of gliding there, after a change of place. */
+  jump() { this.fresh = true; }
+
   /** Jump behind something at once, for a start or a change of place. */
   behind(heading: number) { this.yaw = heading + Math.PI; this.fresh = true; }
 
-  update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: { heading: number; speed: number } | null) {
+  update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: { heading: number; speed: number } | null, through = false) {
     const v = car ? VIEW.car : VIEW.foot;
     this.yaw -= a.lookX;
     this.pitch = THREE.MathUtils.clamp(this.pitch + a.lookY, -0.45, 1.35);
@@ -38,7 +41,7 @@ export class ChaseCamera {
     this.smooth.x = target.x; this.smooth.z = target.z; this.smooth.y += (target.y - this.smooth.y) * Math.min(1, dt * VIEW.pull);
     this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     this.head.copy(this.smooth); this.head.y += v.height; this.head.x += Math.cos(this.yaw) * v.side; this.head.z -= Math.sin(this.yaw) * v.side;
-    const wish = v.distance * this.zoom + (car ? Math.min(2, Math.abs(car.speed) * 0.05) : 0), hit = this.physics.ray(this.head, this.dir, wish + 0.25, skip), want = hit === null ? wish : Math.max(0.5, hit - 0.25);
+    const wish = v.distance * this.zoom + (car ? Math.min(2, Math.abs(car.speed) * 0.05) : 0), hit = through ? null : this.physics.ray(this.head, this.dir, wish + 0.25, skip), want = hit === null ? wish : Math.max(0.5, hit - 0.25);
     this.shown = want < this.shown ? want : this.shown + (want - this.shown) * Math.min(1, dt * VIEW.ease);
     this.camera.position.copy(this.head).addScaledVector(this.dir, this.shown);
     this.camera.lookAt(this.head);
