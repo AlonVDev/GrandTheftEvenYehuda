@@ -4,63 +4,63 @@
   "places": {
    "street": {
     "calls": 373,
-    "triangles": 2960949,
-    "scriptMs": 0.67,
-    "textures": 68,
-    "geometries": 304
+    "triangles": 2985180,
+    "scriptMs": 0.69,
+    "textures": 69,
+    "geometries": 303
    },
    "above": {
-    "calls": 423,
-    "triangles": 2450473,
+    "calls": 425,
+    "triangles": 2486372,
     "scriptMs": 0.75,
-    "textures": 76,
-    "geometries": 439
+    "textures": 78,
+    "geometries": 441
    },
    "karaso": {
-    "calls": 409,
-    "triangles": 2726702,
-    "scriptMs": 0.71,
-    "textures": 76,
-    "geometries": 458
+    "calls": 407,
+    "triangles": 2755088,
+    "scriptMs": 0.72,
+    "textures": 78,
+    "geometries": 459
    },
    "strip": {
-    "calls": 380,
-    "triangles": 2513157,
-    "scriptMs": 0.84,
-    "textures": 77,
-    "geometries": 463
+    "calls": 382,
+    "triangles": 2543714,
+    "scriptMs": 0.51,
+    "textures": 79,
+    "geometries": 464
    }
   },
-  "heapMB": 167
+  "heapMB": 157
  },
  "phone": {
-  "downloadMB": 4.72,
+  "downloadMB": 4.73,
   "places": {
    "street": {
     "calls": 156,
-    "triangles": 424213,
-    "scriptMs": 0.88,
+    "triangles": 420040,
+    "scriptMs": 0.66,
     "textures": 60,
     "geometries": 145
    },
    "above": {
-    "calls": 128,
-    "triangles": 322009,
-    "scriptMs": 0.76,
+    "calls": 127,
+    "triangles": 316754,
+    "scriptMs": 0.56,
     "textures": 66,
     "geometries": 166
    },
    "karaso": {
     "calls": 148,
-    "triangles": 376004,
-    "scriptMs": 0.19,
+    "triangles": 374245,
+    "scriptMs": 0.39,
     "textures": 70,
     "geometries": 179
    },
    "strip": {
     "calls": 110,
-    "triangles": 289814,
-    "scriptMs": 0.34,
+    "triangles": 288177,
+    "scriptMs": 0.32,
     "textures": 70,
     "geometries": 179
    }
