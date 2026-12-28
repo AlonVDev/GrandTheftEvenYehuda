@@ -19,6 +19,7 @@ SEEN = {"aerial", "photo", "measured"}
 STREETSIDE = {"lamp_green", "lamp_modern", "lamp_led", "lamp_walk", "sign_stop", "sign_yield", "sign_pole", "crossing_pole", "hydrant", "elec_cabinet"}
 IN_ROAD = {"manhole", "manhole_sq", "drain_grate", "lamp_median"}  # they belong on the asphalt
 CLEAR = 0.3  # metres between the road and the middle of a lamp or sign
+SEAM = 0.5        # metres
 PAVEMENT = 2.2  # metres of pavement beside a street traced from the photo, at least
 HUT = 36  # square metres; anything smaller has one floor
 LANE = 1.6  # metres a house keeps from the middle of a road with traffic
@@ -151,7 +152,18 @@ def traced(asphalt, sidewalk, streets):
         old = union([asphalt.intersection(area), sidewalk.intersection(area), road.buffer(PAVEMENT).intersection(area)]).buffer(0.1, join_style=2).buffer(-0.1, join_style=2)
         asphalt, sidewalk = asphalt.difference(area).union(road.intersection(area)), sidewalk.difference(area).union(old.difference(road))
     # closes the hairline that rounding leaves where a redrawn street meets the old one
-    return asphalt.buffer(0.03, join_style=2).buffer(-0.03, join_style=2), sidewalk
+    return seamless(asphalt.buffer(0.03, join_style=2).buffer(-0.03, join_style=2), sidewalk)
+
+
+def seamless(asphalt, sidewalk):
+    """Where two redrawn streets meet, a strip of pavement narrower than SEAM can be left across the road: it is road too."""
+    thin = sidewalk.difference(sidewalk.buffer(-SEAM / 2, join_style=2).buffer(SEAM / 2 + 0.02, join_style=2))
+    tar, seams = Cells(asphalt), []
+    for g in getattr(thin, "geoms", [thin]):
+        edge = g.buffer(0.12, join_style=2).exterior if g.area > 0.05 else None
+        if edge is not None and tar.near(edge).intersection(edge).length > 0.7 * edge.length:
+            seams.append(g.buffer(0.04, join_style=2))
+    return union([asphalt, *seams]), sidewalk.difference(union(seams))
 
 
 def set_right(places, moved):
