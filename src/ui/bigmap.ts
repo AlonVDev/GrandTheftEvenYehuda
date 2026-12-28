@@ -34,6 +34,8 @@ const STEP = 1.5;
 export class BigMap {
   open = false;
   onClose: () => void = () => {};
+  /** Asks for the next part of the day. */
+  onTime: () => void = () => {};
   /** Debug mode: go to this place (x east, y south). */
   onTravel: (x: number, y: number) => void = () => {};
   private readonly g: CanvasRenderingContext2D;
@@ -50,7 +52,7 @@ export class BigMap {
     this.flat = new FlatMap(text);
     this.button('in', () => this.zoom(1.5)); this.button('out', () => this.zoom(1 / 1.5));
     this.button('all', () => { if (this.plan) this.page.whole(this.plan); }); this.button('me', () => { if (this.player) this.page.find(this.player); });
-    this.button('close', () => this.close()); this.button('go', () => this.travel());
+    this.button('close', () => this.close()); this.button('go', () => this.travel()); this.button('time', () => { this.close(); this.onTime(); });
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-switch]')) b.onclick = () => { b.blur(); this.flip(b.dataset.switch as Switch); };
     addEventListener('resize', () => { if (this.open) this.resize(); });
     addEventListener('keydown', (e) => { if (this.open && e.code === 'Escape') this.close(); });

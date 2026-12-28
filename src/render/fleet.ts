@@ -1,6 +1,7 @@
 // Every car that stands or drives further away, drawn together in one go: public/cars/fleet.bin holds a light model of each kind.
 import * as THREE from 'three';
 import type { CarShape } from './carmodel.ts';
+import { lit } from './lit.ts';
 
 /** Metres that the largest stored number stands for. */
 const REACH = 8;
@@ -24,6 +25,7 @@ export class Fleet {
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.1, envMap, envMapIntensity: 0.9 });
     // Colours are stored as the eye sees them; the fourth number says what it is made of: paint, glass, metal or the rest.
     mat.onBeforeCompile = (s) => {
+      lit(s);
       s.fragmentShader = 'varying vec2 vShine;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vShine.y; roughnessFactor = vShine.x;');
       s.vertexShader = 'varying vec2 vShine;\n' + s.vertexShader.replace('#include <color_vertex>', `vColor = vec4( pow( color.rgb, vec3( 2.2 ) ), 1. );
         #ifdef USE_BATCHING_COLOR

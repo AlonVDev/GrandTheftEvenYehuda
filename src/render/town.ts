@@ -19,7 +19,7 @@ import { loadExtras } from './extras.ts';
 import { Flags } from './flags.ts';
 import { plates, signs, streetNames } from './signs.ts';
 import { stopPictures } from './busstop.ts';
-import { Surfaces } from './surfaces.ts';
+import { Surfaces, shopLight } from './surfaces.ts';
 import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
 
 /** Surfaces that lie on the ground and throw no shadow. */
@@ -50,7 +50,7 @@ export class Town {
   private furniture: Furniture | null = null;
   /** The Karaso centre, once landmark() is done. */
   centre = new THREE.Object3D();
-  private cards!: TreeCards;
+  cards!: TreeCards;
   readonly loaded: Loaded;
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
 
@@ -117,8 +117,9 @@ export class Town {
     const room = shopRoom(this.q.phone);
     const looks: Record<string, THREE.MeshStandardMaterial> = {
       metal: plain(0.45, { metalness: 0.3 }), paint: plain(0.75), slab: plain(0.75), wood: plain(0.65), slat: slats(), bars: plain(0.6, { map: bars(), transparent: true, depthWrite: false }), boards: plain(0.65, { map: boards() }), shutter: plain(0.5, { map: shutterRibs(), metalness: 0.25 }), shop: plain(0.6, { map: room, emissiveMap: room, emissive: 0xffffff, emissiveIntensity: 0.4, envMapIntensity: 0.4 }),
-      glass: plain(0.05, { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4, color: 0x36424a, transparent: true, opacity: 0.5, envMapIntensity: 1.3, depthWrite: false }), rooms: plain(0.4, { map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, emissiveIntensity: 0.45 }),
+      glass: plain(0.05, { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4, color: 0x36424a, transparent: true, opacity: 0.5, envMapIntensity: 1.3, depthWrite: false }), rooms: plain(0.4, { map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff }),
     };
+    shopLight(looks.rooms);
     g.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const kind = m.name.split('~')[0]; m.visible = kind !== 'ramp'; m.material = looks[kind] ?? looks.paint; m.castShadow = kind !== 'glass' && kind !== 'rooms' && kind !== 'bars' && !(this.q.phone && /^(metal|paint)/.test(m.name)); m.receiveShadow = true; });
     g.scene.position.set(mark.at[0], mark.at[2], -mark.at[1]);
     g.scene.updateMatrixWorld(true);

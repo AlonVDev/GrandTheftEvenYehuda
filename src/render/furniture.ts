@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { type Assets, bake } from './assets.ts';
 import { numbers, picture } from './drawn.ts';
 import type { Quality } from './quality.ts';
+import { lit } from './lit.ts';
 
 type Look = 'metal' | 'leaf' | 'shell' | 'weave' | 'bulb' | 'led';
 interface Places { pieces: Record<string, { look: Look; at: number[][] }>; flags: number[][] }
@@ -57,6 +58,7 @@ export class Furniture {
   private flags(into: THREE.Group, at: number[][]) {
     const cloth = new THREE.PlaneGeometry(1.05, 0.75, 20, 5).translate(0.525, 0, 0), material = new THREE.MeshStandardMaterial({ map: israel(), side: THREE.DoubleSide, roughness: 0.85 });
     material.onBeforeCompile = (s) => {
+      lit(s);
       s.uniforms.uTime = this.wave;
       s.vertexShader = `uniform float uTime;
         float wave(float x, float y, float p){ return smoothstep(0.,.55,x)*(.075*sin(x*4.6-uTime*4.6+p+y*.9)+.03*sin(x*9.7-uTime*6.1+p*1.7-y*2.1)); }

@@ -129,7 +129,7 @@ export class Boarding {
   }
 
   /** Once a frame, after the cars were put in their places. */
-  update(dt: number, riding: Car | null, inside: boolean) {
+  update(dt: number, riding: Car | null) {
     for (const a of [...this.thrown]) {
       a.t += dt; const end = a.move.t[a.move.t.length - 1];
       this.place(a.who, a.car, this.measures(a.car, a.side), a.move, Math.min(a.t, end));
@@ -141,7 +141,7 @@ export class Boarding {
       this.me.heading += wrap(Math.atan2(this.tap.x - p.x, this.tap.z - p.z) - this.me.heading) * Math.min(1, dt * 12);
       this.me.model.updateMatrixWorld(true); this.hand(this.me.figure, false, this.tap, k);
     }
-    if (riding) { this.me.model.visible = !inside; if (!inside) this.sitting(this.me.figure, riding, this.shut < 1 ? smooth(this.shut, 0, 0.2) * (1 - smooth(this.shut, 0.6, 0.9)) : 0); this.shut += dt; if (this.shut > 0.25 && this.shut < 0.6) riding.door('FL', false, 2.6); }
+    if (riding) { this.me.model.visible = true; this.sitting(this.me.figure, riding, this.shut < 1 ? smooth(this.shut, 0, 0.2) * (1 - smooth(this.shut, 0.6, 0.9)) : 0); this.shut += dt; if (this.shut > 0.25 && this.shut < 0.6) riding.door('FL', false, 2.6); }
   }
 
   /** Somebody at the wheel; `door` 0..1 is how much the left hand reaches for the open door. */
@@ -152,7 +152,7 @@ export class Boarding {
     sit(who.bones, c.steering); who.model.updateMatrixWorld(true);
     // Feet on the floor of the car, not below it.
     pole.set(0, 1, 0.35).applyQuaternion(c.turn); for (const l of [1, -1]) reach(who.bones, l > 0 ? 10 : 13, this.out(c, m.seatX + l * 0.12, m.feet + 0.72, m.seatZ + 0.7, F), pole, 1);
-    const s = c.shape.steer, turn = -c.steering * 1.6, by = Math.abs(c.shape.eye[0]) < 0.1 ? 0.6 : 1; // a narrow car with one seat has a small wheel
+    const s = c.shape.steer, turn = THREE.MathUtils.clamp(-c.steering * 1.6, -0.75, 0.75), by = Math.abs(c.shape.eye[0]) < 0.1 ? 0.6 : 1; // a narrow car with one seat has a small wheel
     if (s) for (const l of [1, -1]) { const a = turn + (l > 0 ? 0.25 : Math.PI - 0.25); this.out(c, s[0] + Math.cos(a) * 0.17 * by, s[1] + Math.sin(a) * 0.155 * by, s[2] - Math.sin(a) * 0.07 * by - 0.03, Q); this.hand(who, l > 0, Q, l > 0 ? 1 - door : 1); }
     if (door > 0.02) this.hand(who, true, this.pull(c, m, Q), door);
   }

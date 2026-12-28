@@ -1,6 +1,7 @@
 // Israeli flags on their poles, waving in the wind.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { lit } from './lit.ts';
 
 const CLOTH = { across: 18, up: 5, below: 0.1, wave: 0.13 }, POLE = { thick: 0.045, thin: 0.018, tall: 3 }, PICTURE = [220, 160] as const, BLUE = '#0038b8';
 
@@ -28,6 +29,7 @@ export class Flags {
   private make(): THREE.MeshStandardMaterial {
     const m = new THREE.MeshStandardMaterial({ map: picture(), roughness: 0.8, side: THREE.DoubleSide });
     m.onBeforeCompile = (s) => {
+      lit(s);
       s.uniforms.uTime = this.time;
       // u runs from the pole to the loose end: the wave grows on the way and travels outward.
       const wave = `float k = uv.x*uv.x*(3.-2.*uv.x), at = uv.x*7.5-uTime*5.2+uv.y*.8+position.x*.7;`;

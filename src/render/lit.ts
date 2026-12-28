@@ -1,0 +1,72 @@
+// What every lit surface has to know besides the sun: where the clouds shade it, which lamps shine on it at night, and how the wind blows.
+import * as THREE from 'three';
+
+const empty = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t as THREE.Texture; };
+
+/** One set for all materials; the systems that own a value write it here. */
+export const LIT = {
+  /** Lamps seen from above: sum of their light, and that times the way to them (x, height above uLampY, z). */
+  tLamp: { value: empty() },
+  /** Middle x and z of that picture, one over its width in metres, and how bright the lamps are. */
+  uLampAt: { value: new THREE.Vector4(0, 0, 0.01, 0) },
+  uLampY: { value: 0 },
+  uLampColor: { value: new THREE.Color('#ffbe5e') },
+  /** Clouds in front of the sun, seen from above, and the place of that picture; last, how much of the sun a cloud takes. */
+  tShade: { value: empty() },
+  uShadeAt: { value: new THREE.Vector4(0, 0, 0.001, 0) },
+  /** Share of windows with light behind them, how bright they are, and how bright shop rooms are. */
+  uHomes: { value: new THREE.Vector3(0, 0, 0.28) },
+  /** Seconds, strength, and direction x, z. */
+  uWind: { value: new THREE.Vector4(0, 0.6, 0.86, 0.5) },
+};
+
+/** Materials whose shape moves by itself, with what throws their shadow. */
+export const MOVING = new WeakMap<THREE.Material, THREE.Material>();
+
+/** Gives a shader the shared values. Every lit material needs them; one with an onBeforeCompile of its own calls this in it. */
+export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT); }
+
+export const LIT_HEAD = /* glsl */ `
+uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor;
+/** World place of a point in the frame of the camera. */
+vec3 worldOf(vec3 p){ return cameraPosition+p*mat3(viewMatrix); }
+float cloudShade(vec3 w){ return 1.-uShadeAt.w*texture2D(tShade,(w.xz-uShadeAt.xy)*uShadeAt.z+.5).r; }
+`;
+
+/** After the sun: all lamps near a point as one light, in the middle of them. */
+export const LAMP_LIGHT = /* glsl */ `
+#if defined( RE_Direct )
+if(uLampAt.w > 0.){
+  vec3 at = worldOf(geometryPosition); vec2 u = (at.xz-uLampAt.xy)*uLampAt.z; float rim = max(abs(u.x),abs(u.y));
+  if(rim < .5){
+    vec4 L = texture2D(tLamp,u+.5);
+    if(L.r > .0002){
+      vec3 d = vec3(L.g,L.a-(at.y-uLampY)*L.r,L.b)/L.r; float far = length(d); d /= max(far,.01);
+      // Lamps shine down: what is above them stays dark.
+      IncidentLight lamp; lamp.visible = true; lamp.color = uLampColor*(L.r*uLampAt.w*smoothstep(-.02,.3,d.y)*(1.-smoothstep(.42,.5,rim)));
+      lamp.direction = (viewMatrix*vec4(d,0.)).xyz;
+      RE_Direct( lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+    }
+  }
+}
+#endif
+`;
+
+/** Lit from inside in the evening: panes carry a number of their own in the fourth value of their colour. `a` is that number. */
+export const HOMES = /* glsl */ `
+uniform vec3 uHomes;
+vec3 homes(float a){ float w = fract(a*37.7), k = step(1.-uHomes.x,a); return k*uHomes.y*(.35+.65*fract(a*91.3))*mix(vec3(1.,.52,.16),vec3(1.,.72,.38),w); }
+`;
+
+/** Bends leaves in the wind. `root`: where the plant stands, `up`: metres above its foot. Moves the point by metres. */
+export const SWAY = /* glsl */ `
+uniform vec4 uWind;
+vec3 sway(vec3 p, vec3 root, float up){
+  float t = uWind.x, a = root.x*.11+root.z*.07, gust = .5+.5*sin(t*.5+a)*sin(t*.23+a*.6+1.3);
+  float lean = up*(.010+.022*gust)*(1.+.45*sin(t*1.9+a*9.))*uWind.y, shake = (.010+.030*gust)*min(up,1.)*uWind.y;
+  return vec3(uWind.z*lean,0.,uWind.w*lean)+shake*vec3(sin(t*5.3+p.x*2.7+p.y*3.1),.6*sin(t*6.1+p.z*3.3+p.x),sin(t*4.7+p.z*2.9+p.y*2.3));
+}
+`;
+
+/** Before the first shader is made: materials without shader code of their own get the shared values too. */
+export function litByDefault() { THREE.Material.prototype.onBeforeCompile = lit; }

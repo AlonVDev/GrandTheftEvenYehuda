@@ -9,7 +9,7 @@ import { bytes } from './mesh.ts';
 
 /** What a range of triangles shows; the game leaves the later ones out in the distance. */
 export const BODY = 0, WINDOWS = 1, WALLS = 2;
-/** One block of tiles. Windows have a 1 in the fourth colour value. `ranges` lists, five numbers each: the tile's column and row, what it is, and where its indices begin and end. */
+/** One block of tiles. Windows have more than a half in the fourth colour value, and there a number of their own. `ranges` lists, five numbers each: the tile's column and row, what it is, and where its indices begin and end. */
 export interface FarMesh { pos: Float32Array; nrm: Int8Array; col: Uint8Array; idx: Uint32Array; ranges: Int32Array }
 /** `trees` holds one list per block: x, y, z (Three.js frame), kind, width and height scale. */
 export interface BuiltFar { houses: FarMesh[]; trees: Float32Array[]; land: FarMesh[] }
@@ -79,7 +79,7 @@ function join(tiles: { i: number; j: number; m: Meshes }[]): FarMesh {
     for (let k = 0; k < n; k++, v++) {
       const c = tone([p.col[k * 4], p.col[k * 4 + 1], p.col[k * 4 + 2]]);
       for (let q = 0; q < 3; q++) { out.nrm[v * 4 + q] = p.nrm[k * 3 + q] * 127; out.col[v * 4 + q] = Math.sqrt(Math.min(1, c[q])) * 255; }
-      out.col[v * 4 + 3] = flag;
+      out.col[v * 4 + 3] = flag && 128 + p.col[k * 4 + 3] * 127;
     }
   };
   // Garden walls travel as 'hedge': houses have no such surface.

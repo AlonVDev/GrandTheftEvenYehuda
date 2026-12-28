@@ -34,6 +34,8 @@ export class Car {
   /** Whoever steers when it is not the player, and the body at the wheel. */
   pilot: ((dt: number) => Actions) | null = null;
   driver: Figure | null = null;
+  /** The brake lamps are on. */
+  braking = false;
   /** Somebody is getting in or out: it stands still. */
   wait = false;
   /** 1 as new, 0 as battered as it gets: it smokes, but it always drives (Amit). */
@@ -116,7 +118,8 @@ export class Car {
     const spin = THREE.MathUtils.clamp(this.w.dot(this.face) - m.yaw, -2.2, 2.2) * Math.exp(-CAR.calm * dt);
     m.ahead = was; m.aside = slip;
     drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt);
-    this.look.setLamps(!!a && (hand || gas * was < -0.4), !!a && gas < 0 && was < 0.5);
+    this.braking = !!a && (hand || gas * was < -0.4);
+    this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5);
     for (const w of this.wheels) { this.push.copy(w.normal).multiplyScalar(w.load * dt); if (w.hit) this.body.applyImpulseAtPoint(this.push, w.ground, true); if (!(hand && a)) w.roll = (w.roll + (m.ahead / this.tyreR) * dt) % (2 * Math.PI); }
     if (hits) {
       // The tyres answer to nothing but the rules above: a slope does not pull the car along.

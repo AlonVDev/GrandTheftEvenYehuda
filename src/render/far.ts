@@ -7,6 +7,7 @@ import type { Level } from './propfield.ts';
 import type { Quality } from './quality.ts';
 import { LIGHT } from './light.ts';
 import { type TreeCards, cardMesh } from './trees.ts';
+import { HOMES, lit } from './lit.ts';
 
 /** Objects on this layer are drawn only into the still shadow map. */
 export const SHADOW_LAYER = 2;
@@ -140,11 +141,13 @@ export class FarTown {
 function houseMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
+    lit(s);
+    s.vertexShader = 'varying float vPane;\n' + s.vertexShader
       // Windows lie a hair in front of their wall; far away that must grow, or the two would flicker.
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(color.a > .5) transformed += (cameraPosition-position)*.0015;')
       // The colours are stored as square roots, so dark ones keep their steps.
-      .replace('#include <color_vertex>', 'vColor = vec4(color.rgb*color.rgb,1.);');
+      .replace('#include <color_vertex>', 'vColor = vec4(color.rgb*color.rgb,1.); vPane = color.a;');
+    s.fragmentShader = HOMES + 'varying float vPane;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vPane > .5) totalEmissiveRadiance += homes(vPane*2.-1.);');
   };
   m.customProgramCacheKey = () => 'far-houses';
   return m;

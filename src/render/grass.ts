@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Quality } from './quality.ts';
 import { COVER_SIZE, type Surfaces } from './surfaces.ts';
+import { lit } from './lit.ts';
 
 const BLADES = 3, HEIGHT = 0.115;
 
@@ -57,6 +58,7 @@ export class Grass {
     this.reach = q.grass.reach;
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = (s) => {
+      lit(s);
       Object.assign(s.uniforms, { tMap: { value: map.target.texture }, uArea: { value: map.area }, tCover: { value: surfaces.cover }, tLawn: { value: lawn }, uBase: { value: base }, uReach: { value: this.reach }, uTime: this.time });
       s.vertexShader = `attribute vec2 cell; attribute vec4 blade; uniform sampler2D tMap, tCover, tLawn; uniform vec4 uArea; uniform float uBase, uReach, uTime; varying vec3 vTint;
         float rn(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }\n` + s.vertexShader

@@ -5,14 +5,18 @@ import { Car } from './game/car.ts';
 import { ChaseCamera } from './game/camera.ts';
 import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
+import { Clock } from './game/clock.ts';
 import { Travel } from './game/travel.ts';
 import { Life } from './game/life.ts';
 import type { CarPart } from './render/carmodel.ts';
 import { Garage, type Spot } from './game/garage.ts';
 import { Person } from './game/person.ts';
 import { type Actions, Input, NO_ACTIONS } from './input/input.ts';
+import { Air } from './render/air.ts';
 import { Assets } from './render/assets.ts';
 import { Border } from './render/border.ts';
+import { EYES, ownBody } from './render/eyes.ts';
+import { Lamps } from './render/lamps.ts';
 import { CarModel } from './render/carmodel.ts';
 import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
@@ -20,7 +24,7 @@ import { Governor, pickQuality } from './render/quality.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
 import { LIGHT } from './render/light.ts';
 import { Mirror } from './render/mirror.ts';
-import { Sky, patchSunShadows } from './render/sky.ts';
+import { Sky, patchLights } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
 import { Town } from './render/town.ts';
 import { TownModel3D } from './render/townmodel.ts';
@@ -52,7 +56,7 @@ async function start() {
   const q = pickQuality(renderer), area = new PlayArea(playArea.ring as XY[]), border = new Border(area.poly, (x, y) => area.signed(x, y).d);
   // Light phones draw straight to the screen; only the big map's close view needs the extra step.
   let post = q.shading ? new Post(renderer, q, border) : null;
-  patchSunShadows();
+  patchLights();
   toneCurve(renderer, LIGHT.exposure);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -79,7 +83,7 @@ async function start() {
 
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
-  scene.add(me.model);
+  scene.add(me.model); ownBody(me.model);
   const red = new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street); scene.add(red.group);
   let ride = new Car(physics, world, red.shape, red, SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
   const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
@@ -88,6 +92,8 @@ async function start() {
   view.behind(me.heading);
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
   const life = new Life({ scene, physics, world, me, garage, field: town.field, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
+  // The browser tests need the same light every time, so there the clock stands.
+  const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
   const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
@@ -104,7 +110,9 @@ async function start() {
     player.x = at.x; player.y = at.z; player.heading = ride.driven ? ride.heading : me.heading; player.yaw = view.yaw; player.driving = ride.driven; player.car[0] = ride.position.x; player.car[1] = ride.position.z;
     return player;
   };
-  hud.onMap = () => { document.exitPointerLock?.(); hud.map.show(where()); };
+  hud.map.onTime = () => clock.later();
+  // Maps are always shown by day.
+  hud.onMap = () => { sky.set(LIGHT.start); document.exitPointerLock?.(); hud.map.show(where()); };
   hud.map.onClose = () => { model.leave(); view.jump(); left = 0; tiles.around(where().x, -player.y); input.lock(); };
   hud.map.onTravel = (x, y) => { if (life.boarding.busy) { life.boarding.cancel(); free(); } travel.go(x, y); };
   hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
@@ -132,14 +140,15 @@ async function start() {
   /** Draws the game's world as the camera stands, for a map only up to the border. `at` is where the action is. */
   const show = (at: THREE.Vector3, dt: number, ends = false) => {
     camera.updateMatrixWorld();
-    sky.follow(camera, view.look);
+    sky.follow(camera, view.look); sky.update(dt, camera.position);
+    lamps.update(dt, camera.position, view.look, garage.live, sky.dark);
     town.update(camera, view.look, dt);
     far.update(camera, view.look);
     sky.updateFar(renderer, scene, at, far);
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
-    if (post) post.render(scene, camera, ends); else renderer.render(scene, camera);
+    if (post) post.render(scene, camera, ends, { dir: sky.toSun, rays: ends ? 0 : sky.rays }); else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
     renderer, camera, far, built, index, quality: q, landmark: town.centre, land, border,
@@ -155,6 +164,7 @@ async function start() {
     if (a.view && !me.flying && !life.boarding.busy) { view.inside = !view.inside; if (ride.driven) ride.sitInside(view.inside); view.jump(); }
     if (a.open && part) { part.car.toggle(part.name); if (!ride.driven) life.boarding.touch(part.car.grip(part.name, view.look.clone().copy(me.position).setY(me.position.y + 1))); }
     if (a.map) hud.onMap();
+    if (a.later) clock.later();
     if (a.fly && hud.settings.get('debug') && !travel.busy) fly();
     if (travel.step()) view.jump();
     hud.travelling(travel.busy);
@@ -173,17 +183,20 @@ async function start() {
       for (const c of garage.live) c.read();
     }
     const alpha = left / STEP;
+    me.facing = view.inside && !me.flying ? view.yaw + Math.PI : null;
     if (!ride.driven) me.draw(dt, alpha);
     for (const c of garage.live) c.draw(alpha, dt);
-    life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null, view.inside);
+    life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null);
     const at = ride.driven ? ride.position : me.position;
     if (!travel.busy) garage.update(at);
     const beside = ride.driven || me.busy || me.flying ? null : garage.nearest(me.position, CAR.enter), name = ride.driven ? ride.glovebox : beside?.partAt(me.position) ?? null;
     near = beside !== null; part = name && { car: beside ?? ride, name };
-    if (!ride.driven && !me.busy) me.model.visible = !view.inside || me.flying;
-    view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
+    if (!ride.driven && !me.busy) me.model.visible = true;
+    EYES.value = view.inside && !me.flying && (ride.driven || !me.busy) ? 1 : 0;
+    view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
+    clock.tick(dt); sky.set(clock.hour); air.update(dt, at, sky.height);
     test.pose?.(camera, view.look);
     show(at, dt);
     hud.where(where());
@@ -191,9 +204,9 @@ async function start() {
     const drawn = renderer.info.render.calls;
     hud.update(ride.driven, me.flying, near, part?.name ?? null, !!part?.car.standsOpen(part.name), ride.speed, world.toEdge(at.x, -at.z) < 1.5);
     // The mirror waits while the small map is drawn: together they are too much for one frame.
-    if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
+    if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, mirror, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, mirror, clock, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;

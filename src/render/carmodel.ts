@@ -4,6 +4,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bake } from './assets.ts';
 import { Dents } from './dent.ts';
+import { lit } from './lit.ts';
 
 export interface CarShape {
   wheels: Record<'fl' | 'fr' | 'rl' | 'rr', [number, number, number]>;
@@ -240,6 +241,7 @@ export class CarModel {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 });
     m.defines = { USE_UV: '' };
     m.onBeforeCompile = (s) => {
+      lit(s);
       s.uniforms.glow = this.glow;
       s.fragmentShader = 'uniform vec4 glow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { float c = floor(vUv.x+.5); float on = c == ${CHANNEL.day}. ? glow.x : c == ${CHANNEL.tail}. ? glow.y : c == ${CHANNEL.brake}. ? glow.z : c == ${CHANNEL.reverse}. ? glow.w : 0.; totalEmissiveRadiance += diffuseColor.rgb*on*2.2; }`);

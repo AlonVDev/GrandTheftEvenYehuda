@@ -3,8 +3,8 @@ import * as THREE from 'three';
 
 /** Only what stands still and is large is mirrored: the streets, houses and sky close by. Fences, plants and cars would cost more than they show. Lights must be on this layer too. */
 export const MIRROR_LAYER = 3;
-/** Metres the car moves, and seconds that pass, before the street is drawn again. */
-const MOVED = 0.8, PAUSE = 0.2;
+/** Metres the car moves, seconds that pass, and hours that the day goes on, before the street is drawn again. */
+const MOVED = 0.8, PAUSE = 0.2, LATER = 0.06;
 
 export interface Mirrored { position: THREE.Vector3; dressed: { full: { mirror: (t: THREE.Texture) => void } | null } }
 
@@ -17,6 +17,7 @@ export class Mirror {
   private side = -1;
   private turn = 0;
   private wait = 0;
+  private hour = -1;
   private car: Mirrored | null = null;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, size: number, reach: number) {
@@ -26,11 +27,12 @@ export class Mirror {
   }
 
   /** Once a frame, before the picture is drawn. `cars` are those that are drawn in full. */
-  update(dt: number, nearest: Mirrored | null, cars: readonly Mirrored[]) {
+  update(dt: number, hour: number, nearest: Mirrored | null, cars: readonly Mirrored[]) {
     if (!nearest) return;
     this.wait -= dt;
     if (this.side < 0) {
-      if (this.wait > 0 || (nearest === this.car && nearest.position.distanceTo(this.at) < MOVED)) return;
+      if (this.wait > 0 || (nearest === this.car && nearest.position.distanceTo(this.at) < MOVED && Math.abs(hour - this.hour) < LATER)) return;
+      this.hour = hour;
       this.car = nearest; this.at.copy(nearest.position); this.side = 0;
       this.eyes.position.copy(this.at); this.eyes.position.y += 0.95;
       // Which way each eye of the cube looks is known only after its first drawing.

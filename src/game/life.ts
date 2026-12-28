@@ -63,10 +63,10 @@ export class Life {
   step(dt: number) { for (const c of this.p.garage.live) if (!c.asleep) this.street.check(c, dt); }
 
   /** Once a frame, after the cars were put in their places. `riding` is the car the player sits in. */
-  update(dt: number, at: THREE.Vector3, look: THREE.Vector3, riding: Car | null, inside: boolean) {
+  update(dt: number, at: THREE.Vector3, look: THREE.Vector3, riding: Car | null) {
     const cars = this.p.garage.live;
     for (const c of cars) if (c.driver && c.dressed.full) this.boarding.sitting(c.driver, c);
-    this.boarding.update(dt, riding, inside);
+    this.boarding.update(dt, riding);
     this.crowd.update(dt, at, look, cars); this.traffic?.update(at, look);
     this.debris.update(dt); this.puffs.update(dt);
     if ((this.smoked += dt) > 0.11) {

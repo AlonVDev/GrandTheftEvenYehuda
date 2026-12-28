@@ -31,7 +31,7 @@ const BLUR = DEPTH + /* glsl */ `
 uniform sampler2D tShade; uniform vec2 dir;
 void main(){ float z = far(vUv), s = 0., w = 0.; for(int i = -3; i <= 3; i++){ vec2 u = vUv+dir*float(i); float k = exp(-float(i*i)*.16)*exp(-abs(far(u)-z)*(9./(1.+z*.12))); s += texture2D(tShade,u).r*k; w += k; } gl_FragColor = vec4(vec3(s/w),1.); }`;
 const FINISH = DEPTH + MISTY + /* glsl */ `
-uniform sampler2D tColor, tShade, tGlow; uniform mat4 toWorld; uniform vec3 mist;
+uniform sampler2D tColor, tShade, tGlow, tRays; uniform vec4 sunAt; uniform mat4 toWorld; uniform vec3 mist;
 void main(){
   vec3 c = texture2D(tColor,vUv).rgb;
   #ifdef SOFT
@@ -39,6 +39,9 @@ void main(){
   // Sunlit places keep most of their light: only the sky's share is blocked in a corner.
   c *= mix(vec3(1.), pow(vec3(a),vec3(1.,1.04,1.1)), mix(1.,.5,smoothstep(.25,.9,l)));
   c += texture2D(tGlow,vUv).rgb*.05;
+  #ifdef RAYS
+  c += texture2D(tRays,vUv).rgb*sunAt.z;
+  #endif
   #endif
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
@@ -49,6 +52,14 @@ void main(){
   #endif
   gl_FragColor.rgb += (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
 }`;
+/** Light from the sun through gaps in trees and clouds: first the bright sky round the sun, then drawn out away from it. */
+const SKYLIGHT = DEPTH + /* glsl */ `
+uniform sampler2D tColor; uniform vec4 sunAt;
+void main(){ vec2 d = (vUv-sunAt.xy)*vec2(lens.x/lens.y,1.); float open = texture2D(tDepth,vUv).r >= 1. ? 1. : 0.; vec3 c = min(texture2D(tColor,vUv).rgb,vec3(4.)); gl_FragColor = vec4(max(c-.35,0.)*open*exp(-dot(d,d)*5.),1.); }`;
+const RAYS = (samples: number) => /* glsl */ `
+uniform sampler2D tColor; uniform vec4 sunAt; uniform float reach; varying vec2 vUv;
+void main(){ vec2 to = (sunAt.xy-vUv)*reach; float turn = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 s = vec3(0.); float w = 0.;
+  for(int i = 0; i < ${samples}; i++){ float k = (float(i)+turn)/${samples}., f = 1.-.75*k; s += texture2D(tColor,vUv+to*k).rgb*f; w += f; } gl_FragColor = vec4(s/w,1.); }`;
 const GLOW = /* glsl */ `
 uniform sampler2D tColor; uniform vec2 step1; uniform float over; varying vec2 vUv;
 void main(){ vec3 s = vec3(0.); for(int x = -2; x <= 2; x++) for(int y = -2; y <= 2; y++) s += min(texture2D(tColor,vUv+vec2(float(x),float(y))*step1).rgb, vec3(6.)); gl_FragColor = vec4(max(s/25.-over,0.),1.); }`;
@@ -57,19 +68,24 @@ export class Post {
   private readonly color: THREE.WebGLRenderTarget;
   private readonly shade = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }));
   private readonly glow = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType }));
+  private readonly rays = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType }));
+  /** Where the sun is in the picture, and how strong its rays are. */
+  private readonly sunAt = new THREE.Vector4();
+  private readonly spot = new THREE.Vector3();
   private readonly scene = new THREE.Scene();
   private readonly eye = new THREE.Camera();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly lens = new THREE.Vector4();
-  private readonly pass: Record<'shade' | 'blur' | 'glow' | 'finish' | 'border', THREE.ShaderMaterial>;
+  private readonly pass: Record<'shade' | 'blur' | 'glow' | 'open' | 'rays' | 'finish' | 'border', THREE.ShaderMaterial>;
   private readonly size = new THREE.Vector2();
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly q: Quality, border: Border) {
     this.color = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
     const make = (fragmentShader: string, uniforms: Record<string, unknown>, defines: Record<string, number> = {}, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped, defines, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) });
-    const depth = { tDepth: this.color.depthTexture, lens: this.lens }, light = { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture }, soft: Record<string, number> = q.shading ? { SOFT: 1 } : {};
+    const depth = { tDepth: this.color.depthTexture, lens: this.lens }, light = { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture, tRays: this.rays[0].texture, sunAt: this.sunAt }, soft: Record<string, number> = q.shading ? { SOFT: 1, ...(q.rays ? { RAYS: 1 } : {}) } : {};
     this.pass = {
       shade: make(SHADE(q.shading), { ...depth, texel: new THREE.Vector2() }), blur: make(BLUR, { ...depth, tShade: null as THREE.Texture | null, dir: new THREE.Vector2() }),
+      open: make(SKYLIGHT, { ...depth, tColor: this.color.texture, sunAt: this.sunAt }), rays: make(RAYS(q.rays || 1), { tColor: null, sunAt: this.sunAt, reach: 0 }),
       glow: make(GLOW, { tColor: null, step1: new THREE.Vector2(), over: 0 }), finish: make(FINISH, light, soft, true),
       border: make(FINISH, { ...depth, ...light, tBorder: border.uniforms.tBorder.value, borderAt: border.uniforms.borderAt.value, toWorld: new THREE.Matrix4(), mist: new THREE.Color().setStyle(MIST, THREE.LinearSRGBColorSpace) }, { ...soft, BORDER: 1 }, true),
     };
@@ -81,14 +97,16 @@ export class Post {
     this.color.setSize(x, y);
     for (const t of this.shade) t.setSize(w, h);
     for (const t of this.glow) t.setSize(Math.ceil(x / 8), Math.ceil(y / 8));
+    for (const t of this.rays) t.setSize(Math.ceil(x / 4), Math.ceil(y / 4));
   }
 
   /** `ends`: for the maps, with mist instead of everything outside the border. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ends = false) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ends = false, sun: { dir: THREE.Vector3; rays: number } | null = null) {
     const r = this.renderer, p = this.pass, ty = Math.tan((camera.fov * Math.PI) / 360);
     this.lens.set(ty * camera.aspect, ty, camera.near, camera.far);
     r.setRenderTarget(this.color); r.render(scene, camera);
     if (this.q.shading) this.soften();
+    if (this.q.rays) this.shine(camera, sun);
     if (ends) p.border.uniforms.toWorld.value.copy(camera.matrixWorld);
     this.draw(ends ? p.border : p.finish, null);
   }
@@ -103,7 +121,21 @@ export class Post {
     p.glow.uniforms.tColor.value = g2.texture; p.glow.uniforms.over.value = 0; p.glow.uniforms.step1.value.set(3 / g.width, 3 / g.height); this.draw(p.glow, g);
   }
 
-  dispose() { this.color.depthTexture?.dispose(); for (const t of [this.color, ...this.shade, ...this.glow]) t.dispose(); for (const m of Object.values(this.pass)) m.dispose(); this.quad.geometry.dispose(); }
+  private shine(camera: THREE.PerspectiveCamera, sun: { dir: THREE.Vector3; rays: number } | null) {
+    const p = this.pass, [a, b] = this.rays, s = this.sunAt, v = this.spot;
+    s.z = 0;
+    if (!sun || sun.rays <= 0) return;
+    v.copy(sun.dir).transformDirection(camera.matrixWorldInverse);
+    if (v.z > -0.25) return;
+    const z = -v.z, x = v.x / z / this.lens.x, y = v.y / z / this.lens.y, off = Math.max(Math.abs(x), Math.abs(y));
+    // The sun may stand a little outside the picture; then the rays come in from its edge.
+    s.set(x * 0.5 + 0.5, y * 0.5 + 0.5, sun.rays * (1 - THREE.MathUtils.smoothstep(off, 1, 1.7)), 0);
+    if (s.z <= 0) return;
+    this.draw(p.open, a);
+    for (const [from, to, reach] of [[a, b, 0.32], [b, a, 0.75]] as const) { p.rays.uniforms.tColor.value = from.texture; p.rays.uniforms.reach.value = reach; this.draw(p.rays, to); }
+  }
+
+  dispose() { this.color.depthTexture?.dispose(); for (const t of [this.color, ...this.shade, ...this.glow, ...this.rays]) t.dispose(); for (const m of Object.values(this.pass)) m.dispose(); this.quad.geometry.dispose(); }
 
   private draw(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
     this.quad.material = m;
