@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from cars import CARS, read
+from racing import OUT as CLEAN, RACING
 
 OUT = "out/export/fleet"
 KIND = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -96,9 +97,11 @@ def main():
     src = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
     index = {}
-    for ours, theirs in CARS.items():
-        light = f"{src}/{theirs}_l.glb"
-        e, p, n, c, f = soup(light if os.path.exists(light) else f"{src}/{theirs}.glb")
+    # The racing cars come from racing.py, without marks and drivers.
+    files = {**{k: f"{src}/{v}" for k, v in CARS.items()}, **{k: f"{CLEAN}/{v[0]}" for k, v in RACING.items()}}
+    for ours, path in files.items():
+        light = f"{path}_l.glb"
+        e, p, n, c, f = soup(light if os.path.exists(light) else f"{path}.glb")
         with open(f"{OUT}/{ours}.bin", "wb") as out:
             for v in (p.astype("<f4"), n.astype("<f4"), np.clip(c, 0, 1).astype("<f4"), f.astype("<u4")):
                 out.write(v.tobytes())

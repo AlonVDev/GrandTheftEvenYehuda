@@ -25,6 +25,8 @@ The /map page shows the first table.
 | Source | Link | License | Date | Credit in the game |
 |---|---|---|---|---|
 | CARLA simulator car models | https://bitbucket.org/carla-simulator/carla-content | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | taken by White City 2026-12-24 and later | "Cars based on models from the CARLA simulator, CC BY 4.0, modified" |
+| VDrift car F40, by Liviu95, imported by asasinuxp | https://github.com/VDrift/vdrift-data | [GPL-2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html) | taken by White City before v191, by us 2026-12-28 | "Racing and classic cars from VDrift (GPL-2.0) and Speed Dreams (Free Art License), modified": every author in public/cars/CREDITS.txt |
+| Speed Dreams, 11 racing and classic cars | https://www.speed-dreams.net | [Free Art License 1.3](https://artlibre.org/licence/lal/en/) | the same | the same |
 | White City's trucks | amitagiv/white-city, tools/models/iltrucks.py | our own work, CC0 | copied 2026-12-28 | none needed |
 | Poly Haven, roof, wood, shutter textures and plant scans, through White City | https://polyhaven.com | CC0 | as in White City | "Poly Haven (CC0)" |
 | MakeHuman community assets, the player and the people in the streets, through White City | https://static.makehumancommunity.org | CC0 | as in White City | "MakeHuman community (CC0)" |
