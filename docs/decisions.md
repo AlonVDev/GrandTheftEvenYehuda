@@ -76,6 +76,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,
   nobody bleeds and everybody gets up again. Houses, walls, fences and trees never break: they copy the real place (Amit, 2026-12-28).
 - People in the streets are White City's made-up ones (MakeHuman), light models only. M08 has a real person's face and the police wait: person.py refuses both.
+- On a desktop cars mirror the real street round them (src/render/mirror.ts, as White City does); phones mirror a drawn street, because of the triangles.
+  Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).
 - Traffic keeps to the streets of the road graph, never service roads. It is made near the player and goes again out of sight (session, 2026-12-28).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
   Only the nearest are real cars; the others are light models drawn in one go (Amit, 2026-12-28). Its 12 racing cars (VDrift, Speed Dreams;

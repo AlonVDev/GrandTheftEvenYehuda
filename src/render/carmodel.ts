@@ -45,6 +45,8 @@ export class CarModel {
   private readonly dents = new Dents();
   private readonly file: Extras;
   private apart = false;
+  /** Everything that mirrors the street. */
+  private readonly shiny: THREE.MeshStandardMaterial[] = [];
   private readonly boxes = new Map<CarPart, THREE.Box3>();
   private readonly axis = new THREE.Vector3();
   private static readonly X = new THREE.Vector3(1, 0, 0);
@@ -58,11 +60,12 @@ export class CarModel {
     // Wheels are stored with a radius of one.
     this.size = new THREE.Vector3().setScalar(this.shape.tireR / scale);
     gltf.scene.updateMatrixWorld(true);
-    const paint = this.paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.03, vertexColors: true, envMap, envMapIntensity: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+    const paint = this.paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.02, reflectivity: 0.6, vertexColors: true, envMap, envMapIntensity: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
     const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.8, envMap });
-    const glass = this.glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.6, envMap, envMapIntensity: 1.1 });
+    const glass = this.glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.6, envMap, envMapIntensity: 2.2 });
     const lens = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.35, envMap, depthWrite: false });
+    this.shiny.push(paint, bright, glass, lens); this.setPaint(new THREE.Color(color).getHex());
     const groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>(), lamps = this.lampMaterial();
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -214,7 +217,13 @@ export class CarModel {
   place(at: THREE.Vector3, turn: THREE.Quaternion) { this.group.position.copy(at); this.group.quaternion.copy(turn); }
   get full() { return this; }
 
-  setPaint(color: number) { this.paint.color.set(color); }
+  /** White City's paint: most colours are metallic, the light ones are plain lacquer. */
+  setPaint(color: number) {
+    const p = this.paint, l = p.color.set(color).r * 0.3 + p.color.g * 0.6 + p.color.b * 0.1, metal = l < 0.6;
+    p.metalness = metal ? 0.5 : 0.02; p.roughness = metal ? 0.3 : 0.28; p.envMapIntensity = metal ? 1.05 : 0.95;
+  }
+  /** Mirror this street from now on. */
+  mirror(street: THREE.Texture) { for (const m of this.shiny) m.envMap = street; }
   setLamps(brake: boolean, reverse: boolean) { this.glow.value.z = brake ? 1 : 0; this.glow.value.w = reverse ? 1 : 0; }
 
   private lampMaterial(): THREE.MeshStandardMaterial {
