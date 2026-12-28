@@ -25,7 +25,8 @@ One line each. Replace a line when it changes; git keeps the history.
   (Alon, 2026-12-27).
 - One house on Irus HaArgaman has its walls, gate and frame colours from White City v193 (choice 4,
   coordinator, 2026-12-27). To undo it, delete entry 2796 under "replace" in data/fixes/buildings.json.
-- White City's tone curve is used on every device (session, 2026-12-27).
+- White City's tone curve is used on every device, with less brightening of shade and less added
+  colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's
   style, other menus a GTA style, both in phase 2 (Alon, 2026-12-26).
 - Private interiors are not in the first version (Alon, 2026-12-26).

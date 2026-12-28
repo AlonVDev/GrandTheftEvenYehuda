@@ -31,7 +31,7 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader
       // Mute the scanned green, then let the tree's own colour decide.
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.86,1.06,.62), .72)*1.4; }`)
+        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.88,1.04,.62), .66)*1.42; }`)
       // A leaf is lit the same from both sides, because its normal stands for the whole clump.
       .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
