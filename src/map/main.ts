@@ -2,11 +2,17 @@
 // The photos come from public/map/photos/. Without that folder the page shows blue squares.
 import { CREDITS, type Lang } from '../ui/text.ts';
 import { MAP_TEXT, type MapKey } from '../ui/text.map.ts';
+import { KINDS } from '../ui/text.find.ts';
+import { loadPlan } from '../world/plan.ts';
 import { type GameSquares, type Photos, type Town, load } from './data.ts';
+import findUrl from './data/find.json?url';
 import photosUrl from './data/photos.json?url';
 import townUrl from './data/town.json?url';
-import { lonLatToTile, toLonLat } from './geo.ts';
+import { type FindData, Finder, type Hit } from './find.ts';
+import { lonLatToTile, toLonLat, toMetres } from './geo.ts';
 import { listen } from './input.ts';
+import { TownNames } from './names.ts';
+import { searchBox } from './search.ts';
 import { streetFrame, streetLink } from './street.ts';
 import { Used } from './used.ts';
 import { COLOUR, RANK, TURN, View } from './view.ts';
@@ -15,12 +21,14 @@ import { COLOUR, RANK, TURN, View } from './view.ts';
 const NIGHT = 1500;
 const LANG_KEY = 'gtey-lang';
 const COUNTED = ['buildings', 'plots', 'walls', 'trees', 'crossings', 'objects'] as const;
-const SWITCHES: MapKey[] = ['rank', 'photos', 'queue', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
+const SWITCHES: MapKey[] = ['street_names', 'rank', 'photos', 'queue', 'squares', 'buildings', 'measured', 'streets', 'sidewalks', 'plots', 'walls', 'trees', 'crossings', 'objects'];
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text });
 
 let lang: Lang = (new URLSearchParams(location.search).get('lang') ?? localStorage.getItem(LANG_KEY)) === 'en' ? 'en' : 'he';
-let used: Used | null = null;
+/** Closest a search comes to a house or place, and to a street: pixels per metre. */
+const CLOSE = 5, CLOSE_STREET = 2;
+let used: Used | null = null, names: TownNames | null = null;
 let view: View | null = null, point: [number, number] | null = null;
 const say = (k: MapKey, ...values: string[]) => values.reduce((s, v, i) => s.replace(`{${i}}`, v), MAP_TEXT[lang][k]);
 const number = (n: number) => n.toLocaleString(lang);
@@ -32,6 +40,7 @@ function write() {
   for (const e of document.querySelectorAll<HTMLElement>('[data-text]')) e.textContent = say(e.dataset.text as MapKey);
   for (const e of document.querySelectorAll<HTMLElement>('[data-label]')) { e.ariaLabel = say(e.dataset.label as MapKey); e.title = e.id === 'map' ? '' : e.ariaLabel; }
   used?.write();
+  for (const e of document.querySelectorAll<HTMLInputElement>('[data-hint]')) e.placeholder = say(e.dataset.hint as MapKey);
   if (!view) return;
   const { rows, newest } = view.photos, all = rows.length * rows[0].length, saved = rows.join('').replaceAll('0', '').length;
   el('saved').textContent = say('saved', number(saved), number(all));
@@ -48,6 +57,7 @@ function facts(v: View) {
   el('tip').hidden = !!point;
   if (!point) return;
   const { photo, square } = v.picked, [lon, lat] = toLonLat(...point), { zoom, x0, y0, rows } = v.photos;
+  el('found').textContent = names?.found?.title ?? say('picked');
   street(lat, lon);
   const lines: [string, string][] = [[say('photo'), say(!photo ? 'photo_outside' : rows[photo[1]][photo[0]] === '1' ? 'photo_yes' : 'photo_no')]];
   if (photo) lines.push([say('photo_name'), `${zoom}/${x0 + photo[0]}/${y0 + photo[1]}.jpg`]);
@@ -72,14 +82,20 @@ function street(lat: number, lon: number) {
   el<HTMLAnchorElement>('street_link').href = streetLink(lat, lon);
 }
 
-function pick(v: View, px: number, py: number) {
-  point = v.toMap(px, py);
+/** Tell about a place, in map metres. */
+function choose(v: View, at: [number, number]) {
+  point = at;
   const { x0, y0, zoom, rows } = v.photos, [tx, ty] = lonLatToTile(...toLonLat(...point), zoom), i = Math.floor(tx) - x0, j = Math.floor(ty) - y0;
   const size = v.squares?.size;
   v.picked = { photo: rows[j]?.[i] ? [i, j] : null, square: size ? [Math.floor(point[0] / size), Math.floor(point[1] / size)] : null };
   fold(true);
   facts(v);
   el('panel').scrollTop = 0;
+}
+
+function pick(v: View, px: number, py: number) {
+  if (names) names.found = null;
+  choose(v, v.toMap(px, py));
   const p = el('panel').getBoundingClientRect();
   if (p.top > 60 && py > p.top) v.move(0, p.top / 2 - py); // a phone's panel covers the bottom: bring the square above it
   v.redraw();
@@ -112,6 +128,19 @@ function legend(groups: MapKey[], colours: string[], id: string) {
   return list;
 }
 
+/** Streets, houses and places by name, and a position written as 32.27, 34.88. */
+function search(v: View, town: TownNames, data: FindData) {
+  const finder = new Finder(data, town.streets, Object.fromEntries(Object.entries(KINDS).map(([k, t]) => [k, [t.he, t.en]])));
+  const spot = (text: string): Hit[] => { const m = text.match(/^\s*(3[23]\.\d+)[\s,]+(3[45]\.\d+)\s*$/); return m ? [{ kind: 'spot', title: `${m[1]}, ${m[2]}`, sub: say('spot'), at: toMetres(Number(m[2]), Number(m[1])) }] : []; };
+  searchBox({
+    box: el<HTMLInputElement>('find'), list: el('hits'), clear: el('clear'), none: () => say('find_none'), note: () => say('find_note'),
+    find: (text) => [...spot(text), ...finder.find(text, (k) => KINDS[k]?.[lang] ?? '')],
+    pick: (h) => { town.found = h; choose(v, h.at); cover(v); v.show(town.box(h), h.kind === 'street' ? CLOSE_STREET : CLOSE); },
+    cleared: () => { town.found = null; facts(v); v.redraw(); },
+  });
+  el('search').hidden = false;
+}
+
 /** What the panel covers now. */
 function cover(v: View) {
   const p = el('panel').getBoundingClientRect(), beside = p.width < innerWidth * 0.6;
@@ -139,8 +168,11 @@ try {
   el('fit').onclick = () => fit(v);
   addEventListener('resize', () => v.redraw());
   new ResizeObserver(() => cover(v)).observe(el('panel'));
-  // The game's own list of squares, so this page is right as soon as the game is published.
-  v.squares = await load<GameSquares>(`${import.meta.env.BASE_URL}world/index.json`, 'tiles');
+  // The game's own list of squares and its drawn map with the street names, so this page is right as soon as the game is published.
+  const [squares, plan, data] = await Promise.all([load<GameSquares>(`${import.meta.env.BASE_URL}world/index.json`, 'tiles'), loadPlan(import.meta.env.BASE_URL), load<FindData>(findUrl, 'homes')]);
+  v.squares = squares;
+  names = new TownNames(plan, v);
+  search(v, names, data);
   v.redraw();
 } catch (e) {
   console.error(e);

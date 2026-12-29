@@ -247,6 +247,15 @@ async function play(b, url, size) {
   } finally { await g.close(); }
 }
 
+/** The search of the /map page: a shop by a part of its name, a street, and a house by its number. */
+async function searching(page) {
+  const top = (text) => page.fill('#find', text).then(() => page.textContent('#hits [role=option] span')), picture = () => page.evaluate(() => document.getElementById('map').toDataURL());
+  const before = await picture(), shop = await top('סטופ'), street = await top('השומרון'), house = await top('השומרון 6');
+  await page.press('#find', 'Enter');
+  await page.waitForTimeout(500);
+  return { shop: shop === 'סטופמרקט', street: street === 'השומרון', house: house === 'השומרון 6' && (await page.textContent('#found')) === house, moved: (await picture()) !== before };
+}
+
 /** "Images and data" on the /map page, with one made-up photo: a tap on its name brings the map there, a switch draws its file. */
 async function usedSection(page) {
   const picture = () => page.evaluate(() => document.getElementById('map').toDataURL());
@@ -254,6 +263,7 @@ async function usedSection(page) {
   await page.click('#used > summary');
   await page.waitForSelector('#used .photos button');
   await page.click('#used .photos button');
+  await page.click('#fit'); // the search before this left the map close to one house, where no tree may be
   await page.waitForTimeout(400);
   const before = await picture();
   await page.click('#used details:nth-of-type(2) > summary');
@@ -283,8 +293,8 @@ async function map(b, url) {
       const ui = await page.evaluate(() => ({ dir: document.documentElement.dir, facts: document.querySelectorAll('#facts dt').length, failed: !document.getElementById('failed').hidden, street: document.getElementById('street_link').href }));
       await page.click('#lang');
       const en = await page.evaluate(() => document.documentElement.dir + document.querySelector('h1').textContent);
-      const used = await usedSection(page);
-      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['a tap offers Street View of that place', /map_action=pano&viewpoint=32\.\d+,34\.\d+$/.test(ui.street), ui.street], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
+      const found = await searching(page), used = await usedSection(page);
+      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['a tap offers Street View of that place', /map_action=pano&viewpoint=32\.\d+,34\.\d+$/.test(ui.street), ui.street], ['search finds a shop, a street and a house', found.shop && found.street && found.house && found.moved, JSON.stringify(found)], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
     } finally { await ctx.close(); }
   }
   console.log(`${bad.length ? 'FAIL' : 'PASS'} map page`);

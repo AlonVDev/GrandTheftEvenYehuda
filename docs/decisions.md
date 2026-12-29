@@ -22,6 +22,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - The /map page lists every image and data source used for the map, in a section hidden at first (Alon, 2026-12-28).
 - A square picked on the /map page shows Google's own live Street View of it (Alon, 2026-12-28): inside the page once the
   site has a Google key, a link until then. The page keeps no picture from it.
+- Street names and the search on the /map page read the game's own files, so a change in the game shows there too (Alon, 2026-12-29).
 - Cars may come from CARLA (CC BY 4.0), with credit in the game (Alon, 2026-12-26).
 - Shops keep their real names. The map view shows only the major ones (Alon,
   2026-12-26). No logos: our reading, since Alon mentioned names only.

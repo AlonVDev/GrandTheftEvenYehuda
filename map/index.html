@@ -22,7 +22,7 @@
         <small id="newest"></small>
       </section>
       <fieldset id="layers"><legend data-text="show"></legend></fieldset>
-      <section id="picked" hidden><h2 data-text="picked"></h2>
+      <section id="picked" hidden><h2 id="found" dir="auto"></h2>
         <iframe id="street" data-label="street_view" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
         <a id="street_link" class="wide" target="_blank" rel="noreferrer" data-text="street_open"></a>
         <dl id="facts"></dl></section>
@@ -34,6 +34,11 @@
       </footer>
     </div>
   </aside>
+  <div id="search" role="search" hidden>
+    <input id="find" type="search" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="search" dir="auto" data-label="find" data-hint="find_hint">
+    <button id="clear" data-label="clear" hidden>✕</button>
+    <ul id="hits" role="listbox" data-label="find" hidden></ul>
+  </div>
   <div id="zoom" dir="ltr">
     <button id="in" data-label="zoom_in">+</button><button id="out" data-label="zoom_out">−</button><button id="fit" data-label="fit">⤢</button>
   </div>

@@ -4,6 +4,7 @@ out/
 data/raw/
 public/world/
 src/map/data/town.json
+src/map/data/find.json
 src/map/data/used.json
 src/map/data/used/
 .env*

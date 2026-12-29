@@ -34,7 +34,7 @@ export class Used {
   private asked = false;
 
   constructor(private readonly view: View, private readonly box: HTMLDetailsElement, private readonly lang: () => Lang) {
-    view.over = (ctx, seen, px) => { if (box.open) this.draw(ctx, seen, px); };
+    view.over.push((ctx, seen, px) => { if (box.open) this.draw(ctx, seen, px); });
     box.ontoggle = () => { if (box.open && !this.asked) void this.open(); view.redraw(); };
     this.write();
   }
