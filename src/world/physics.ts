@@ -38,6 +38,27 @@ export class Physics {
     }
   }
 
+  /** Take one straight stretch of wall out of a tile, and put solid blocks where it still stands. `spans`: from and to along the wall, metres; `was` are the blocks of an earlier hit. */
+  open(key: string, w: { ax: number; ya: number; az: number; bx: number; yb: number; bz: number; high: number }, half: number, spans: [number, number][], was: Rapier.Collider[] | null): Rapier.Collider[] {
+    const list = this.tiles.get(key), out: Rapier.Collider[] = [], { R, world } = this, l = Math.hypot(w.bx - w.ax, w.bz - w.az) || 1, dx = (w.bx - w.ax) / l, dz = (w.bz - w.az) / l;
+    if (!list) return out;
+    if (was) for (const c of was) { const i = list.indexOf(c); if (i >= 0) { list.splice(i, 1); world.removeCollider(c, false); } }
+    else for (let i = 0; i < list.length; i++) {
+      const c = list[i]; if (c.shape.type !== R.ShapeType.TriMesh) continue;
+      const pos = c.vertices(), idx = c.indices(); if (!idx) continue;
+      const mine = (v: number) => { const x = pos[v * 3] - w.ax, z = pos[v * 3 + 2] - w.az, s = x * dx + z * dz; return s > -0.02 && s < l + 0.02 && Math.abs(x * dz - z * dx) < half + 0.02; };
+      const keep: number[] = []; for (let t = 0; t < idx.length; t += 3) if (!(mine(idx[t]) && mine(idx[t + 1]) && mine(idx[t + 2]))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      if (keep.length === idx.length) continue;
+      world.removeCollider(c, false); list[i] = this.mesh(pos, new Uint32Array(keep));
+    }
+    for (const [a, b] of spans) {
+      if (b - a < 0.15) continue;
+      const m = (a + b) / 2, g = w.ya + ((w.yb - w.ya) * m) / l, turn = Math.atan2(-dz, dx) / 2;
+      out.push(world.createCollider(R.ColliderDesc.cuboid((b - a) / 2, w.high / 2 + 0.15, half).setTranslation(w.ax + dx * m, g + w.high / 2 - 0.15, w.az + dz * m).setRotation({ x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }).setFriction(0.9)));
+    }
+    list.push(...out); return out;
+  }
+
   dropTile(key: string) { for (const c of this.tiles.get(key) ?? []) this.world.removeCollider(c, false); this.tiles.delete(key); }
 
   mesh(pos: Float32Array, idx: Uint32Array): Rapier.Collider {

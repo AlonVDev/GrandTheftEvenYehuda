@@ -171,9 +171,11 @@ export class CarModel {
   setSteer(angle: number) { const a = this.file.steerAxis, p = this.pivot.get('steer'); if (a && p) p.quaternion.setFromAxisAngle(this.axis.set(...a), angle); }
 
   /** Metres, in the car's own frame. */
-  dent(at: THREE.Vector3, dir: THREE.Vector3, depth: number, width: number) {
-    this.dents.hit([...this.joined.filter((j) => !j.mesh.material || j.mesh.material !== this.glass || depth > 0.05).map((j) => j.mesh.geometry)], at.divideScalar(this.scale), dir, depth / this.scale, width / this.scale);
+  dent(h: { at: THREE.Vector3; dir: THREE.Vector3; depth: number; width: number; seed: number }) {
+    this.dents.hit(this.joined.filter((j) => j.mesh.material !== this.glass || h.depth > 0.05).map((j) => j.mesh.geometry), this.at.copy(h.at).divideScalar(this.scale), h.dir, h.depth / this.scale, h.width / this.scale, h.seed);
   }
+
+  has(part: CarPart) { return !!this.file.hinge?.[part]; }
 
   /** Take a part off for good. It comes back as an object of its own, where it is in the world, or null when it is gone already. */
   tear(part: CarPart): THREE.Object3D | null {

@@ -91,7 +91,7 @@ async function start() {
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
-  const life = new Life({ scene, physics, world, me, garage, field: town.field, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
+  const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   // The browser tests need the same light every time, so there the clock stands.
   const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
@@ -120,6 +120,8 @@ async function start() {
   const swap = () => {
     if (life.boarding.busy) return;
     if (ride.driven) {
+      // Nobody steps out of a moving car: it brakes first. Asked again, it drives on.
+      if (ride.stopping || (Math.abs(ride.speed) > CAR.leave && !ride.aloft)) { ride.stopping = !ride.stopping; return; }
       ride.sitInside(false);
       if (life.boarding.leave(ride)) return;
       const out = ride.exit(); ride.driven = false; me.setPresent(true); me.place(out.x, out.y, out.z, ride.heading);
@@ -161,6 +163,7 @@ async function start() {
     const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
     jump ||= a.jump;
     if (a.use) swap();
+    else if (ride.stopping && Math.abs(ride.speed) < CAR.leave * 0.4) { ride.stopping = false; if (ride.driven) swap(); }
     if (a.view && !me.flying && !life.boarding.busy) { view.inside = !view.inside; if (ride.driven) ride.sitInside(view.inside); view.jump(); }
     if (a.open && part) { part.car.toggle(part.name); if (!ride.driven) life.boarding.touch(part.car.grip(part.name, view.look.clone().copy(me.position).setY(me.position.y + 1))); }
     if (a.map) hud.onMap();

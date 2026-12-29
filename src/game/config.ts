@@ -20,7 +20,7 @@ export const CAR = {
   /** Radians a car may lean before it is held; the hardest bend takes less. */ lean: 0.11,
   low: 0.5, dive: 0.8, fall: 19, calm: 3.2,
   /** Metres from the side of a car from which one can get in. */
-  /** Metres per second below which somebody can walk up and open the door. */ stopped: 3, enter: 1.8,
+  /** Metres per second below which somebody can walk up and open the door. */ stopped: 3, enter: 1.8, /** Above this speed it brakes first when the driver wants to get out. */ leave: 2.6,
 };
 
 /** Cars of the town, metres from the player: drawn, solid, a real car, may be drawn in full, back to a light one, with shade under it;

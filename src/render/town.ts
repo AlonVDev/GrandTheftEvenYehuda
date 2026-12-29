@@ -39,7 +39,7 @@ const WIRES = 90;
 /** Metres from which road cracks and street-name boards are drawn. */
 const CRACKS = 40, NAMES = 60, PLATES = 25;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; x0: number; y0: number }
+interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; x0: number; y0: number }
 
 export class Town {
   readonly field: PropField;
@@ -179,7 +179,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -191,8 +191,16 @@ export class Town {
   drop(key: string) {
     const v = this.tiles.get(key);
     if (!v) return;
-    this.scene.remove(v.group); v.own.forEach((g) => g.dispose()); this.tiles.delete(key); this.field.remove(key); this.loaded.set(v.x0, v.y0, false);
+    this.onDrop(key); this.scene.remove(v.group); v.own.forEach((g) => g.dispose()); this.tiles.delete(key); this.field.remove(key); this.loaded.set(v.x0, v.y0, false);
   }
+
+  /** Told when a tile is taken down: what was broken in it goes too. */
+  onDrop: (key: string) => void = () => {};
+  /** The built tiles, for what breaks in them. */
+  *stretches(): Generator<{ key: string; bays: Float32Array; group: THREE.Group; x0: number; y0: number }> { for (const [key, v] of this.tiles) yield { key, bays: v.bays, group: v.group, x0: v.x0, y0: v.y0 }; }
+  get size() { return this.index.size; }
+  group(key: string) { return this.tiles.get(key)?.group ?? null; }
+  get masonry() { return this.surfaces.material.plaster; }
 
   /** Everything of the built tiles that covers the ground, for the grass. */
   grounds(): THREE.Mesh[] { return [...this.tiles.values()].flatMap((v) => v.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && !!o.name)); }
