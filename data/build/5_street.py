@@ -53,6 +53,9 @@ def crossings(marks, fixes, roads, street, asphalt):
     the road. street: the asphalt with the islands that a crossing runs over."""
     out, used, lying = [], [], []
     gone = {tuple(g) for g in fixes["gone"]}
+    lost = sorted(gone - {(m[0], m[1]) for m in marks})
+    if lost:
+        raise SystemExit(f"FAIL 5_street: data/fixes/crossings.json 'gone' names no White City mark: {lost[:10]}")
     jobs = [(x, y, a, l / 2 + 1.5) for x, y, a, l in sorted(fixes["seen"], key=lambda q: -q[3])]
     for x, y, *_ in marks:
         n = None if (x, y) in gone else roads.near(x, y, DRIVE, 9)
