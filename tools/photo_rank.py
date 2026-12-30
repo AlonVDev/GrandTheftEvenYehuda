@@ -1,4 +1,5 @@
-"""Which aerial photos matter most for making the map right: landmarks and places we know a lot about first. No network.
+"""Which aerial photos matter most for making the map right: Hadassim, then landmarks and places we
+know a lot about. No network.
 
   python tools/photo_rank.py next [count]          the best photos that are saved and not finished yet, and why
   python tools/photo_rank.py look <x> <y> [reach]  the photo beside the same photo with our map over it, as one picture
@@ -13,7 +14,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 
 from govmap_geo import tile_to_lonlat
-from photo_order import AROUND, metres
+from photo_order import AROUND, NEAR, metres
 
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = ("rank_landmarks", "rank_known", "rank_homes", "rank_open")
@@ -26,6 +27,7 @@ MAIN = {"trunk", "primary", "secondary", "tertiary"}
 # What one thing of each kind adds, and how much a kind may add in all.
 WORTH = {"landmark": (8, 16), "major": (6, 24), "shop": (4, 16), "play": (3, 9), "facts": (3, 9), "stop": (2, 4), "main": (4, 4), "crossing": (1, 3), "measured": (1, 4)}
 CLOSE = 12
+FIRST = 50  # Hadassim comes before everything else, as in photo_order.py (Alon, 2026-12-30)
 DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 
@@ -71,6 +73,7 @@ def things():
 def rank(photos):
     """For every photo of the page's grid: None outside the border, else (place in GROUPS, score, what it shows)."""
     border = Polygon(read("in/gey/playarea.json")["ring"])
+    hadassim = Polygon(read("in/gey/hadassim.json")["ring"]).buffer(NEAR)
     kinds, shapes = zip(*things())
     tree, out = STRtree(shapes), []
     for j in range(len(photos["rows"])):
@@ -86,7 +89,9 @@ def rank(photos):
                 count[kinds[k]] = count.get(kinds[k], 0) + 1
             score = sum(min(count.get(k, 0) * each, most) for k, (each, most) in WORTH.items()) + sum(v for k, v in CENTRES.items() if k in count)
             score += CLOSE * max(0, 1 - shown.centroid.distance(Point(START)) / FAR)
-            group = 0 if count.keys() & {"landmark", "major", "play", *CENTRES} else 1 if count.keys() & {"shop", "facts", "stop", "main"} else 2 if count.keys() & {"house", "street"} else 3
+            first = hadassim.intersects(shown)
+            score += FIRST * first
+            group = 0 if first or count.keys() & {"landmark", "major", "play", *CENTRES} else 1 if count.keys() & {"shop", "facts", "stop", "main"} else 2 if count.keys() & {"house", "street"} else 3
             out.append((group, round(score * 10), count))
     return out
 
