@@ -17,7 +17,7 @@ const LOOK: Record<string, { fill?: string; line?: string; width?: number; metre
 };
 export const COLOUR: Record<string, string> = { photos: '#2a7fb8', street_names: '#f2efe9', squares: '#ffd84d', ...Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v.line && !v.fill ? v.line : v.fill!.slice(0, 7)])) };
 /** Photos still to come: the sooner, the brighter. */
-export const TURN = ['#f0653a', '#a84f38', '#66413a', '#3b3439'];
+export const TURN = ['#f7a23b', '#f0653a', '#a84f38', '#66413a', '#3b3439'];
 /** Photos to correct the map from: the more important, the stronger. The last one is for finished photos. */
 export const RANK = ['#ffd21f', '#3db8ff', '#b06bd6', '#6f7a86', '#37d67a'];
 const OUTSIDE = '#12181d', INSIDE = '#1f2a2f', MISSING = '#ffffff24', BORDER = '#f0a93b', PICKED = '#ffffff';

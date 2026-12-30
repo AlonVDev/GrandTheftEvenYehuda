@@ -17,7 +17,7 @@ Tests: `.venv/bin/pytest tools`.
   and is built into that page. The page has to stay online. No token is needed here.
 - Tiles go to `data/raw/govmap/`, which is not in git. A cloud machine's disk is deleted,
   so there give the project's shared folder: `--store /mnt/project-files/govmap-backup`.
-- `photo_order.py` decides the order: map views with houses, then streets and single houses, open land,
+- `photo_order.py` decides the order: all of Hadassim, then map views with houses, streets and single houses, open land,
   and last what is past the border, each from the town centre out. `plan` prints how many are left of
   each. The /map page shows the same queue. Run only one download at a time.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.

@@ -41,12 +41,13 @@ def test_tiles_come_in_whole_views_from_the_centre_out():
     assert sum(a != b for a, b in zip(views, views[1:])) == 15
 
 
-def test_photos_with_houses_come_first_and_none_is_lost():
+def test_hadassim_and_houses_come_first_and_none_is_lost():
     area = json.loads((photo_order.ROOT / "tools" / "govmap_areas.json").read_text())["town"]
     tiles = tiles_in(Area(**area), 20)
     ordered, group = photo_order.in_order(tiles, 20)
     assert photo_order.VIEW == VIEW_TILES and len(tiles) == 10_998 and sorted(ordered) == sorted(tiles)
-    assert [group[tile] for tile in ordered] == sorted(group.values()) and set(group.values()) == {0, 1, 2, 3}
+    assert [group[tile] for tile in ordered] == sorted(group.values()) and set(group.values()) == {0, 1, 2, 3, 4}
+    assert group[tuple(map(int, lonlat_to_tile(34.8851, 32.2865, 20)))] == 0  # in the middle of Hadassim
     views = [view_of(tile, 5) for tile in ordered]
     assert sum(a != b for a, b in zip(views, views[1:])) == len(set(views)) - 1
 
