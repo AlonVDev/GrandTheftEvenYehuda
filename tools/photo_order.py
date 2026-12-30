@@ -1,4 +1,4 @@
-"""In which order the aerial photos are fetched: houses first, then streets, then open land. No network.
+"""In which order the aerial photos are fetched: Hadassim (Alon, 2026-12-30), then houses, streets and open land. No network.
 
 The map in data/in/ says what each photo shows. The download (govmap_aerial.py) and the /map page use this same list."""
 import json
@@ -12,8 +12,9 @@ from shapely.geometry import Polygon, box
 from govmap_geo import Tile, by_priority, lonlat_to_tile, tile_to_lonlat, view_of
 
 ROOT = Path(__file__).resolve().parent.parent
-GROUPS = ("houses", "roads", "open", "outside")  # roads: streets, and views with only a few houses; outside: past the border of the play area
+GROUPS = ("hadassim", "houses", "roads", "open", "outside")  # roads: streets, and views with only a few houses; outside: past the border of the play area
 AROUND = 3.0  # metres round a house that belong in its photo
+NEAR = 30.0  # metres round Hadassim that are fetched with it
 MANY = 5  # photos with houses that make a map view one of the first: this brings most houses in the fewest nights
 VIEW = 5  # photos in a row and in a column that GovMap loads for one map view
 TOWN_CENTRE = (34.8890, 32.2697)  # longitude, latitude
@@ -32,6 +33,7 @@ def groups(tiles: list[Tile], zoom: int) -> dict[Tile, int]:
     """What each photo shows, as a place in GROUPS."""
     read = lambda name: json.loads((ROOT / "data" / "in" / name).read_text(encoding="utf-8"))
     border = Polygon(read("gey/playarea.json")["ring"])
+    hadassim = Polygon(read("gey/hadassim.json")["ring"]).buffer(NEAR)
     houses = STRtree([Polygon(b["ring"]).buffer(AROUND) for b in read("wc/buildings.json")["buildings"] + read("gey/buildings.json")])
     streets = STRtree([Polygon(p[0], p[1:]).buffer(0) for p in read("wc/streets.json")["asphalt"]])
     out = {}
@@ -39,17 +41,18 @@ def groups(tiles: list[Tile], zoom: int) -> dict[Tile, int]:
         x0, y1 = metres(*tile_to_lonlat(x, y, zoom))
         x1, y0 = metres(*tile_to_lonlat(x + 1, y + 1, zoom))
         shown = box(x0, y0, x1, y1)
-        out[x, y] = 3 if not border.intersects(shown) else 0 if len(houses.query(shown, "intersects")) else 1 if len(streets.query(shown, "intersects")) else 2
+        out[x, y] = 0 if hadassim.intersects(shown) else 4 if not border.intersects(shown) else 1 if len(houses.query(shown, "intersects")) else 2 if len(streets.query(shown, "intersects")) else 3
     return out
 
 
 def in_order(tiles: list[Tile], zoom: int) -> tuple[list[Tile], dict[Tile, int]]:
     """The same tiles, most useful first, and the group each one is fetched with, which its whole map view shares."""
     shows = groups(tiles, zoom)
-    houses = Counter(view_of(tile, VIEW) for tile, group in shows.items() if group == 0)
+    houses = Counter(view_of(tile, VIEW) for tile, group in shows.items() if group == 1)
     best: dict[Tile, int] = {}
     for tile, group in shows.items():
         view = view_of(tile, VIEW)
-        group = int(houses[view] < MANY) if houses[view] else group
+        if group and houses[view]:
+            group = 1 if houses[view] >= MANY else 2
         best[view] = min(group, best.get(view, group))
     return by_priority(tiles, lonlat_to_tile(*TOWN_CENTRE, zoom), VIEW, best), {tile: best[view_of(tile, VIEW)] for tile in tiles}

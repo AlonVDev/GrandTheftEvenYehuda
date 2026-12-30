@@ -18,7 +18,7 @@ Updated 2026-12-29.
   A closed section lists every image and data file the map is made from, and draws them on the map.
   A tapped square offers Google's Street View of the place.
   Street names come from the game's own map file, and a search finds streets, houses by number, shops and places. New photos
-  are added after each night's download, houses first. Alon will make the
+  are added after each night's download, Hadassim first, then houses. Alon will make the
   repository private once the running work is finished.
 - The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
   Clouds drift, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
