@@ -120,11 +120,12 @@ const streets = async () => {
   for (let i = 0; i < 3000 && !(t.tiles.complete && t.tiles.under(815, 281)); i++) { t.tiles.step(); await wait(5); }
   t.me.place(815, t.world.ground(815, 200, -281, 300) + 0.1, -281);
   const went = new Map(); let cars = 0, people = 0;
-  for (let i = 0; i < 1500; i++) { t.frame(1 / 60, {}); if (i % 25 === 0) await wait(4); for (const { car } of L.traffic.pilots) went.set(car, (went.get(car) ?? 0) + Math.abs(car.speed) / 60); cars = Math.max(cars, L.traffic.pilots.length); people = Math.max(people, L.crowd.walkers.length); }
+  // Cars turn up by chance: 25 seconds are nearly always enough, and four times that always.
+  for (let i = 0; i < 1500 || (i < 6000 && (cars < 2 || people < 2)); i++) { t.frame(1 / 60, {}); if (i % 25 === 0) await wait(4); for (const { car } of L.traffic.pilots) went.set(car, (went.get(car) ?? 0) + Math.abs(car.speed) / 60); cars = Math.max(cars, L.traffic.pilots.length); people = Math.max(people, L.crowd.walkers.length); }
   Object.assign(out, { cars, people, went: Math.max(0, ...went.values()) });
   // Stolen from its left side, on the crossing of a straight street.
   L.traffic.most = 0; const V = t.me.position.constructor, h = -1.93, at = new V(806, 0, -272.4); at.y = t.world.ground(at.x, 200, at.z, 300) + 0.05;
-  for (const c of [...t.garage.live]) if (c.position.distanceTo(at) < 25) { c.pilot = null; c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); }
+  const clear = () => { for (const c of [...t.garage.live]) if (c !== t.ride && c.position.distanceTo(at) < 40) { c.pilot = null; t.garage.remove(c); } }; clear();
   const c = t.garage.make('micra', 0x5f7890, at, h); c.pilot = () => ({ moveX: 0, moveY: 0, jumpHeld: true }); c.driver = L.crowd.hire();
   const p = at.clone().set(1.5, 0, -0.6).applyQuaternion(c.turn).add(at); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z); t.frame(1 / 60, {});
   t.use(); Object.assign(out, { stolen: t.ride === c && c.driven && !c.pilot, thrown: L.crowd.walkers.some((w) => w.mode !== 'walk') });
@@ -135,8 +136,8 @@ const streets = async () => {
   // The nearest lamp: the car stands before it and drives into it.
   let lamp = null, least = 1e9; t.town.field.near({ lamp_green: 1, lamp_modern: 1 }, at.x, at.z, 150, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (d < least) { least = d; lamp = [l[i], l[i + 1], l[i + 2]]; } });
   if (lamp) { const n = L.debris.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.debris.count - n; }
-  // As battered as it gets, it still drives; then its boot is opened from outside, and looked into out of the walker's own eyes.
-  c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
+  // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile is out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
+  clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
   for (let i = 0; i < 200 && Math.abs(c.speed) > 0.2; i++) t.frame(1 / 60, { jumpHeld: true });
   t.use(); out.left = !t.ride.driven && !t.me.busy;
   const tail = at.clone().set(0, 0, c.shape.bb[2] - 0.45).applyQuaternion(c.turn).add(c.position); t.me.place(tail.x, t.world.ground(tail.x, 200, tail.z, 300) + 0.05, tail.z); t.frame(1 / 60, {});
