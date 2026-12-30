@@ -2,6 +2,7 @@
 
 One line each. Replace a line when it changes; git keeps the history.
 
+- The game is as accurate as possible to the real Even Yehuda (Alon, 2026-12-30).
 - Base map, models and look come from White City, corrected with GEY's map. Move as
   few old files as possible and rewrite the rest (Alon, 2026-12-25).
 - Map build and image tools: Python, with Rust only where a step is measured and
