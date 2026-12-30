@@ -16,7 +16,8 @@ Updated 2026-12-29.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, the ones still to come by priority, and the game's own map, built again with every publish).
   A closed section lists every image and data file the map is made from, and draws them on the map.
-  A tapped square offers Google's Street View of the place.
+  A tapped square offers Google's Street View of the place, and teleporting there in the game. In debug mode a tap on
+  the game's big map picks the satellite tile there, which opens in the data map.
   Street names come from the game's own map file, and a search finds streets, houses by number, shops and places. New photos
   are added after each night's download, houses first. Alon will make the
   repository private once the running work is finished.

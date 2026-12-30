@@ -52,6 +52,8 @@ One line each. Replace a line when it changes; git keeps the history.
   playing the land still goes on (Alon, 2026-12-28).
 - Both maps can be 3D or flat, with a switch for each on the big map; 3D is the start value. A debug switch
   there, off at first, allows flying and teleporting; the border holds in debug mode too (Alon, 2026-12-28).
+- The game's big map (debug mode) and the /map page open each other at one satellite tile (Alon, 2026-12-30). Arriving
+  from the /map page turns debug mode on; an open game or map tab is used again (session, 2026-12-30).
 - Private interiors are not in the first version (Alon, 2026-12-26).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
 - Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple

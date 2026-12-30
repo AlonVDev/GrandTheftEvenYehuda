@@ -11,6 +11,7 @@ import townUrl from './data/town.json?url';
 import { type FindData, Finder, type Hit } from './find.ts';
 import { lonLatToTile, toLonLat, toMetres } from './geo.ts';
 import { listen } from './input.ts';
+import { TAB, gameLink, takeTile, tileAt, tileMiddle, tileRing } from './link.ts';
 import { TownNames } from './names.ts';
 import { searchBox } from './search.ts';
 import { streetFrame, streetLink } from './street.ts';
@@ -59,6 +60,7 @@ function facts(v: View) {
   const { photo, square } = v.picked, [lon, lat] = toLonLat(...point), { zoom, x0, y0, rows } = v.photos;
   el('found').textContent = names?.found?.title ?? say('picked');
   street(lat, lon);
+  el<HTMLAnchorElement>('game_link').href = gameLink(import.meta.env.BASE_URL, tileAt(...point));
   const lines: [string, string][] = [[say('photo'), say(!photo ? 'photo_outside' : rows[photo[1]][photo[0]] === '1' ? 'photo_yes' : 'photo_no')]];
   if (photo) lines.push([say('photo_name'), `${zoom}/${x0 + photo[0]}/${y0 + photo[1]}.jpg`]);
   const at = photo ? photo[1] * rows[0].length + photo[0] : -1, place = photo ? v.waiting.place[at] : -1;
@@ -91,6 +93,15 @@ function choose(v: View, at: [number, number]) {
   fold(true);
   facts(v);
   el('panel').scrollTop = 0;
+}
+
+/** The game sent a tile: pick it and show it from close by. */
+function arrive(v: View) {
+  const tile = takeTile();
+  if (!tile) return;
+  const [a, , c] = tileRing(tile);
+  if (names) names.found = null;
+  choose(v, tileMiddle(tile)); cover(v); v.show([a[0], c[1], c[0], a[1]], CLOSE);
 }
 
 function pick(v: View, px: number, py: number) {
@@ -152,6 +163,8 @@ function fit(v: View) { cover(v); v.fit(); }
 el('credits').replaceChildren(...['Satellite photo coverage: aerial photo by the Survey of Israel / GovMap.', ...CREDITS.slice(0, 2), CREDITS[4]].map((c) => make('p', c)));
 el('fold').onclick = () => fold(el('panel').classList.contains('folded'));
 el('lang').onclick = () => { lang = lang === 'he' ? 'en' : 'he'; localStorage.setItem(LANG_KEY, lang); write(); if (view) fit(view); };
+window.name = TAB.map;
+el<HTMLAnchorElement>('game_link').target = TAB.game;
 fold(!matchMedia('(max-width: 640px)').matches);
 write();
 try {
@@ -162,6 +175,8 @@ try {
   el('used').hidden = false;
   write();
   fit(v);
+  arrive(v);
+  addEventListener('hashchange', () => arrive(v));
   listen(v, (x, y) => { if (!used?.tap(x, y)) pick(v, x, y); });
   el('in').onclick = () => v.zoom(1.6);
   el('out').onclick = () => v.zoom(1 / 1.6);
@@ -173,6 +188,7 @@ try {
   v.squares = squares;
   names = new TownNames(plan, v);
   search(v, names, data);
+  facts(v);
   v.redraw();
 } catch (e) {
   console.error(e);

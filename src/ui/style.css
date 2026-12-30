@@ -50,7 +50,12 @@ small { opacity: .75; }
 .switches button[aria-pressed=true]::before { background: radial-gradient(circle at 1.5em 50%, #fff .42em, #0000 .46em) #1a73e8; }
 #map .how, #map .go { position: absolute; left: 50%; translate: -50% 0; bottom: calc(2.6rem + env(safe-area-inset-bottom)); width: max-content; max-width: 92vw; }
 #map .how { background: #0f151ab8; border-radius: 9px; padding: .45em .95em; font-size: .9rem; }
-#map .go { box-shadow: 0 3px 12px #0005; }
+#map .go { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+#map .go[hidden] { display: none; }
+#map .go > * { min-height: 46px; padding: 0 1.1em; box-shadow: 0 3px 12px #0005; }
+#map .go a { display: grid; place-items: center; border-radius: 10px; background: #fff; color: #4b4741; font-weight: 700; text-decoration: none; }
+/* On an upright phone the row is as wide as the screen: it stands above the scale. */
+@media (max-width: 640px) { #map .go { bottom: calc(4.8rem + env(safe-area-inset-bottom)); } }
 #map small { position: absolute; right: calc(.8rem + env(safe-area-inset-right)); bottom: calc(.5rem + env(safe-area-inset-bottom)); color: #4b4741; background: #ffffffb3; border-radius: 4px; padding: 0 .4em; direction: ltr; }
 #touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #stick { position: absolute; left: 0; top: 0; width: 116px; height: 116px; border-radius: 50%; border: 2px solid #ffffff8c; background: #0f151a40; }

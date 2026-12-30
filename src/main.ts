@@ -37,6 +37,7 @@ import { PlayArea } from './world/playarea.ts';
 import { World } from './world/query.ts';
 import type { RoadGraph } from './world/roadgraph.ts';
 import type { WorldIndex } from './world/schema.gen.ts';
+import { TAB, takeTile, tileMiddle } from './map/link.ts';
 import { installTest } from './test.ts';
 import { Hud } from './ui/hud.ts';
 import type { Player } from './ui/minimap.ts';
@@ -103,7 +104,7 @@ async function start() {
   addEventListener('resize', resize); resize();
   input.onDevice = (d) => hud.setDevice(d); hud.setDevice(input.device);
   canvas.addEventListener('click', () => { if (playing) input.lock(); });
-  hud.onPlay = () => { playing = true; hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); };
+  hud.onPlay = () => { playing = true; hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); arrive(); };
   const player: Player = { x: 0, y: 0, heading: 0, yaw: 0, driving: false, car: [0, 0] };
   const where = () => {
     const at = ride.driven ? ride.position : me.position;
@@ -115,6 +116,14 @@ async function start() {
   hud.onMap = () => { sky.set(LIGHT.start); document.exitPointerLock?.(); hud.map.show(where()); };
   hud.map.onClose = () => { model.leave(); view.jump(); left = 0; tiles.around(where().x, -player.y); input.lock(); };
   hud.map.onTravel = (x, y) => { if (life.boarding.busy) { life.boarding.cancel(); free(); } travel.go(x, y); };
+  /** The data map sent a tile: go there, in debug mode, to which teleporting belongs. */
+  const arrive = () => {
+    const tile = playing && takeTile();
+    if (!tile) return;
+    const [x, y] = tileMiddle(tile);
+    hud.settings.set('debug', true); hud.map.close(); hud.map.onTravel(x, -y);
+  };
+  window.name = TAB.game; addEventListener('hashchange', arrive);
   hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
   const swap = () => {
