@@ -131,6 +131,7 @@ export class Surfaces {
     for (const p of [this.paint, this.livery]) if (p) { p.metalness = plain ? 0 : l < 0.05 ? 0.2 : 0.5; p.roughness = plain ? 0.5 : 0.34; p.envMapIntensity = plain ? 0.95 : 1.15; }
   }
 
+  dispose() { for (const m of [this.paint, this.livery, this.solid, this.glass, this.lens, this.lamps, this.tyre]) m?.dispose(); }
   /** Mirror this street from now on. */
   mirror(street: THREE.Texture) { this.envMap = street; for (const m of this.shiny) m.envMap = street; }
 }

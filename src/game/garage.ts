@@ -2,6 +2,7 @@
 // driven, and the nearest of these are drawn in full.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
+import { prepare } from '../render/prepare.ts';
 import { CarModel, grown } from '../render/carmodel.ts';
 import type { Fleet } from '../render/fleet.ts';
 import { Under } from '../render/under.ts';
@@ -9,7 +10,8 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import { Car, type CarLook } from './car.ts';
-import { type CarKind, SPECS, pickCar } from './carspecs.ts';
+import { BOOK, type BookKind } from './carbook.ts';
+import { type CarKind, SPECS, deal, noise, pickCar } from './carspecs.ts';
 import { GARAGE } from './config.ts';
 
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
@@ -17,9 +19,10 @@ export type Spot = [number, number, number, CarKind?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null; bb: number[] }
 interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number; /** Cars within `reach` metres get the finest light model, the `most` nearest of them. */ fine: { files: string[]; reach: number; most: number } }
 
+/** The kind whose file a car is drawn from. */
+const baseOf = (kind: CarKind) => (BOOK.get(kind as BookKind)?.base ?? kind) as CarKind;
 /** Metres between two rings in which cars are counted. */
 const RING = 4;
-const noise = (x: number, y: number, k: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 
 /** A real car that is drawn as one of the light ones. */
 class Light implements CarLook {
@@ -51,7 +54,7 @@ export class Garage {
   private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(private readonly physics: Physics, private readonly world: World, private readonly scene: THREE.Scene, first: Car, spots: Spot[], private readonly there: (x: number, y: number) => boolean) {
-    this.live.push(first); this.waiting = [...spots];
+    this.live.push(first); this.waiting = deal(spots, GARAGE.full);
   }
 
   get current() { return this.live[0]; }
@@ -144,7 +147,7 @@ export class Garage {
   private hide(c: Car) {
     const full = c.dressed.full, fleet = this.kit!.fleet, id = fleet.add(c.kind, new THREE.Color(c.color));
     if (!full || id < 0) return;
-    this.scene.remove(full.group); this.models.set(c.kind, [...(this.models.get(c.kind) ?? []), full]);
+    this.scene.remove(full.group); const same = this.models.get(c.kind) ?? []; this.models.delete(c.kind); this.models.set(c.kind, [...same, full]); // last in the row: the last to be forgotten
     c.dress(new Light(fleet, id, SPECS[c.kind].size)); c.draw(1); this.crew?.empty(c);
   }
 
@@ -165,11 +168,11 @@ export class Garage {
   /** Find the exact place of the cars in one bay whose street has loaded: on even ground, clear of everything. */
   private settle(at: THREE.Vector3) {
     for (let n = 0; n < 6 && this.waiting.length; n++) {
-      const i = this.cursor++ % this.waiting.length, [x, y, h, always] = this.waiting[i];
+      const i = this.cursor++ % this.waiting.length, [x, y, h, kept] = this.waiting[i];
       if (Math.hypot(x - at.x, -y - at.z) > GARAGE.seen || !this.there(x, y)) continue;
+      const { kind, color } = pickCar(noise(x, y, 2), noise(x, y, 3), kept); if (!this.primed(kind)) { this.cursor--; return; }
       this.waiting.splice(i, 1);
-      if (!always && noise(x, y, 1) > GARAGE.full) return;
-      const { kind, color } = pickCar(noise(x, y, 2), noise(x, y, 3), always), shape = this.shape(kind), side = [Math.cos(h), -Math.sin(h)];
+      const shape = this.shape(kind), side = [Math.cos(h), -Math.sin(h)];
       // The town's streets are redrawn from time to time: a car stands beside today's kerb, not in the place it once had.
       for (const out of [0, 0.25, 0.5, 0.75, 1, -0.25]) {
         const p = new THREE.Vector3(x + side[0] * out, 0, -y + side[1] * out), turn = new THREE.Quaternion();
@@ -179,6 +182,8 @@ export class Garage {
     }
   }
 
+  /** Whether a car of this kind can be set down without making anybody wait; asking brings it nearer. */
+  primed(kind: CarKind) { return this.kit?.fleet.ready(kind) ?? false; }
   private shape(kind: CarKind) { return grown(this.kit!.fleet.index[kind], SPECS[kind].size); }
 
   /** Put p on the ground and tilt turn to it, or say that a car doesn't fit there. */
@@ -230,12 +235,18 @@ export class Garage {
 
   private fetch(kind: CarKind) {
     if (this.loading.has(kind)) return;
-    const kit = this.kit!;
-    this.loading.set(kind, kit.load(kind).then((g) => { const m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size); this.models.set(kind, [m]); this.fit(kind, m); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
+    const kit = this.kit!, made = BOOK.get(kind as BookKind);
+    this.loading.set(kind, kit.load(baseOf(kind)).then(async (g) => { const faces = made && await prepare(g, made, kit.detail), m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size, made, faces); this.models.set(kind, [m]); this.fit(kind, m); this.forget(); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
+  }
+
+  /** Models of kinds that nobody has been near for the longest time go, when there are too many. */
+  private forget() {
+    let over = this.models.size - (this.kit!.detail === 'full' ? GARAGE.kinds : GARAGE.kinds / 3);
+    for (const [k, list] of this.models) { if (over <= 0) return; if (!list.length || this.live.some((c) => c.kind === k)) continue; over--; for (const m of list) m.dispose(); this.models.delete(k); }
   }
 
   /** The insides of the doors come after the car itself. */
-  fit(kind: CarKind, m: CarModel) { this.kit?.inner(kind).then((g) => m.line(g), (e) => console.warn(e)); }
+  fit(kind: CarKind, m: CarModel) { this.kit?.inner(baseOf(kind)).then((g) => m.line(g), (e) => console.warn(e)); }
 
   /** Far away again: back to a light model where it was left. */
   private retire(c: Car) {

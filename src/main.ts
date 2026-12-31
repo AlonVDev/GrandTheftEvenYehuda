@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import playArea from '../data/in/gey/playarea.json';
 import { Car } from './game/car.ts';
 import { ChaseCamera } from './game/camera.ts';
+import { BOOK } from './game/carbook.ts';
 import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Clock } from './game/clock.ts';
@@ -251,7 +252,7 @@ async function start() {
   const fleet = async () => {
     const level = async (name: string) => { const [index, data] = await Promise.all([fetch(`${BASE}cars/${name}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/${name}.bin`).then((r) => r.arrayBuffer())]); return { index, data }; };
     const levels = await Promise.all(q.fine.files.map(level));
-    garage.open({ fleet: new Fleet(levels, 512, sky.street, !q.phone), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars, fine: q.fine });
+    garage.open({ fleet: new Fleet(levels, 512, sky.street, !q.phone, BOOK), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars, fine: q.fine });
   };
   void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {

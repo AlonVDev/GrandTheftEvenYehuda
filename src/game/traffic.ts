@@ -82,6 +82,8 @@ export class Traffic {
   private readonly g: DriveGraph;
   private readonly starts: { edge: number; reverse: boolean; from: number; x: number; z: number; h: number }[] = [];
   private tick = 0;
+  /** The next car to set out. */
+  private next: ReturnType<typeof pickCar> | null = null;
   private n = 1;
   private readonly at = new THREE.Vector3();
 
@@ -140,8 +142,9 @@ export class Traffic {
       if (this.garage.live.some((c) => Math.hypot(c.position.x - s.x, c.position.z - s.z) < 14) || [...this.garage.parked].some((p) => Math.hypot(p.at.x - s.x, p.at.z - s.z) < 5.5)) continue;
       const y = this.world.ground(s.x, 200, s.z, 300);
       if (y === null) continue;
-      const { kind, color } = pickCar(Math.random(), Math.random()), car = this.garage.make(kind, color, this.at.set(s.x, y + 0.03, s.z), s.h);
-      if (car) this.pilots.push(new Pilot(car, this.g, s.edge, s.reverse, s.from, this));
+      const { kind, color } = this.next ??= pickCar(Math.random(), Math.random()); if (!this.garage.primed(kind)) return;
+      const car = this.garage.make(kind, color, this.at.set(s.x, y + 0.03, s.z), s.h);
+      this.next = null; if (car) this.pilots.push(new Pilot(car, this.g, s.edge, s.reverse, s.from, this));
       return;
     }
     this.n++;
