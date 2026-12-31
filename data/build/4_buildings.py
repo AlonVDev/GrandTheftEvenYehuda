@@ -1,9 +1,10 @@
 """Step 4: one compact record per building: floor heights, window kits, shutters, shop fronts, steps."""
 import math
 
+import frontdoor
 import hadassim
 from common import NEW_ID, Cells, Ground, noise, poly, read, step_in, step_out, union
-from scipy.spatial import cKDTree
+from shapely.geometry import LineString, Point
 
 # width, height of an opening -> the window kit drawn for it (kits come from White City's own models)
 KITS = [
@@ -86,37 +87,19 @@ def rows(b, free):
     return out
 
 
-def street_door(b, roads):
-    """A front door in the middle of the wall that faces the closest street."""
-    best = None
-    for e, a in enumerate(b["ring"]):
-        c = b["ring"][(e + 1) % len(b["ring"])]
-        if math.dist(a, c) < 2:
-            continue
-        m = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
-        d = roads.query(m)[0]
-        if best is None or d < best[0]:
-            best = (d, e, m)
-    if best:
-        b["door"], b["doorEdge"] = [round(v, 2) for v in best[2]], best[1]
-
-
-TALL, SHUTTERED, SIDE = ("drain", "drainb", "duct"), ("old", "tus"), 0.55  # parts as high as the wall; window kits with side shutters and their width
-
-
-def beside_windows(parts, ring, holes):
-    """Pipes and boxes that would run across a window or its shutters move next to them, or go when the wall has no room."""
-    out = []
-    for e, t, up, kind in parts:
-        a, c = ring[e], ring[(e + 1) % len(ring)]
-        long = math.dist(a, c)
-        taken = [(q[1] - q[3] / 2 - m, q[1] + q[3] / 2 + m) for q in holes if q[0] == e and (kind in TALL or abs(q[2] - up) < q[4] / 2 + 0.35)
-                 for m in [(0.14 if kind in TALL else 0.32) + (SIDE if str(q[5]).startswith(SHUTTERED) else 0)]]
-        clear = lambda v: 0.1 < v < long - 0.1 and not any(p < v < q for p, q in taken)
-        spots = [v for v in [t, *(x for s in taken for x in s)] if clear(v)]
-        if spots:
-            out.append([e, round(min(spots, key=lambda v: abs(v - t)), 2), up, kind])
-    return out
+def at_known(b, p, g):
+    """The front door as the old maps have it, moved along its wall until leaf and frame have room beside the corner."""
+    e = b.get("doorEdge")
+    dx, dy = b["door"][:2]
+    if e is None:
+        e = min(range(len(b["ring"])), key=lambda k: LineString([b["ring"][k], b["ring"][(k + 1) % len(b["ring"])]]).distance(Point(dx, dy)))
+    a, c = b["ring"][e], b["ring"][(e + 1) % len(b["ring"])]
+    L = math.dist(a, c) or 1
+    ux, uy = (c[0] - a[0]) / L, (c[1] - a[1]) / L
+    t = min(max((dx - a[0]) * ux + (dy - a[1]) * uy, min(DOOR_SIDE, L / 2)), max(L - DOOR_SIDE, L / 2))
+    dx, dy, side = a[0] + ux * t, a[1] + uy * t, 1 if p.exterior.is_ccw else -1
+    nx, ny = uy * side, -ux * side
+    return {"door": [e, round(t, 2)], "doorAt": [round(dx, 2), round(dy, 2), round(nx, 3), round(ny, 3), round(g.at(dx + nx * 1.2, dy + ny * 1.2), 2)]}
 
 
 def main():
@@ -128,16 +111,18 @@ def main():
     out, kits = [], {}
     whole = Cells(union([poly([b["ring"]]) for b in d["buildings"]]))
     free = lambda x, y: not whole.has(x, y)
-    roads = cKDTree([p for r in step_in("1_import")["wc"]["roads"] for p in r["pts"]])
+    built = [b for b in d["buildings"] if b["id"] not in (1115,)]
+    fronts = frontdoor.Fronts(built, d["plots"], union([poly(p) for p in (*d["asphalt"], *d["sidewalk"])]), step_in("1_import")["wc"]["roads"], g, d["trees"] + d["places"]["palm_trunk"])
     parts = step_in("1_import")["wc"]["details"]["parts"]
-    for b in d["buildings"]:
-        if b["id"] in (1115,):
-            continue
+    for b in built:
         p = poly([b["ring"]])
-        if b["id"] >= NEW_ID:
-            street_door(b, roads)
-        if not b.get("openings") and "annexOf" not in b:
-            b["openings"] = rows(b, free)
+        entered = "annexOf" not in b and (b.get("door") or b["id"] >= NEW_ID)
+        bare = not b.get("openings") and "annexOf" not in b
+        door = at_known(b, p, g) if entered and b.get("door") else {}
+        if entered and bare:  # its windows are drawn round the door
+            b["openings"] = []
+            door = {k: v for k, v in fronts.best(b, door).items() if k != "openings"}
+            b["openings"] = rows({**b, "door": door.get("doorAt")}, free)
         lo = min(g.at(x, y) for x, y in b["ring"])
         o = openings(b, p.centroid.x, p.centroid.y) or shop_row(b, [s for s in shops if p.distance(poly([[[s["x"], s["y"]], [s["x"] + 0.1, s["y"]], [s["x"], s["y"] + 0.1]]])) < 1])
         for q in o:
@@ -149,25 +134,14 @@ def main():
         for k in ("frame", "doorColor", "with", "joined"):
             if k in b:
                 r[k] = b[k]
+        if entered and not (bare and b["openings"]):
+            door = fronts.best({**r, **door}, door)
+        r.update(door)
         on_walls = [q for q in parts.get(str(b["id"]), []) if q[2] < b["top"] - b["base"] and b["id"] not in replaced]
         if on_walls:
-            r["parts"] = beside_windows(on_walls, b["ring"], o)
+            r["parts"] = frontdoor.beside_windows(on_walls, b["ring"], r["openings"])
         if "annexOf" in b:
             r["annex"] = True
-        elif b.get("door"):
-            e = b.get("doorEdge", 0)
-            dx, dy = b["door"][:2]
-            a, c = b["ring"][e], b["ring"][(e + 1) % len(b["ring"])]
-            L = math.dist(a, c) or 1
-            # A door leaf and its frame need room beside the corner of the house.
-            t = (dx - a[0]) * (c[0] - a[0]) / L + (dy - a[1]) * (c[1] - a[1]) / L
-            shift = min(max(t, min(DOOR_SIDE, L / 2)), max(L - DOOR_SIDE, L / 2)) - t
-            dx, dy = dx + (c[0] - a[0]) / L * shift, dy + (c[1] - a[1]) / L * shift
-            nx, ny = (c[1] - a[1]) / L, -(c[0] - a[0]) / L
-            if p.contains(poly([[[dx + nx * .4, dy + ny * .4], [dx + nx * .5, dy + ny * .4], [dx + nx * .4, dy + ny * .5]]])):
-                nx, ny = -nx, -ny
-            r["door"] = [e, round((dx - a[0]) * (c[0] - a[0]) / L + (dy - a[1]) * (c[1] - a[1]) / L, 2)]
-            r["doorAt"] = [round(dx, 2), round(dy, 2), round(nx, 3), round(ny, 3), round(g.at(dx + nx * 1.2, dy + ny * 1.2), 2)]
         for k in ("rect", "wings", "pits"):
             if b.get(k):
                 r[k] = b[k]

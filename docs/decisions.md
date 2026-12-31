@@ -87,8 +87,9 @@ One line each. Replace a line when it changes; git keeps the history.
   and in the publish action (session, 2026-12-27).
 - The simple phone may draw 450,000 triangles and 200 calls: the old limits were set for one
   street, and the town in the distance needs the rest (session, 2026-12-27).
-- Where GEY's corrections made houses overlap, they step apart, and a raised front door without room
-  for its steps moves to a lower free place on the same house (session, 2026-12-27).
+- Where GEY's corrections made houses overlap, they step apart (session, 2026-12-27).
+- A front door is on the wall towards the street its plot opens to, clear of corners, windows, garden walls, trees and neighbours, with its gate in front
+  (data/build/frontdoor.py). It is a rule, and a guess: only doors known from a photo or a video are real, and those stay (Alon asked for better doors, 2026-12-31).
 - Small models of which few of a kind are in view (window frames, signs, garden plants) are drawn together in one
   call per material, src/render/batch.ts (session, 2026-12-28).
 - Playgrounds, courts and other places White City models piece by piece are one list of floors, boxes and loose

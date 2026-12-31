@@ -8,6 +8,7 @@ from shapely.ops import nearest_points
 from shapely.strtree import STRtree
 
 BAY, GATE = 3.0, 1.5
+LEAST, SHARE = 2.2, 4.0  # metres of street wall a gate needs; how much further than a gate of its own a shared one may be
 
 
 def straight_runs(ring):
@@ -56,17 +57,22 @@ class WallTypes:
         return {**self.kinds[q[4]], "color": self.colors[q[6]], "tint": self.colors[q[7]]}
 
 
-def open_gate(fronts, door, solid, T, within=None):
-    """Cut a gate into the street wall in front of a door and lay a path to it."""
-    d = Point(door[0], door[1])
-    f = min((f for f in fronts if f["line"].length > 3.2), key=lambda f: f["line"].distance(d), default=None)
-    if not f or f["line"].distance(d) > 30:
+def open_gate(fronts, door, solid, T, within=None, gates=()):
+    """Cut a gate into the street wall in front of a door and lay a path to it. A gate close by does for a second house on the same plot."""
+    d, ahead = Point(door[0], door[1]), Point(door[0] + door[2] * 4, door[1] + door[3] * 4)
+    f = min((f for f in fronts if f["line"].length > LEAST), key=lambda f: f["line"].distance(ahead), default=None)
+    old = min(gates, key=lambda q: math.dist(q["at"][:2], door[:2]), default=None)
+    if old and (not f or math.dist(old["at"][:2], door[:2]) < f["line"].distance(d) + SHARE):
+        gate, g = None, Point(old["at"][:2])
+    elif not f or f["line"].distance(d) > 30:
         return fronts, None, None
-    s = min(max(f["line"].project(d), 1.4), f["line"].length - 1.4)
-    g, a, b = (f["line"].interpolate(v) for v in (s, s - 0.5, s + 0.5))
-    gate = {"at": [round(g.x, 2), round(g.y, 2), round(T.at(g.x, g.y), 2)], "angle": round(math.atan2(b.y - a.y, b.x - a.x), 3)}
-    hole = g.buffer(GATE / 2)
-    fronts = [{**q, "line": LineString(l)} for q in fronts for l in lines(q["line"].difference(hole), 0.3)]
+    else:
+        room = min(1.4, f["line"].length / 2 - 0.5)
+        s = min(max(f["line"].project(ahead), room), f["line"].length - room)
+        g, a, b = (f["line"].interpolate(v) for v in (s, s - 0.5, s + 0.5))
+        gate = {"at": [round(g.x, 2), round(g.y, 2), round(T.at(g.x, g.y), 2)], "angle": round(math.atan2(b.y - a.y, b.x - a.x), 3)}
+        hole = g.buffer(GATE / 2)
+        fronts = [{**q, "line": LineString(l)} for q in fronts for l in lines(q["line"].difference(hole), 0.3)]
     bend = [(g.x, g.y), (g.x * 0.65 + (door[0] + door[2] * 2.5) * 0.35, g.y * 0.65 + (door[1] + door[3] * 2.5) * 0.35), (door[0] + door[2] * 1.4, door[1] + door[3] * 1.4), (door[0], door[1])]
     walk = LineString(bend).buffer(0.6, cap_style=2)
     if within:
@@ -150,7 +156,6 @@ def fences(plots, buildings, paving, T, area, types):
             continue
         others = union([parts[k] for k in tree.query(parts[i].buffer(0.5)) if k != i]).buffer(0.45)
         mine_first = union([parts[k] for k in tree.query(parts[i].buffer(0.5)) if k < i and plots[k]["home"]]).buffer(0.45)
-        door = next((doors[b] for b in p["buildings"] if b in doors), None)
         fronts = []
         for run in straight_runs(rings(parts[i])[0]):
             line = LineString(run)
@@ -161,12 +166,14 @@ def fences(plots, buildings, paving, T, area, types):
             for kind, geom in (("front", front), ("side", side), ("rear", rear)):
                 for l in lines(geom.difference(body) if kind != "front" else geom, 0.8):
                     (fronts if kind == "front" else out).append({"kind": kind, "line": LineString(l), "plot": p["id"]})
-        if door and fronts:
-            fronts, gate, walk = open_gate(fronts, door, solid, T, parts[i].buffer(0.6))
+        cut = []
+        for door in [doors[b] for b in p["buildings"] if b in doors] if fronts else []:
+            fronts, gate, walk = open_gate(fronts, door, solid, T, parts[i].buffer(0.6), cut)
             if walk:
                 paths.append(walk)
-            for q in fronts:
-                q["gate"] = gate
+            if gate:
+                cut.append(gate)
+        out += [{"kind": "gate", "line": None, "gate": g} for g in cut]
         out += fronts
     leftover(out, paths, parts, doors, {b for p in plots if p["home"] for b in p["buildings"]}, types, solid, T)
     rec = []

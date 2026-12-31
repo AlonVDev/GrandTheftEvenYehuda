@@ -6,6 +6,7 @@ import paint
 import tidy
 from common import DRIVE, Cells, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
+from frontdoor import Fronts
 from walls import WallTypes, fences
 from scipy.spatial import cKDTree
 from shapely import line_merge, prepare
@@ -174,7 +175,8 @@ def main():
     # ways without asphalt stay free for a car
     ways = [LineString(r["pts"]).buffer(1.2) for r in d["wc"]["roads"] if r["class"] in DRIVE or r["class"] == "service"]
     # a door that has no room for its steps moves, and the gate and the path go with it
-    changed, _ = tidy.doors(B, tidy.walls(fences(lay["plots"], B, paving, T, a, types)[0], tar, deep, B)[0], tar, walks, lay["poles"], ways, T)
+    fronts = Fronts(B, lay["plots"], paving, d["wc"]["roads"], T, lay["trees"] + lay["places"]["palm_trunk"])
+    changed, _ = tidy.doors(B, tidy.walls(fences(lay["plots"], B, paving, T, a, types)[0], tar, deep, B)[0], tar, walks, lay["poles"], ways, T, fronts)
     for b in B:
         tidy.put_door(b, changed.get(b["id"], ()))
     F, gates, paths = fences(lay["plots"], B, paving, T, a, types)
@@ -182,7 +184,7 @@ def main():
         F += [{**f, "pts": [[x, y, round(T.at(x, y), 2)] for x, y in f["pts"]]} for f in q.get("fences", [])]
         gates += [{**g, "at": [*g["at"], round(T.at(*g["at"]), 2)]} for g in q.get("gates", [])]
     F, on_road, double = tidy.walls(F, tar, deep, B)
-    last, stairs = tidy.doors(B, F, tar, walks, lay["poles"], ways, T)
+    last, stairs = tidy.doors(B, F, tar, walks, lay["poles"], ways, T, fronts, settled=True)
     changed.update(last)
     none = sum(q is not None and q[1][5] == 2 for q in changed.values())
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)

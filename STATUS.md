@@ -50,6 +50,8 @@ Updated 2026-12-31.
   guess) and the sports ground north of it (data/fixes/built.json, "again"). Still open there:
   the shed over the path from Amit's walk video (map 489, 2117), whose steps stand under its roof.
   Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
+- Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). When the real addresses are in, corner
+  houses may need another street.
 - Known gaps: awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
