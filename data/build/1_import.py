@@ -56,7 +56,7 @@ def main():
             "places": {k: [p for p in v if inside(p[0], p[1])] for k, v in places.items() if k != "power_pole"},
             "details": details.load(inside, town),
             "trees": [t for t in trees["trees"] if inside(t[0], t[1])],
-            "treeKinds": trees["kinds"],
+            "treeKinds": [*trees["kinds"], "plum"],
         },
         "gey": {
             "buildings": [b for b in read("data/in/gey/buildings.json") if here(b["ring"])],

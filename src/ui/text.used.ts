@@ -64,6 +64,7 @@ const he = {
   fix_trees: 'עצים שנוספו או הוסרו',
   fix_built: 'דברים שהוזזו אחרי הבנייה',
   fix_shops: 'חנויות שתוקנו',
+  hadassim: 'בית הספר הדסים, לפי סרטון ההליכה של עמית',
   karaso: 'מידות מרכז קרסו',
   plants: 'סוגי צמחים וגדלים',
 };
@@ -131,6 +132,7 @@ const en: Record<keyof typeof he, string> = {
   fix_trees: 'Trees added or removed',
   fix_built: 'Things moved after the build',
   fix_shops: 'Corrected shops',
+  hadassim: 'Hadassim school, from Amit\'s walk video',
   karaso: 'Karaso centre measurements',
   plants: 'Plant kinds and sizes',
 };

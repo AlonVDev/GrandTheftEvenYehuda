@@ -59,6 +59,19 @@ export class Physics {
     list.push(...out); return out;
   }
 
+  /** Take what is smashed out of a tile: the triangles whose corners all lie `inside`. The ground under it, below `low`, stays. */
+  cut(key: string, inside: (x: number, y: number, z: number) => boolean, low = -Infinity) {
+    const list = this.tiles.get(key) ?? [], { R, world } = this;
+    list.forEach((c, i) => {
+      if (c.shape.type !== R.ShapeType.TriMesh) return;
+      const pos = c.vertices(), idx = c.indices(), keep: number[] = []; if (!idx) return;
+      const mine = (v: number) => inside(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]), y = (v: number) => pos[v * 3 + 1];
+      for (let t = 0; t < idx.length; t += 3) if (!(mine(idx[t]) && mine(idx[t + 1]) && mine(idx[t + 2]) && Math.max(y(idx[t]), y(idx[t + 1]), y(idx[t + 2])) > low)) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      if (keep.length === idx.length) return;
+      world.removeCollider(c, false); list[i] = this.mesh(pos, new Uint32Array(keep));
+    });
+  }
+
   dropTile(key: string) { for (const c of this.tiles.get(key) ?? []) this.world.removeCollider(c, false); this.tiles.delete(key); }
 
   mesh(pos: Float32Array, idx: Uint32Array): Rapier.Collider {

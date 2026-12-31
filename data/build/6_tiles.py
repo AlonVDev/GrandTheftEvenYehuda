@@ -13,6 +13,7 @@ import islands
 import plan
 from built import FLOOR, Built, cover_with
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
+from hadassim import Campus
 from drape import Mesh, Terrain
 from houseparts import HouseParts
 from scipy.spatial import cKDTree
@@ -34,7 +35,7 @@ POLES = {0: "wood", 1: "concrete", 2: "steel"}
 FLAT = {"manhole", "manhole_sq", "drain_grate"}
 TRUNK = 0.5  # metres from the middle of a trunk to the next thing
 SOIL, PAVING = 4, 5  # classes of the ground cover
-COVERS = {"lawn": 1, "soil": SOIL, "sand": 3, "paved": PAVING}
+COVERS = {"lawn": 1, "dry": 2, "soil": SOIL, "sand": 3, "paved": PAVING}
 TRAFO = (0.48, 6.25)  # how far behind its pole a transformer hangs, and how high
 ON_PAVING = {"crossing_pole", "lamp_median", "lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
 
@@ -73,9 +74,10 @@ class Town:
         roads = d["wc"]["roads"]
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
-        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), Cells(union([poly([b["ring"]]) for b in self.buildings])))
+        self.campus = Campus(self.T, self.buildings)
+        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), Cells(union([poly([b["ring"]]) for b in self.buildings])), self.campus)
         sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)])
-        garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape]))
+        garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape, self.campus.area.shape]))
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)
         self.slab = Cells(sidewalk.difference(asphalt.buffer(0.15, join_style=2)).difference(self.pit))
         paint = {k: [poly(q) for q in v] for k, v in st["paint"].items()}
@@ -95,10 +97,13 @@ class Town:
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
         # the way out of every door, with room to walk
         doorstep = Cells(union([poly(p).buffer(0.55) for p in st["steps"]]))
-        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs
+        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2]) and not self.campus.area.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs
         self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
+        self.trees = [t for t in self.trees if not self.campus.area.has(*t[:2])] + self.campus.trees
         street = [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])]
         parts = HouseParts([b for b in self.buildings if b["id"] not in self.built.replaced], d["wc"]["buildings"], self.T, Cells(union([asphalt, sidewalk])), street, doorstep, self.trees)
+        for k, v in self.campus.places.items():
+            self.places[k] = self.places.get(k, []) + v
         self.house_parts, patios = parts, Cells(union(parts.slabs).buffer(0.25))
         self.places.update(parts.places)
         self.trees = self.with_room([*parts.slabs, *(s.buffer(0.3) for s in self.built.sails), *(w.buffer(0.4) for w in self.built.noises)], lay["poles"])
@@ -106,8 +111,8 @@ class Town:
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", street, lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", parts.plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", st["wires"], lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
-                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2]) and not self.edging.has(*q[:2])], lambda p: p), ("cracks", st["cracks"], lambda c: c)):
+                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", parts.plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", [w for w in st["wires"] if not self.campus.area.has(*w[:2])] + self.campus.kit.wires, lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
+                                   ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.campus.area.has(*q[:2]) and not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2]) and not self.edging.has(*q[:2])] + self.campus.plants, lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)
                 self.by.setdefault((kind, int(p[0] // self.size), int(p[1] // self.size)), []).append(q)
@@ -135,15 +140,16 @@ class Town:
         return math.radians(round(math.degrees(n[1] if n else 0) / 5) * 5 % 180)
 
     def lift(self, x, y):
-        return SIDEWALK if self.sidewalk.has(x, y) else self.rise(x, y) if self.beds.has(x, y) else 0
+        return self.campus.lift(x, y) if self.campus.area.has(x, y) else SIDEWALK if self.sidewalk.has(x, y) else self.rise(x, y) if self.beds.has(x, y) else 0
 
     def layers(self, x0, y0):
         here, out = box(x0, y0, x0 + self.size, y0 + self.size), {}
 
         def add(name, shape, lift, turned=False):
-            m = Mesh(self.T, lift, turned)
+            turn = self.turn if turned is True else turned
+            m = Mesh(self.T, lift, bool(turned))
             for p in pieces(shape.intersection(here), 0.003):
-                m.lay(p, self.turn if turned else None)
+                m.lay(p, turn or None)
             r = pack(m, x0, y0)
             if r:
                 out[name] = r
@@ -171,6 +177,8 @@ class Town:
         add("path", garden, PATH, True)
         for k, v in self.built.floor.items():
             add(k, v.near(here), FLOOR)
+        for k, v in self.campus.floors.items():
+            add(f"{k}:campus", union(v), self.campus.lift, (lambda x, y: self.campus.turn) if k.startswith("paving") else False)
         for k, v in sorted(self.paint.items()):
             add(f"paint:{k}", v.near(here), TAR if k == "tar" else MARK)
         return out
@@ -206,8 +214,8 @@ class Town:
         if not here:
             return ""
         a = np.zeros(len(here), np.dtype([("x", "<i2"), ("y", "<i2"), ("z", "<i2"), ("r", "u1", 4)]))
-        for q, (x, y, turn, w, h, row) in zip(a, here):
-            q["x"], q["y"], q["z"] = (x - x0) * 100, (y - y0) * 100, (self.T.at(x, y) + self.lift(x, y)) * 100
+        for q, (x, y, turn, w, h, row, *up) in zip(a, here):
+            q["x"], q["y"], q["z"] = (x - x0) * 100, (y - y0) * 100, (self.T.at(x, y) + self.lift(x, y) + (up[0] if up else 0)) * 100
             q["r"] = [int(turn / 2 / math.pi * 255.9) % 256, min(255, round(w / 3)), min(255, round(h / 3)), row]
         return b64(a)
 

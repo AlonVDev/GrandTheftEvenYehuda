@@ -2,6 +2,7 @@
 // stretches and nothing visibly repeats: every stone block and paving brick has its own tone.
 import * as THREE from 'three';
 import type { Surface } from '../world/build/mesh.ts';
+import { PAVING_STYLES } from '../world/build/street.ts';
 import type { Assets } from './assets.ts';
 import { HOMES, lit } from './lit.ts';
 
@@ -23,7 +24,14 @@ const PAVING: { cross: boolean; joint: string; bricks: string[] }[] = [
   { cross: false, joint: '#6d6a66', bricks: ['#8b8783', '#93908b', '#827e7a', '#9a9691', '#7c7975', '#a09c96'] },
   { cross: false, joint: '#7d7166', bricks: ['#a39486', '#ab9c8e', '#968779', '#b5a698', '#9c8d7f', '#8f8479'] },
   { cross: false, joint: '#6e3a30', bricks: ['#a04a3c', '#a85242', '#964033', '#ae5a49', '#9a4536'] },
+  { cross: false, joint: '#a89a86', bricks: ['#7f776c', '#8a8073', '#736c64', '#918272', '#7a6a62', '#80605a', '#857c70'] },
+  { cross: true, joint: '#7d6d62', bricks: ['#6f5751', '#7a5f57', '#66504b', '#83695f', '#5f4c48', '#75625c'] },
+  { cross: false, joint: '#57514b', bricks: ['#77716a', '#7f7871', '#706a63', '#868078', '#6a655f'] },
+  { cross: false, joint: '#7a6256', bricks: ['#93695c', '#9b7163', '#8a6156', '#a07868', '#855c52'] },
 ];
+
+/** The style of flat stones of any shape, and the last one with small bricks: those after it are twice as large. */
+const CRAZY = PAVING_STYLES.indexOf('crazy'), SLABS = PAVING_STYLES.indexOf('umber');
 
 const HEAD = /* glsl */ `
 varying vec3 vPlace; varying vec3 vFace;
@@ -115,17 +123,20 @@ vec2 p = q/.4, c = floor(p), f = fract(p); float h = rnd(c), e = min(min(f.x,1.-
 col *= mix(vec3(.50,.45,.37),vec3(.40,.37,.32),h)*(1.+(a.b-.5)*.5+(we.r-.5)*.3); col *= mix(.55,1.,smoothstep(.008,.02+px*2.,e)); bump = (a.rg-.5)*.6;`,
   paving: /* glsl */ `
 int st = int(vColor.r*${PAVING.length}.); float ang = vColor.a*3.14159265; vec2 m = vec2(vPlace.x,-vPlace.z), d = vec2(cos(ang),sin(ang));
-vec2 p = vec2(dot(m,d),dot(m,vec2(-d.y,d.x)))*10., o, sz = vec2(2.,1.); float pw = max(fwidth(p.x),fwidth(p.y)), near = 1.-smoothstep(.45,1.5,pw);
+vec2 p = vec2(dot(m,d),dot(m,vec2(-d.y,d.x)))*(st>${SLABS}?5.:10.), o, sz = vec2(2.,1.); float pw = max(fwidth(p.x),fwidth(p.y)), near = 1.-smoothstep(.45,1.5,pw);
 vec4 jo = texelFetch(tPalette, ivec2(0,st), 0);
 if(jo.a>.5){ vec2 c = floor(p); float k = mod(c.x-c.y,4.); o = c; if(k<.5){} else if(k<1.5) o.x -= 1.; else if(k<2.5){ o.y -= 1.; sz = vec2(1.,2.); } else sz = vec2(1.,2.); }
 else { float r = floor(p.y); o = vec2(floor((p.x+mod(r,2.))*.5)*2.-mod(r,2.), r); }
-vec2 lo = p-o, id = o+sz*.37; float h = rnd(id), h2 = rnd(id+17.3);
+vec2 lo = p-o, id = o+sz*.37; float seam = -1.;
+// Flat stones of any shape: the nearest of the points strewn over a grid owns the place, and the joint runs halfway to the next one.
+if(st==${CRAZY}){ vec2 g = p/4.3, c = floor(g), a = vec2(0.), b; float da = 9., db = 9.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 n = c+vec2(float(i),float(j)), q2 = n+vec2(rnd(n),rnd(n+31.7))*.8+.1; float l = length(q2-g); if(l<da){ db = da; b = a; da = l; a = q2; id = n; } else if(l<db){ db = l; b = q2; } } seam = dot(g-(a+b)*.5,normalize(a-b))*4.3; }
+ float h = rnd(id), h2 = rnd(id+17.3);
 vec3 avg = texelFetch(tPalette, ivec2(8,st), 0).rgb, c0 = mix(avg, texelFetch(tPalette, ivec2(1+int(h*6.99),st), 0).rgb, .62)*(.93+.14*h2);
-vec2 e2 = min(lo,sz-lo); float e = min(e2.x,e2.y), jn = 1.-smoothstep(.02,.02+max(pw,.02)*1.4,e); vec3 fc = texture2D(tBrick,(h2>.5?p.yx:p)*.1667+vec2(h,h2)*3.).rgb;
+vec2 e2 = min(lo,sz-lo); float e = st==${CRAZY} ? seam : min(e2.x,e2.y), jn = 1.-smoothstep(.02,.02+max(pw,.02)*1.4,e); vec3 fc = texture2D(tBrick,(h2>.5?p.yx:p)*.1667+vec2(h,h2)*3.).rgb;
 c0 *= 1.+(fc.b-.5)*1.1; c0 = mix(c0, jo.rgb*.42, jn*.8);
 col = mix(avg*.95, c0, near)*1.22*(1.+(we.r-.5)*.36+big*.5);
 if(tp < .5) col = vec3(.42,.39,.35)*(1.+(we.r-.5)*.4);
-bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;
+bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = st==${CRAZY} ? vec2(0.) : smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;
 ${NEAR(260, 'col *= 1.+(d.y-.5)*.30*nr; bump += slope*1.3*nr*tp;')}`,
   ground: /* glsl */ `
 q = vPlace.xz; vec2 cu = vec2(vPlace.x,-vPlace.z)/${COVER_SIZE}.; vec4 w = texture2D(tCover, cu); float pave = clamp(1.-w.x-w.y-w.z-w.w,0.,1.);

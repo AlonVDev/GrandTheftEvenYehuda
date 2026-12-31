@@ -64,13 +64,15 @@ def cover_with(cover, shape, x0, y0, step, cls):
 
 
 class Built:
-    def __init__(self, T, keep_out, asphalt, houses):
+    def __init__(self, T, keep_out, asphalt, houses, campus):
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
         for q in read("data/fixes/built.json")["shift"]:
             self.shift(src[SOURCES.index(q["source"])], *q["at"], *q["by"])
         for q in read("data/fixes/built.json")["again"]:
             self.again(src[SOURCES.index(q["source"])], q)
+        campus.clear(src[SOURCES.index("campus")])
         self.floors(src, keep_out, houses)
+        self.all = Cells(union([self.all.shape, campus.floor.shape]))
         for q in read("data/fixes/built.json")["ponds"]:  # step 3 dug it out: the water goes under the banks, which make the shore
             p = poly([q["ring"]])
             self.pond.append((p.buffer(3), round(min(T.at(p.centroid.x + dx, p.centroid.y + dy) for dx in range(-24, 25, 4) for dy in range(-24, 25, 4)) + BED, 2)))
@@ -79,7 +81,7 @@ class Built:
         gates = [self.gate(g, keep_out, asphalt, houses) for d in src for g in d.get("gates", [])]
         self.signs += [s for g in gates for s in g[1]]
         self.flags = [[*f["at"][:2], raised(f, *f["at"]), *(f[k] for k in ("yaw", "w", "h", "pole", "tilt"))] for d in src for f in d.get("flags", [])]
-        self.covers = [(c["kind"], union([poly(p) for p in c["shapes"]])) for d in src for c in d.get("covers", [])]
+        self.covers = [(c["kind"], union([poly(p) for p in c["shapes"]])) for d in src for c in d.get("covers", [])] + campus.covers
         self.paved = Cells(union([s for kind, s in self.covers if kind == "paved"]))
         self.open = Cells(union([poly(p) for d in src for p in d.get("open", [])]))  # no garden walls here
         paved = [d["paved"] for d in src if "paved" in d]
@@ -105,6 +107,10 @@ class Built:
                     self.put(name, q, moved)
             for x, y, _, yaw, small in d.get("swings", []):
                 self.props.setdefault("swing_baby" if small else "swing_seat", []).append([x, y, round(T.at(x, y) + FLOOR + 2.24, 2), yaw, 1])
+
+        self.rest(campus.kit.boxes)
+        for surface, color, tris in campus.kit.shapes:
+            self.shells.setdefault((*self.tile(*tris[0, 0, :2]), surface), []).append((tris, rgb(color)))
 
     def shift(self, d, x, y, r, dx, dy):
         """Move the shells and boards of one place, and keep their height over the ground."""

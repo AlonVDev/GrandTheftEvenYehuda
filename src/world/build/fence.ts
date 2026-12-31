@@ -69,14 +69,27 @@ function pillar(m: Meshes, q: Kind, p: number[], d: XY, c: RGB): number {
   return p[2] + h + 0.07;
 }
 
+/** How a gate stands: the pillars' kind of wall, how high the leaf is and which way it stands open. */
+function gateShape(g: Gate) {
+  const q: Kind = g, post: Kind = q.wall ? q : { ...q, wall: 'stone', h: 1.2 };
+  return { q, post: { ...post, h: Math.max(1.1, post.h), panel: undefined, ph: post.h < 1.1 ? 0 : post.ph } as Kind, c: color(post), h: Math.max(0.95, Math.min(1.35, q.h + (q.ph ?? 0))), d: [Math.cos(g.angle), Math.sin(g.angle)] as XY, open: g.angle + 1.35 };
+}
+const GATE = { side: 0.75, hinge: 0.52, leaf: 1.02, thick: 0.04 };
+
+/** Solid parts of a gate (map frame): middle, foot, half length, half width, height, direction, and for the leaf where its model stands. */
+export function gateParts(g: Gate): { x: number; y: number; z: number; half: number; wide: number; h: number; c: number; s: number; at?: XY }[] {
+  const { post, h, d, open } = gateShape(g), high = post.h + (post.ph ?? 0) + 0.19, c = Math.cos(open), s = Math.sin(open), at: XY = [g.at[0] - d[0] * GATE.hinge, g.at[1] - d[1] * GATE.hinge], k = GATE.leaf / 2;
+  return [...[-GATE.side, GATE.side].map((u) => ({ x: g.at[0] + d[0] * u, y: g.at[1] + d[1] * u, z: g.at[2] - 0.35, half: PILLAR + 0.04, wide: PILLAR + 0.04, h: high + 0.35, c: d[0], s: d[1] })),
+    { x: at[0] + c * k, y: at[1] + s * k, z: g.at[2] + 0.06, half: k, wide: GATE.thick, h, c, s, at }];
+}
+
 export function gate(g: Gate, m: Meshes, items: Items) {
-  const q: Kind = g, d: XY = [Math.cos(g.angle), Math.sin(g.angle)], post: Kind = q.wall ? q : { ...q, wall: 'stone', h: 1.2 };
-  const c = color(post), h = Math.max(0.95, Math.min(1.35, q.h + (q.ph ?? 0)));
+  const { q, post, c, h, d, open } = gateShape(g);
   m.foot = g.at[2];
-  for (const s of [-0.75, 0.75]) pillar(m, { ...post, h: Math.max(1.1, post.h), panel: undefined, ph: post.h < 1.1 ? 0 : post.ph }, [g.at[0] + d[0] * s, g.at[1] + d[1] * s, g.at[2]], d, c);
+  for (const s of [-GATE.side, GATE.side]) pillar(m, post, [g.at[0] + d[0] * s, g.at[1] + d[1] * s, g.at[2]], d, c);
   // The leaf stands open into the garden.
-  const open = g.angle + 1.35, model = q.panel === 'slat' ? MODEL.slat : MODEL.rail;
-  items.put(model.name, g.at[0] - d[0] * 0.52, g.at[1] - d[1] * 0.52, g.at[2] + 0.06, open, 1.02 / model.w, h / model.h, 1, 0, panelColor(q));
+  const model = q.panel === 'slat' ? MODEL.slat : MODEL.rail;
+  items.put(model.name, g.at[0] - d[0] * GATE.hinge, g.at[1] - d[1] * GATE.hinge, g.at[2] + 0.06, open, GATE.leaf / model.w, h / model.h, 1, 0, panelColor(q));
 }
 
 const dir = (a: number[], b: number[]): XY => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
