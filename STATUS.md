@@ -35,9 +35,9 @@ Updated 2026-12-31.
 - Next: the gaps below, then the other menus.
 - To look at by eye: 53 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
-- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). 6,018 photos
-  are done, about 1,080 saved ones are still to do: 1,224 house outlines redrawn, 367 false houses removed (pools, lawns, shade sails, parked
-  things) and 478 added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
+- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). All 7,444
+  saved photos are done: 1,290 house outlines redrawn, 396 false houses removed (pools, lawns, shade sails, parked
+  things) and 781 houses and sheds added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
   junctions, roundabouts, car parks and medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The
   Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 3,105
   houses and went through every redrawn or added one again. New photos arrive daily until early January.
