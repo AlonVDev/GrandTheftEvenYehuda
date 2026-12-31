@@ -1,8 +1,10 @@
 // Turns one map file into meshes, placed objects and solid triangles. Runs in the worker.
 import { blocks, boxes, shells } from './built.ts';
+import type { Home } from '../home/plan.ts';
 import type { Plate, Shop, StreetName, Tile } from '../schema.gen.ts';
 import { fence, gate } from './fence.ts';
-import { house } from './house.ts';
+import { REAL } from '../home/real/index.ts';
+import { house, onto } from './house.ts';
 import { Items, Meshes, type Packed, type RGB, Solid, type Surface, bytes, rgb } from './mesh.ts';
 import { plants } from './plants.ts';
 import { things } from './things.ts';
@@ -30,6 +32,8 @@ export interface BuiltTile {
   names: StreetName[];
   plates: Plate[];
   flags: number[][];
+  /** Houses one can walk into. */
+  homes: Home[];
 }
 
 const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e') };
@@ -54,7 +58,9 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
     add(surface, built.mesh);
     if (base !== 'paint') solid.add(built.pos, built.idx);
   }
-  for (const b of t.buildings) house(b, m, items, solid, shade);
+  const homes = t.buildings.map((b) => house(b, m, items, solid, shade)).filter((h) => h !== null);
+  // A house of more than one building: one outline, and the windows of all of them.
+  for (const h of homes) { const ring = REAL[h.id]?.ring, b = t.buildings.find((q) => q.id === h.id)!, part = t.buildings.find((q) => q.id === b.with); if (ring) { h.ring = ring; h.windows = [b, ...(part ? [part] : [])].flatMap((q) => onto(ring, q)); } }
   const bays: number[] = [];
   for (const f of t.fences) fence(f, m, items, solid, shade, bays);
   for (const g of t.gates) gate(g, m, items);
@@ -81,7 +87,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   for (const [s, p] of m.parts) add(s, p.pack());
   const classes = bytes(t.cover.classes), rgba = new Uint8Array(classes.length * 4);
   classes.forEach((c, i) => COVER[c].forEach((v, j) => (rgba[i * 4 + j] = v * 255)));
-  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), bays: new Float32Array(bays), things: things(t), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
+  return { key, homes, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), bays: new Float32Array(bays), things: things(t), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
 }
 
 function join(list: Packed[]): Packed {

@@ -6,6 +6,9 @@ import type { PlayArea } from './playarea.ts';
 export { MODELS, THING } from './build/things.ts';
 
 export type { Plan } from './plan.ts';
+/** Houses one can walk into, and their rooms. */
+export type { Home } from './home/plan.ts';
+export type { BuiltHome } from './home/home.ts';
 export { type XY, pointInRing } from './geom.ts';
 
 export class World {

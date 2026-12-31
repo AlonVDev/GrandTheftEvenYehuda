@@ -30,7 +30,7 @@ export const THROUGH_LEAVES = `#include <lights_fragment_end>
 /** Crowns lean and their leaves shake; the shadow does the same. */
 const LEAF_SWAY = `#include <begin_vertex>
 #ifdef USE_INSTANCING
-  transformed += sway(position, instanceMatrix[3].xyz, max(position.y,0.));
+  transformed += sway(position, instanceMatrix[3].xyz, max(position.y,0.)); transformed += outside(transformed, instanceMatrix);
 #endif`;
 export function leafShadow(leaf: THREE.MeshStandardMaterial): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ map: leaf.map, alphaTest: leaf.alphaTest, side: leaf.side });

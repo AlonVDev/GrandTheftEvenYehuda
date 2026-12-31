@@ -84,8 +84,9 @@ def from_photo(adds, others):
         over = [others[i]["id"] for i in tree.query(p) if shapes[i].intersection(p).area > 1]
         if over:
             raise SystemExit(f"FAIL buildings.json add {k}: lies over {over}")
-        base = round(max(ground.at(x, y) for x, y in a["ring"]) + 0.15, 2)
-        out.append({**{q: v for q, v in a.items() if q != "note"}, "id": int(k), "base": base, "top": round(base + 3.1 * a["floors"] + 0.3, 2), "posSource": "aerial"})
+        # A wing stands on the floor of its house, which it brings along.
+        base = a.get("base", round(max(ground.at(x, y) for x, y in a["ring"]) + 0.15, 2))
+        out.append({"top": round(base + 3.1 * a["floors"] + 0.3, 2), **{q: v for q, v in a.items() if q != "note"}, "id": int(k), "base": base, "posSource": "aerial"})
     return out
 
 

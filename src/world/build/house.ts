@@ -1,5 +1,6 @@
 // One building: walls with real window and shop openings, glass, shutters, door, steps, balconies and what stands on the roof.
 import { type XY, hash, signedArea } from '../geom.ts';
+import { HOME, type Home } from '../home/plan.ts';
 import type { Building } from '../schema.gen.ts';
 import { greenhouse } from './greenhouse.ts';
 import { type Items, type Meshes, type RGB, type Solid, type V3, rgb, shade } from './mesh.ts';
@@ -32,7 +33,7 @@ export function walls(ring: XY[]): Wall[] {
 /** Rotation about the vertical that turns a model's front (+z in Three.js) to look along a map direction. */
 export const facingYaw = (nx: number, ny: number) => Math.atan2(nx, -ny);
 
-export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade: Solid) {
+export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade: Solid): Home | null {
   const raw = b.ring.map((p) => [p[0], p[1]] as XY), ccw = signedArea(raw) > 0;
   const ring = ccw ? raw : [...raw].reverse(), n = ring.length;
   const edge = (e: number) => (ccw ? e : (n - 2 - e + n) % n);
@@ -42,14 +43,21 @@ export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade:
     return { edge: k, t: ccw ? t : W[k].l - t, y: b.base + y, w, h, kit, shut };
   });
   m.foot = b.base - 0.15;
+  const front = b.kind === 'house' && b.door && b.doorAt ? { edge: edge(b.door[0]), t: ccw ? b.door[1] : W[edge(b.door[0])].l - b.door[1], y: b.base + HOME.frontHigh / 2, w: HOME.front, h: HOME.frontHigh, kit: 'door', shut: 0 } : null;
+  // A door that can be opened has a hole in the wall behind it, filled until somebody comes.
+  const opens = front && front.t - front.w / 2 > 0.05 && front.t + front.w / 2 < W[front.edge].l - 0.05 && b.top - b.base > HOME.frontHigh + 0.2 ? front : null;
   const seed = hash(ring[0][0], ring[0][1]);
   const shutter = SHUTTERS[Math.floor(seed * SHUTTERS.length)];
   const film = b.kind === 'greenhouse', high = b.top + (b.roof === 0 && !film ? PARAPET : 0);
+  // Where a part of the same house stands against a wall, the wall begins above its roof.
+  const joined = (b.joined ?? []).map(([e, from, to, up]) => { const k = edge(e), t0 = ccw ? from : W[k].l - to, t1 = ccw ? to : W[k].l - from, z1 = Math.min(b.top + PARAPET, b.base + up); return { edge: k, t: (t0 + t1) / 2, y: (b.low + z1) / 2, w: t1 - t0, h: z1 - b.low, kit: 'joined', shut: 0 }; });
   W.forEach((w, i) => {
     if (w.l < 0.03) return;
-    const mine = openings.filter((o) => o.edge === i && o.t - o.w / 2 > 0.02 && o.t + o.w / 2 < w.l - 0.02 && o.y + o.h / 2 < b.top - 0.05);
-    if (!film) wallWithHoles(m, b.material === 'wood' ? 'wood' : surface, w, b.low, b.top, mine, color);
-    const passages = mine.filter((o) => o.kit === 'open');
+    const next = joined.filter((o) => o.edge === i); if (next.some((o) => o.w > w.l - 0.05 && o.y + o.h / 2 > b.top)) return;
+    const gate = opens?.edge === i ? opens : null, mine = openings.filter((o) => o.edge === i && o.t - o.w / 2 > 0.02 && o.t + o.w / 2 < w.l - 0.02 && o.y + o.h / 2 < b.top - 0.05);
+    if (!film) wallWithHoles(m, b.material === 'wood' ? 'wood' : surface, w, b.low, b.top, [...mine, ...next, ...(gate ? [gate] : [])], color);
+    if (gate) strip(m, b.material === 'wood' ? 'wood' : surface, w, gate.t - gate.w / 2, gate.t + gate.w / 2, b.base, b.base + gate.h, 0, color, false);
+    const passages = [...mine.filter((o) => o.kit === 'open'), ...next, ...(gate ? [gate] : [])];
     for (const o of mine) if (o.kit === 'open') passage(m, solid, w, o, b.low, color, surface); else opening(b, m, items, w, o, color, surface, shutter);
     const face = (t0: number, t1: number, z0: number, z1: number) => solid.quad([w.a[0] + w.ux * t0, w.a[1] + w.uy * t0, z0], [w.a[0] + w.ux * t1, w.a[1] + w.uy * t1, z0], [w.a[0] + w.ux * t1, w.a[1] + w.uy * t1, z1], [w.a[0] + w.ux * t0, w.a[1] + w.uy * t0, z1]);
     let from = 0;
@@ -64,7 +72,7 @@ export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade:
       if (!mine.some((o) => Math.abs(o.y - z) < o.h / 2 + 0.12)) strip(m, 'paint', w, 0, w.l, z - 0.09, z + 0.09, 0.05, TRIM);
     }
   });
-  if (film) { greenhouse(m, W, ring, b.low, b.base, b.top); return; }
+  if (film) { greenhouse(m, W, ring, b.low, b.base, b.top); return null; }
   const spots = roof(m, b, ring, b.top, color, surface);
   if (b.doorAt && b.door) door(b, m, items, solid, seed);
   for (const [e, t, up, kind] of (b.parts ?? []) as [number, number, number, string][]) {
@@ -72,20 +80,41 @@ export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade:
     items.put('part_' + kind, w.a[0] + w.ux * d, w.a[1] + w.uy * d, b.base + up, facingYaw(w.nx, w.ny));
   }
   for (const [e, from, to, kind, tone] of (b.panels ?? []) as [number, number, number, 'wood' | 'stone', string][]) {
-    const w = W[edge(e)];
-    strip(m, kind, w, ccw ? from : w.l - to, ccw ? to : w.l - from, b.base, b.top - 0.02, 0.05, rgb(tone));
+    const w = W[edge(e)], t0 = ccw ? from : w.l - to, t1 = ccw ? to : w.l - from, gap = opens?.edge === edge(e) && opens.t + 0.5 > t0 && opens.t - 0.5 < t1 ? opens : null;
+    if (!gap) { strip(m, kind, w, t0, t1, b.base, b.top - 0.02, 0.05, rgb(tone)); continue; }
+    const a = Math.max(t0, gap.t - gap.w / 2), c = Math.min(t1, gap.t + gap.w / 2);
+    if (a - t0 > 0.02) strip(m, kind, w, t0, a, b.base, b.top - 0.02, 0.05, rgb(tone));
+    if (t1 - c > 0.02) strip(m, kind, w, c, t1, b.base, b.top - 0.02, 0.05, rgb(tone));
+    strip(m, kind, w, a, c, b.base + gap.h, b.top - 0.02, 0.05, rgb(tone));
   }
   for (const r of b.rooms ?? []) stairRoom(b, m, solid, shade, r, color);
   for (const [x, y, yaw] of b.solar ?? []) items.put('solar_panel', x, y, b.top + 0.03, yaw);
   if (!b.annex) onRoof(b, items, spots.filter((p) => clear(b, p)), seed);
   if (b.kind === 'house' || b.kind === 'apartments') balconies(b, m, items, W, openings, color, seed);
+  if (!opens) return null;
+  const w = W[opens.edge];
+  return {
+    id: b.id, seed: hash(ring[0][1], b.id * 0.37), x: w.a[0] + w.ux * opens.t, y: w.a[1] + w.uy * opens.t, nx: w.nx, ny: w.ny, base: b.base, top: b.top, floors: b.floors, ring, leaf: leafOf(seed),
+    windows: openings.filter((o) => o.kit !== 'open' && o.kit !== 'shop').map((o) => [o.edge, o.t, o.y, o.w, o.h, o.shut]),
+  };
+}
+
+/** The same windows on another outline: that of the whole house, where it is more than one building. */
+export function onto(ring: XY[], of: Building): Home['windows'] {
+  const own = of.ring.map((p) => [p[0], p[1]] as XY), W = walls(own), to = walls(ring), out: Home['windows'] = [];
+  for (const [e, t, y, w, h, , shut] of of.openings as [number, number, number, number, number, string, number][]) {
+    const x = W[e].a[0] + W[e].ux * t, z = W[e].a[1] + W[e].uy * t; let best = -1, near = 0.3, at = 0;
+    to.forEach((q, i) => { const dx = x - q.a[0], dy = z - q.a[1], s = dx * q.ux + dy * q.uy, d = Math.abs(dx * q.nx + dy * q.ny); if (s > 0 && s < q.l && d < near && Math.abs(q.nx * W[e].nx + q.ny * W[e].ny) > 0.95) { near = d; best = i; at = s; } });
+    if (best >= 0) out.push([best, at, of.base + y, w, h, shut]);
+  }
+  return out;
 }
 
 /** A thin band standing `out` metres off a wall. */
-function strip(m: Meshes, s: 'paint' | 'plaster' | 'stone' | 'wood', w: Wall, t0: number, t1: number, z0: number, z1: number, out: number, c: RGB) {
+function strip(m: Meshes, s: 'paint' | 'plaster' | 'stone' | 'wood', w: Wall, t0: number, t1: number, z0: number, z1: number, out: number, c: RGB, lid = true) {
   const at = (t: number, d: number, z: number): V3 => [w.a[0] + w.ux * t + w.nx * d, w.a[1] + w.uy * t + w.ny * d, z];
   m.face(s, [at(t0, out, z0), at(t1, out, z0), at(t1, out, z1), at(t0, out, z1)], c, [w.nx, w.ny, 0]);
-  m.face(s, [at(t0, 0, z1), at(t0, out, z1), at(t1, out, z1), at(t1, 0, z1)], c, [0, 0, 1]);
+  if (lid) m.face(s, [at(t0, 0, z1), at(t0, out, z1), at(t1, out, z1), at(t1, 0, z1)], c, [0, 0, 1]);
 }
 
 /** The wall in upright strips, leaving a hole for every opening. */
@@ -178,12 +207,14 @@ function shopFront(m: Meshes, w: Wall, o: Opening, pane: V3[], r: number) {
   if (o.h > 2.4) box(o.t, o.w / 2, z0 + 2.1, z0 + 2.16);
 }
 
+const leafOf = (seed: number) => DOOR_MODELS[Math.floor(seed * 37) % 4];
+
 function door(b: Building, m: Meshes, items: Items, solid: Solid, seed: number) {
   const [x, y, nx, ny, ground, turn = 0] = b.doorAt!, yaw = facingYaw(nx, ny), ux = -ny, uy = nx;
   if (b.kind === 'apartments') items.put('door_apt', x, y, b.base, yaw);
   else {
     items.put('door_frame', x, y, b.base, yaw);
-    items.put(DOOR_MODELS[Math.floor(seed * 37) % 4], x, y, b.base, yaw, 1, 1, 1, 0, b.doorColor ? rgb(b.doorColor) : DOORS[Math.floor(seed * 91) % DOORS.length]);
+    items.put(leafOf(seed), x, y, b.base, yaw, 1, 1, 1, 0, b.doorColor ? rgb(b.doorColor) : DOORS[Math.floor(seed * 91) % DOORS.length]);
   }
   const rise = b.base - ground, count = Math.min(14, Math.ceil(rise / LOOK.stepRise - 0.3));
   // u runs along the wall, d away from it

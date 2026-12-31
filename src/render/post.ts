@@ -13,13 +13,13 @@ float far(vec2 u){ float d = texture2D(tDepth,u).r; return lens.z*lens.w/(lens.w
 vec3 place(vec2 u){ u = (floor(u*vec2(textureSize(tDepth,0)))+.5)/vec2(textureSize(tDepth,0)); float z = far(u); return vec3((u*2.-1.)*lens.xy*z,-z); }
 `;
 const SHADE = (samples: number) => DEPTH + /* glsl */ `
-uniform vec2 texel;
+uniform vec2 texel; uniform float reach;
 void main(){
   vec2 at = vUv+texel*.01; vec3 p = place(at); if(-p.z > 160.){ gl_FragColor = vec4(1.); return; }
   vec3 r = place(at+vec2(texel.x,0.))-p, l = p-place(at-vec2(texel.x,0.)), u = place(at+vec2(0.,texel.y))-p, d = p-place(at-vec2(0.,texel.y));
   vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
   float turn = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853, sum = 0.;
-  float reach = 1.5, px = min(reach/(-p.z*lens.y*2.), .22);
+  float px = min(reach/(-p.z*lens.y*2.), .22);
   for(int i = 0; i < ${samples}; i++){
     float k = (float(i)+.5)/${samples}., a = turn+float(i)*2.399963; vec2 o = vec2(cos(a)*lens.y/lens.x,sin(a))*px*k;
     vec3 v = place(at+o)-p; float vv = dot(v,v), vn = dot(v,n)-.012+p.z*.0009;
@@ -72,6 +72,8 @@ uniform sampler2D tColor; uniform vec2 step1; uniform float over; varying vec2 v
 void main(){ vec3 s = vec3(0.); for(int x = -2; x <= 2; x++) for(int y = -2; y <= 2; y++) s += min(texture2D(tColor,vUv+vec2(float(x),float(y))*step1).rgb, vec3(6.)); gl_FragColor = vec4(max(s/25.-over,0.),1.); }`;
 
 export class Post {
+  /** Metres over which things shade each other: a street has wide corners, a room small ones. */
+  readonly reach = { value: 1.5 };
   private readonly color: THREE.WebGLRenderTarget;
   private readonly shade = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }));
   private readonly glow = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, type: THREE.HalfFloatType }));
@@ -91,7 +93,7 @@ export class Post {
     const make = (fragmentShader: string, uniforms: Record<string, unknown>, defines: Record<string, number> = {}, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped, defines, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) });
     const depth = { tDepth: this.color.depthTexture, lens: this.lens }, light = { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture, tRays: this.rays[0].texture, sunAt: this.sunAt }, soft: Record<string, number> = q.shading ? { SOFT: 1, ...(q.rays ? { RAYS: 1 } : {}) } : {};
     this.pass = {
-      shade: make(SHADE(q.shading), { ...depth, texel: new THREE.Vector2() }), blur: make(BLUR, { ...depth, tShade: null as THREE.Texture | null, dir: new THREE.Vector2() }),
+      shade: make(SHADE(q.shading), { ...depth, texel: new THREE.Vector2(), reach: this.reach }), blur: make(BLUR, { ...depth, tShade: null as THREE.Texture | null, dir: new THREE.Vector2() }),
       open: make(SKYLIGHT, { ...depth, tColor: this.color.texture, sunAt: this.sunAt }), rays: make(RAYS(q.rays || 1), { tColor: null, sunAt: this.sunAt, reach: 0 }),
       glow: make(GLOW, { tColor: null, step1: new THREE.Vector2(), over: 0 }), finish: make(FINISH, light, soft, true),
       border: make(FINISH, { ...depth, ...light, tBorder: border.uniforms.tBorder.value, borderAt: border.uniforms.borderAt.value, toWorld: new THREE.Matrix4(), mist: new THREE.Color().setStyle(MIST, THREE.LinearSRGBColorSpace) }, { ...soft, BORDER: 1 }, true),

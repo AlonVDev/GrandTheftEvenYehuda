@@ -13,6 +13,10 @@ Updated 2026-12-31.
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
   switch there allows flying (V) and teleporting from the map; the border still holds.
+- Every house with a front door (2,969) can be entered: the door swings open for whoever walks up, and inside are rooms, stairs, a kitchen, bathrooms and
+  furniture (src/world/home/), lit by the windows, the sun and at night by lamps. Cushions, bedding, books, taps and handles are modelled, and cloth,
+  wood, leather, wicker and steel have their own surface. One sees with one's own eyes inside. The rooms are invented, but for
+  Irus HaArgaman 4 and HaHadarim 78, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
 - The Hadassim school is built after Amit's walk video (data/facts/hadassim.json): paths, yards, steps, benches, planters, rails, trees, and the
   houses along the way with their real windows, doors and colours. Places come from the aerial; heights and small things are estimates.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved

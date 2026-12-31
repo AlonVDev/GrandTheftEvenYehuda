@@ -18,6 +18,9 @@ export const LIT = {
   uHomes: { value: new THREE.Vector3(0, 0, 0.28) },
   /** Seconds, strength, and direction x, z. */
   uWind: { value: new THREE.Vector4(0, 0.6, 0.86, 0.5) },
+  /** The house one can see into now: middle x, z and the way it is turned; half its width and depth, floor and top. No width: none. */
+  uHouse: { value: new THREE.Vector4(0, 0, 1, 0) },
+  uHouseSize: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
 /** Materials whose shape moves by itself, with what throws their shadow. */
@@ -65,6 +68,16 @@ vec3 sway(vec3 p, vec3 root, float up){
   float t = uWind.x, a = root.x*.11+root.z*.07, gust = .5+.5*sin(t*.5+a)*sin(t*.23+a*.6+1.3);
   float lean = up*(.010+.022*gust)*(1.+.45*sin(t*1.9+a*9.))*uWind.y, shake = (.010+.030*gust)*min(up,1.)*uWind.y;
   return vec3(uWind.z*lean,0.,uWind.w*lean)+shake*vec3(sin(t*5.3+p.x*2.7+p.y*3.1),.6*sin(t*6.1+p.z*3.3+p.x),sin(t*4.7+p.z*2.9+p.y*2.3));
+}
+uniform vec4 uHouse, uHouseSize;
+/** Branches that reach into the house that stands open lie against its wall instead. Moves a point of the plant in its own frame. */
+vec3 outside(vec3 p, mat4 m){
+  if(uHouseSize.x <= 0.) return vec3(0.);
+  vec3 w = (m*vec4(p,1.)).xyz; vec2 d = w.xz-uHouse.xy, a = uHouse.zw, q = vec2(dot(d,a),dot(d,vec2(-a.y,a.x))), deep = uHouseSize.xy+.06-abs(q);
+  if(min(deep.x,deep.y) < 0. || w.y < uHouseSize.z || w.y > uHouseSize.w) return vec3(0.);
+  vec2 o = deep.x < deep.y ? vec2(q.x < 0. ? -deep.x : deep.x,0.) : vec2(0.,q.y < 0. ? -deep.y : deep.y);
+  vec3 move = vec3(o.x*a.x-o.y*a.y,0.,o.x*a.y+o.y*a.x);
+  return vec3(dot(m[0].xyz,move)/dot(m[0].xyz,m[0].xyz),dot(m[1].xyz,move)/dot(m[1].xyz,m[1].xyz),dot(m[2].xyz,move)/dot(m[2].xyz,m[2].xyz));
 }
 `;
 

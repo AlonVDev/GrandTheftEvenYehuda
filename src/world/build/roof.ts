@@ -98,7 +98,7 @@ function ridge(m: Meshes, a: V3, b: V3, color: RGB, pits: Wing[]) {
   }
 }
 
-function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wing[], plain = false) {
+function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wing[], plain = false, open = false) {
   const lu = alongW(r), W = (lu ? r.w : r.d) / 2 + EAVES, D = (lu ? r.d : r.w) / 2 + EAVES;
   const rise = Math.min(MAX_RISE, D * r.pitch), k = rise / r.pitch, c = lu ? r.c : r.s, s = lu ? r.s : -r.c;
   const at = (u: number, h: number, v: number): V3 => [r.x + u * c - v * s, r.y + u * s + v * c, z + h];
@@ -128,8 +128,8 @@ function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wi
     for (let i = 0; i < n; i++) ridge(m, along(a, b, i / n), along(a, b, (i + 1) / n), dark, pits);
   }
   // Boxed eaves: the underside and the white board at its edge.
-  const e: V3[] = [at(-W, -0.02, -D), at(W, -0.02, -D), at(W, -0.02, D), at(-W, -0.02, D)];
-  m.face('paint', facing(e, [0, 0, -1]), SOFFIT, [0, 0, -1]);
+  const w = W - EAVES, d = D - EAVES, under = open ? [[-W, W, -D, -d], [-W, W, d, D], [-W, -w, -d, d], [w, W, -d, d]] : [[-W, W, -D, D]];
+  for (const [u0, u1, v0, v1] of under) m.face('paint', facing([at(u0, -0.02, v0), at(u1, -0.02, v0), at(u1, -0.02, v1), at(u0, -0.02, v1)], [0, 0, -1]), SOFFIT, [0, 0, -1]);
   // The boards meet at the corners, so their ends are never seen.
   for (const k of [-1, 1]) for (const [u, v, a, b] of [[0, k, W, 0], [k, 0, 0, D]]) {
     const edge = (side: number, out: number, h: number) => at(u * (W - out) + a * side, h, v * (D - out) + b * side), n: V3 = [u * c - v * s, u * s + v * c, 0];
@@ -166,13 +166,15 @@ const inset = (ring: XY[], by: number): XY[] => ring.map((p, i) => {
 });
 
 /** Builds the roof of a house whose ring runs counter-clockwise; `plain` leaves out parapets and boards for the distant copy. Returns spots for a water heater: x, y, z. */
-export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' | 'wings' | 'pits'>, ring: XY[], z: number, wall: RGB, surface: 'plaster' | 'stone', plain = false): V3[] {
+export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' | 'wings' | 'pits' | 'annex' | 'joined'>, ring: XY[], z: number, wall: RGB, surface: 'plaster' | 'stone', plain = false): V3[] {
   const color = rgb(b.roofColor), n = ring.length, spots: V3[] = [];
   const cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n;
   if (b.roof === 5 && b.wings) {
     const wings = b.wings.map(wing), pits = (b.pits ?? []).map(wing);
-    cap(m, 'paint', ring, z + 0.02, rgb('#b9b4a8'));
-    for (const r of wings) wingRoof(m, r, z, color, wall, pits, plain);
+    // A wing in whose room one looks up to the roof has no ceiling here.
+    const open = !!(b.annex && b.joined);
+    if (!open) cap(m, 'paint', ring, z + 0.02, rgb('#b9b4a8'));
+    for (const r of wings) wingRoof(m, r, z, color, wall, pits, plain, open);
     for (const f of pits) spots.push([f.x, f.y, pit(m, f, wings, z, rgb('#bdb7ab'), wall)]);
     for (let i = 0; i < n && !plain; i++) {
       const a = ring[i], c = ring[(i + 1) % n], l = Math.hypot(c[0] - a[0], c[1] - a[1]), N = Math.max(1, Math.round(l / 1.2));

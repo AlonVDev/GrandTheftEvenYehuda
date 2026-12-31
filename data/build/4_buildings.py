@@ -14,6 +14,7 @@ KITS = [
 BARS = {"house", "houseS", "stoneW", "old", "tus", "apt"}   # kits that also exist with window bars
 STONE = {"stone", "aptS", "sch2", "com", "pub", "sch", "off"}
 WOOD = {"modw"}
+DOOR_SIDE = 0.85   # metres from the middle of a front door to the corner of the house
 
 
 def kit_for(w, h, facade):
@@ -145,7 +146,7 @@ def main():
         r = {"id": b["id"], "kind": b["kind"], "floors": b["floors"], "ring": b["ring"], "low": round(lo - 0.4, 2), "base": b["base"], "top": b["top"],
              "roof": b["roof"], "facade": b["facade"], "material": wall, "wall": b.get("wall") or "#f4f1ea", "roofColor": b.get("roofColor") or ("#c9c3b8" if b["roof"] == 0 else "#9a7e6c"),
              "openings": o, "posSource": b["posSource"]}
-        for k in ("frame", "doorColor"):
+        for k in ("frame", "doorColor", "with", "joined"):
             if k in b:
                 r[k] = b[k]
         on_walls = [q for q in parts.get(str(b["id"]), []) if q[2] < b["top"] - b["base"] and b["id"] not in replaced]
@@ -158,6 +159,10 @@ def main():
             dx, dy = b["door"][:2]
             a, c = b["ring"][e], b["ring"][(e + 1) % len(b["ring"])]
             L = math.dist(a, c) or 1
+            # A door leaf and its frame need room beside the corner of the house.
+            t = (dx - a[0]) * (c[0] - a[0]) / L + (dy - a[1]) * (c[1] - a[1]) / L
+            shift = min(max(t, min(DOOR_SIDE, L / 2)), max(L - DOOR_SIDE, L / 2)) - t
+            dx, dy = dx + (c[0] - a[0]) / L * shift, dy + (c[1] - a[1]) / L * shift
             nx, ny = (c[1] - a[1]) / L, -(c[0] - a[0]) / L
             if p.contains(poly([[[dx + nx * .4, dy + ny * .4], [dx + nx * .5, dy + ny * .4], [dx + nx * .4, dy + ny * .5]]])):
                 nx, ny = -nx, -ny

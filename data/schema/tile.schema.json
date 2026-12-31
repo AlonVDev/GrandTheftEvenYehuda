@@ -45,6 +45,8 @@
         "solar": { "description": "Solar panels on the roof: x, y, direction", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
         "panels": { "description": "Wood or stone on a stretch of wall: edge, from, to, surface, colour", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },
         "pergola": { "description": "A pergola stands in front of the door", "type": "boolean" },
+        "with": { "description": "Another building that is part of this house inside", "type": "number" },
+        "joined": { "description": "Stretches without a wall, where a part of the same house stands: edge, from, to, height above the floor where the wall begins", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
         "posSource": { "type": "string" }, "annex": { "type": "boolean" },
         "frame": { "description": "Colour of the window frames where they are not the usual ones", "type": "string" }, "doorColor": { "type": "string" },
         "door": { "$ref": "#/$defs/Numbers" }, "doorAt": { "description": "x, y, outward direction, ground height in front, and where the steps go when there is no room ahead: 1 or -1 along the wall, 2 nowhere", "$ref": "#/$defs/Numbers" },

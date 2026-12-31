@@ -14,6 +14,8 @@ export interface Taken { tile: string; matrix: THREE.Matrix4; parts: { geometry:
 /** Things whose soft shadow looks the same from their next simpler shape. */
 const LEAFY = /^(tree_|plant_|bush)/;
 const STEP = 1, TURN = 0.05, NEAR = 28;
+/** Seen through a window, a tree is drawn as if it stood this many times farther away. */
+const THROUGH_GLASS = 3;
 
 export class PropField {
   private readonly models = new Map<string, Model>();
@@ -27,6 +29,7 @@ export class PropField {
   private readonly batches = new Map<string, Batch>();
   private readonly place = new Float32Array(16);
   private dirty = true;
+  private inside = false;
   private readonly bounds = new WeakMap<Float32Array, number[]>();
   private within: ((x: number, z: number) => boolean) | null = null;
   /** Distance of the object looked at last. */
@@ -83,8 +86,13 @@ export class PropField {
     l[i + 1] = -9999; this.dirty = true;
     return out;
   }
+  /** Take an object away for a while, or put it back at its height. */
+  move(l: Float32Array, i: number, y: number) { l[i + 1] = y; this.dirty = true; }
   /** Draw only what stands in the places for which `within` holds (Three.js x and z); null for everything. */
   only(within: ((x: number, z: number) => boolean) | null) { if (within !== this.within) { this.within = within; this.dirty = true; } }
+
+  /** Whether the camera is in a house. */
+  indoors(yes: boolean) { if (yes !== this.inside) { this.inside = yes; this.dirty = true; } }
 
   /** Pick what is in view. Does nothing while the camera has hardly moved. */
   update(camera: THREE.PerspectiveCamera, look: THREE.Vector3) {
@@ -171,7 +179,8 @@ export class PropField {
       this.sphere.center.set(l[i], l[i + 1], l[i + 2]); this.sphere.radius = m.size * Math.max(l[i + 4], l[i + 5]) + STEP + d * TURN * 1.3;
       if (!this.frustum.intersectsSphere(this.sphere)) return -1;
     }
-    for (let k = 0; k < m.levels.length; k++) if (d <= m.levels[k][0].to) return k;
+    const seen = this.inside && LEAFY.test(m.name) ? d * THROUGH_GLASS : d;
+    for (let k = 0; k < m.levels.length; k++) if (seen <= m.levels[k][0].to || (seen > d && k === m.levels.length - 1)) return k;
     return -1;
   }
 
