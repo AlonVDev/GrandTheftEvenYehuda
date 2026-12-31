@@ -73,11 +73,25 @@ export function shell(p: Plan, st: Style, paint: Paint, body: Body, fine: boolea
     if (w.high) rim(w, z + w.high, st, paint);
     for (const d of w.doors) if (d.kind === 'gap') reveal(w, d, z, Math.min(d.z1, w.high ?? high), high, paint); else casing(w.along === 'v' ? [w.at, d.t] : [d.t, w.at], w.along, d.w, z, paint, p);
   }
+  corners(p, st, paint, high);
   if (p.stairs) stairs(p, st, paint, body);
   if (p.flights) flights(p, st, paint, body, high);
 }
 
 const along = (w: Partition, t: number, out: number, z: number): V => (w.along === 'v' ? [w.at + out, t, z] : [t, w.at + out, z]);
+/** Where walls end or turn, their thickness shows: a post fills the corner, each side in the colour of its room. */
+function corners(p: Plan, st: Style, paint: Paint, high: number) {
+  const ends = new Map<string, { u: number; v: number; k: number; top: number }>(), o = HOME.part / 2 - 0.001;
+  for (const w of p.partitions) if (w.k < p.floors) for (const t of [w.from, w.to]) { const [u, v] = w.along === 'v' ? [w.at, t] : [t, w.at], key = `${w.k} ${u.toFixed(2)} ${v.toFixed(2)}`, top = Math.max(w.high ?? high, ends.get(key)?.top ?? 0); ends.set(key, { u, v, k: w.k, top }); }
+  for (const { u, v, k, top } of ends.values()) {
+    // In an outer wall there is nothing to fill.
+    if (p.ring.some((a, i) => { const b = p.ring[(i + 1) % p.ring.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((u - a[0]) * dx + (v - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(a[0] + dx * t - u, a[1] + dy * t - v) < HOME.part; })) continue;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const i = p.rooms.findIndex((r) => r.k === k && u + a * 0.09 + b * 0.02 > r.u0 && u + a * 0.09 + b * 0.02 < r.u1 && v + b * 0.09 + a * 0.02 > r.v0 && v + b * 0.09 + a * 0.02 < r.v1); if (i < 0 || p.rooms[i].use === 'void') continue;
+      const z = k * p.storey, at = (s: number, h: number): V => [u + a * o + b * o * s, v + b * o + a * o * s, z + h]; paint.room = i; paint.face([at(-1, 0), at(1, 0), at(1, top), at(-1, top)], { c: wallOf(st, p.rooms[i], i), look: 'plaster' }, undefined, [a, b, 0]);
+    }
+  }
+}
 /** The wooden top of a low wall, and its ends. */
 function rim(w: Partition, z: number, st: Style, paint: Paint) {
   const o = HOME.part / 2 + 0.025, m: Stuff = { c: st.wood, look: 'wood', gloss: 0.2 }, n = (a: number, b: number): V => (w.along === 'v' ? [b, a, 0] : [a, b, 0]);

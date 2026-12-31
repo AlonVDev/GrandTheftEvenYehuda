@@ -58,6 +58,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Every house can be entered (Amit, 2026-12-31; was: not in the first version, Alon, 2026-12-26). The outside stays as it is. Rooms and
   furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 4
   and HaHadarim 78 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
+- Furniture is as detailed as the budget allows: at most 520,000 triangles in a whole house on strong devices, 135,000 on phones; from inside a
+  house, trees outside are drawn with their simpler models (session, 2026-12-31).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
 - Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple
   phone (its own small files, `_s`). src/render/quality.ts picks one and steps down when the

@@ -35,7 +35,7 @@ test('houses build: finite numbers, valid triangles, few enough of them, and fur
     const b = buildHome(h, fine), n = b.inside.pos.length / 3;
     assert.ok(b.inside.pos.every(Number.isFinite) && b.solid.pos.every(Number.isFinite), `${h.id}`);
     assert.ok(b.inside.idx.every((i) => i < n) && b.solid.idx.every((i) => i * 3 < b.solid.pos.length), `${h.id}`);
-    assert.ok(b.inside.idx.length / 3 < (fine ? 420_000 : 110_000), `${h.id}: ${b.inside.idx.length / 3} triangles`);
+    assert.ok(b.inside.idx.length / 3 < (fine ? 520_000 : 135_000), `${h.id}: ${b.inside.idx.length / 3} triangles`);
     assert.ok(b.shadows.length > 0, `${h.id}: no furniture`);
   }
 });

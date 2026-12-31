@@ -43,3 +43,26 @@ test('furniture stands in a room, not in another piece and not in a doorway', ()
     assert.ok(buildHome(h, true).inside.idx.length / 3 < 130000);
   }
 });
+
+test('there is room to walk to every door of a known house', () => {
+  const STEP = 0.1, BODY = 0.27;
+  for (const h of homes) {
+    const s = REAL[h.id]!, p = realPlan(h, s);
+    for (let k = 0; k < p.floors; k++) {
+      // The floor as squares: free where a person fits between walls and furniture.
+      const solid: { u0: number; u1: number; v0: number; v1: number }[] = [];
+      s.things.forEach(([on, uw, vw, turn, piece, up = 0]) => {
+        if (on !== k || up > 0.9 || piece.h < 0.1) return;
+        const u = s.along * (uw - s.door[0]), v = s.inward * (vw - s.door[1]), nu = s.along * Math.sin((turn * Math.PI) / 2), nv = s.inward * Math.cos((turn * Math.PI) / 2), side = Math.abs(nu) > 0.5, cu = u + (nu * piece.d) / 2, cv = v + (nv * piece.d) / 2, a = (side ? piece.d : piece.w) / 2, b = (side ? piece.w : piece.d) / 2;
+        solid.push({ u0: cu - a, u1: cu + a, v0: cv - b, v1: cv + b });
+      });
+      for (const w of p.partitions) if (w.k === k) { const cut = [w.from, ...w.doors.filter((d) => d.z0 < 0.3).flatMap((d) => [d.t - d.w / 2, d.t + d.w / 2]).sort((a, b) => a - b), w.to]; for (let i = 0; i < cut.length; i += 2) if (cut[i + 1] - cut[i] > 0.02) solid.push(w.along === 'v' ? { u0: w.at - 0.05, u1: w.at + 0.05, v0: cut[i], v1: cut[i + 1] } : { u0: cut[i], u1: cut[i + 1], v0: w.at - 0.05, v1: w.at + 0.05 }); }
+      const free = (u: number, v: number) => within(p.ring, u, v) && !solid.some((q) => Math.hypot(Math.max(q.u0 - u, 0, u - q.u1), Math.max(q.v0 - v, 0, v - q.v1)) < BODY);
+      const doors = p.partitions.filter((w) => w.k === k).flatMap((w) => w.doors.filter((d) => d.z0 < 0.3).map((d): [number, number] => (w.along === 'v' ? [w.at, d.t] : [d.t, w.at])));
+      if (doors.length < 2) continue;
+      const seen = new Set<string>(), key = (i: number, j: number) => `${i},${j}`, at0 = doors[0], todo: [number, number][] = [[0, 0]]; seen.add(key(0, 0));
+      while (todo.length) { const [i, j] = todo.pop()!; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = key(i + a, j + b); if (!seen.has(n) && free(at0[0] + (i + a) * STEP, at0[1] + (j + b) * STEP)) { seen.add(n); todo.push([i + a, j + b]); } } }
+      for (const [u, v] of doors) assert.ok([-1, 0, 1].some((a) => [-1, 0, 1].some((b) => seen.has(key(Math.round((u - at0[0]) / STEP) + a, Math.round((v - at0[1]) / STEP) + b)))), `${h.id}: no way to the door at ${(s.along * u + s.door[0]).toFixed(1)}, ${(s.inward * v + s.door[1]).toFixed(1)} on storey ${k}`);
+    }
+  }
+});

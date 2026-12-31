@@ -2,7 +2,8 @@
 import { type RGB, rgb } from '../build/mesh.ts';
 import { FITTINGS, kitchen } from './fittings.ts';
 import type { Maker, Spot } from './maker.ts';
-import { PIECES, type Kit, type Piece, S, aircon, curtains, picture, rug } from './pieces.ts';
+import { PIECES, type Kit, type Piece, aircon, curtains, picture, rug } from './pieces.ts';
+import { S } from './stuff.ts';
 import { type Face, HOME, type Plan } from './plan.ts';
 import { Storey } from './room.ts';
 import type { Body, Style } from './shell.ts';

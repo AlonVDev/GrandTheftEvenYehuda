@@ -32,7 +32,7 @@ export const HADARIM: Real = {
     // Dining room, its back wall of dark boards.
     [0, 1.45, -0.155, 0, board(2.9, 2.98, '#8d6a48')], [0, 0.6, 1.1, 0, feast(1.9, 2, '#8f6a4b', '#5b4636')], [0, 0.6, 2.05, 0, hanging(0.8, '#e6dfd0', 1, 0.24), up], [0, -1.6, 3.68, 2, cupboards(1.1, 0.9, 0.42, 2, 3, '8a5836')],
     // Kitchen with orange fronts.
-    [0, 3.62, -0.15, 0, fridge()], [0, 5.12, -0.15, 0, units(2.0, 'ddr', ORANGE)], [0, 4.8, -0.15, 0, uppers(1.36, 2, ORANGE), 1.45], [0, 7.2, 2.0, 3, units(2.3, 'dhrd', ORANGE)], [0, 7.2, 2.0, 3, uppers(2.3, 4, ORANGE), 1.5], [0, 4.7, 3.7, 2, units(3.7, 'drsddo', ORANGE)], [0, 5.1, 0.95, 0, mat(1.9, 0.9, '#c9807a')],
+    [0, 3.62, -0.15, 0, fridge()], [0, 5.0, -0.15, 0, units(1.8, 'ddr', ORANGE)], [0, 4.8, -0.15, 0, uppers(1.36, 2, ORANGE), 1.45], [0, 7.2, 2.0, 3, units(2.3, 'dhrd', ORANGE)], [0, 7.2, 2.0, 3, uppers(2.3, 4, ORANGE), 1.5], [0, 4.7, 3.7, 2, units(3.7, 'drsddo', ORANGE)], [0, 5.1, 0.95, 0, mat(1.9, 0.9, '#c9807a')],
     // The office and the laundry.
     [0, 4.95, -2.9, 3, work(1.4, 1, '#a9774a', '#3a3d42')], [0, 2.75, -1.36, 2, library(1.8, 1.9, 0.3, '#a9774a', 2, 5)], [0, 1.9, -3.6, 1, sofa(1.6, '#8a8f8c')], [0, 5.05, -3.0, 1, FITTINGS.washer], [0, 7.2, -1.6, 3, FITTINGS.store], [0, 5.05, -2.0, 1, basket('#c9b08a', 0.5)],
 

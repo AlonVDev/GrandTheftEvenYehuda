@@ -161,7 +161,7 @@ async function start() {
     camera.updateMatrixWorld();
     sky.follow(camera, view.look); sky.update(dt, camera.position);
     lamps.update(dt, camera.position, view.look, garage.live, sky.dark);
-    town.update(camera, view.look, dt);
+    town.field.indoors(!!homes.within); town.update(camera, view.look, dt);
     far.update(camera, view.look);
     sky.updateFar(renderer, scene, at, far);
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());

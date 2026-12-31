@@ -2,6 +2,7 @@
 // the colour of the hour, the sun falls through the windows, and smooth floors mirror them.
 import * as THREE from 'three';
 import type { BuiltHome } from '../world/home/home.ts';
+import { FEEL, LOOKS } from '../world/home/paint.ts';
 import { INDOOR, LIGHT } from './light.ts';
 import { looks } from './looks.ts';
 
@@ -10,7 +11,8 @@ const LOOK = { day: 1.8, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8'
 const VERTEX = /* glsl */ `
 attribute vec4 aCol, aLight; attribute vec3 aMap; varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
 void main(){ vCol = aCol; vLight = aLight; vMap = aMap; vAt = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`;
-const FRAGMENT = (most: number) => /* glsl */ `
+const N = LOOKS.length, list = (f: (k: (typeof LOOKS)[number]) => number) => LOOKS.map((k) => f(k).toFixed(5)).join();
+const FRAGMENT = (most: number, fine: boolean) => /* glsl */ `
 precision highp sampler2DArray;
 uniform sampler2DArray tLook; uniform vec3 uDay, uLamp, uSun, uToSun; uniform float uOn; uniform vec4 uWin[${most}], uPane[${most}]; uniform float uOpen[${most}]; uniform int uCount;
 varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
@@ -24,10 +26,22 @@ float through(int i, vec3 d, float soft){
 }
 void main(){
   vec3 n = normalize(vN), c = vCol.rgb*vCol.rgb; int k = int(vMap.z+.5);
-  float size[10] = float[10](1.,.5,.8333,.8333,1.25,4.,1.6667,.6667,.625,1.);
-  c *= texture(tLook,vec3(vMap.xy*size[k],float(k))).rgb*(k == 9 ? 1. : 1.25);
-  vec3 light = uDay*(vLight.x*2.)+uLamp*(vLight.y*2.*uOn), sun = vec3(0.), sky = vec3(0.);
-  float up = dot(n,uToSun), gloss = vCol.a; vec3 see = normalize(vAt-cameraPosition), back = reflect(see,n);
+  float size[${N}] = float[${N}](${list((k) => FEEL[k].size)}), pile[${N}] = float[${N}](${list((k) => (FEEL[k].cloth ? 1 : 0))});
+  vec2 at = vMap.xy*size[k]; vec4 look = texture(tLook,vec3(at,float(k)));
+  c *= look.rgb*(k == 9 ? 1. : 1.25);
+  vec3 light = uDay*(vLight.x*2.)+uLamp*(vLight.y*2.*uOn), sun = vec3(0.), sky = vec3(0.), see = normalize(vAt-cameraPosition), flat_ = n;
+${fine ? `  // Threads, grain and folds stand out: the surface turns with the height in the picture, most where the window's light comes from the side.
+  float deep[${N}] = float[${N}](${list((k) => FEEL[k].deep / 1000)}), d = deep[k];
+  if(d > 0.){
+    vec2 ax = dFdx(at), ay = dFdy(at); vec3 px = dFdx(vAt), py = dFdy(vAt), r1 = cross(py,n), r2 = cross(n,px); float det = dot(px,r1);
+    float hx = (texture(tLook,vec3(at+ax,float(k))).a-look.a)*d, hy = (texture(tLook,vec3(at+ay,float(k))).a-look.a)*d;
+    n = normalize(abs(det)*n-sign(det)*(hx*r1+hy*r2)+n*1e-12);
+    vec3 from = vec3(.12,.5,.2); for(int i = 0; i < uCount; i++){ if(abs(uPane[i].w-vLight.z*255.) > .5) continue; vec3 to = uWin[i].xyz-vAt; from += to/(dot(to,to)+.3)*1.4; }
+    light *= clamp(1.+dot(n-flat_,normalize(from))*1.5,.45,1.7);
+  }` : ''}
+  // The pile of cloth catches the light at its rim.
+  c *= 1.+pile[k]*.4*pow(1.-max(dot(-see,flat_),0.),3.);
+  float up = dot(n,uToSun), gloss = vCol.a; vec3 back = reflect(see,n);
   for(int i = 0; i < uCount; i++){
     if(abs(uPane[i].w-vLight.z*255.) > .5) continue;
     if(up > 0. && uOpen[i] > 0.) sun += through(i,uToSun,.006)*uOpen[i]*up;
@@ -59,7 +73,7 @@ export class Rooms {
   constructor(private readonly scene: THREE.Scene, private readonly phone: boolean) {
     this.most = phone ? 8 : 16;
     const list = () => Array.from({ length: this.most }, () => new THREE.Vector4());
-    this.material = new THREE.ShaderMaterial({ glslVersion: null, vertexShader: VERTEX, fragmentShader: FRAGMENT(this.most), uniforms: { tLook: { value: null }, uDay: { value: new THREE.Color() }, uLamp: { value: new THREE.Color(LOOK.lampColor).multiplyScalar(LOOK.lamp) }, uSun: { value: new THREE.Color() }, uToSun: { value: LIGHT.toSun }, uOn: { value: 0 }, uWin: { value: list() }, uPane: { value: list() }, uOpen: { value: new Float32Array(this.most) }, uCount: { value: 0 } } });
+    this.material = new THREE.ShaderMaterial({ glslVersion: null, vertexShader: VERTEX, fragmentShader: FRAGMENT(this.most, !phone), uniforms: { tLook: { value: null }, uDay: { value: new THREE.Color() }, uLamp: { value: new THREE.Color(LOOK.lampColor).multiplyScalar(LOOK.lamp) }, uSun: { value: new THREE.Color() }, uToSun: { value: LIGHT.toSun }, uOn: { value: 0 }, uWin: { value: list() }, uPane: { value: list() }, uOpen: { value: new Float32Array(this.most) }, uCount: { value: 0 } } });
   }
 
   add(b: BuiltHome): RoomView {
