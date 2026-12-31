@@ -35,6 +35,9 @@ uniform sampler2D tColor, tShade, tGlow, tRays; uniform vec4 sunAt; uniform mat4
 void main(){
   vec3 c = texture2D(tColor,vUv).rgb;
   #ifdef SOFT
+  // A lens draws edges crisp: more of the middle than of what is beside it, and never beyond the brightest and darkest of them.
+  { vec2 o = 1./vec2(textureSize(tColor,0)); vec3 n = texture2D(tColor,vUv+vec2(0.,o.y)).rgb, s = texture2D(tColor,vUv-vec2(0.,o.y)).rgb, e = texture2D(tColor,vUv+vec2(o.x,0.)).rgb, w = texture2D(tColor,vUv-vec2(o.x,0.)).rgb;
+    vec3 lo = min(c,min(min(n,s),min(e,w))), hi = max(c,max(max(n,s),max(e,w))); c = clamp(c+(c-(n+s+e+w)*.25)*.42,lo,hi); }
   float a = texture2D(tShade,vUv).r, l = dot(c,vec3(.25,.6,.15));
   // Sunlit places keep most of their light: only the sky's share is blocked in a corner.
   c *= mix(vec3(1.), pow(vec3(a),vec3(1.,1.04,1.1)), mix(1.,.5,smoothstep(.25,.9,l)));
@@ -42,6 +45,10 @@ void main(){
   #ifdef RAYS
   c += texture2D(tRays,vUv).rgb*sunAt.z;
   #endif
+  #endif
+  #ifdef SOFT
+  // Shade is lit by the blue sky and light by the warm sun; towards the corners a lens gathers less.
+  { float y = dot(c,vec3(.25,.6,.15)); c *= mix(vec3(1.,.995,1.),vec3(1.03,1.,.96),smoothstep(.05,.75,y)); c = mix(vec3(y),c,.93); vec2 v = (vUv-.5)*vec2(1.,.82); c *= 1.-.55*dot(v,v); }
   #endif
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>

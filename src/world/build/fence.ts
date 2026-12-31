@@ -19,7 +19,7 @@ const PILLAR = 0.2;
 const color = (q: Kind): RGB => (q.wall === 'stone' ? shade(rgb(q.color), 0.86) : rgb(q.color));
 const panelColor = (q: Kind): RGB => shade(rgb(q.tint), q.panel === 'slat' ? 0.8 : 1);
 
-export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: Solid) {
+export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: Solid, bays: number[] = []) {
   const q: Kind = f, P = f.pts, n = P.length, c = color(q);
   if (n < 2) return;
   // Half-width offset at every point, mitred so bends close.
@@ -34,6 +34,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: So
     const a = P[i], b = P[i + 1], za = a[2], zb = b[2], low = Math.min(za, zb) - 0.35, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const full = q.h + (q.ph ?? 0) || q.hedge || 1;
     solid.wall(a[0], a[1], b[0], b[1], HALF, low, za + full, zb + full);
+    bays.push(a[0], za, -a[1], b[0], zb, -b[1], q.wall ? q.h : 0, full, q.hedge ?? 0);
     if (q.wall && q.h > 0) {
       shade.quad([a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], zb + q.h], [a[0], a[1], za + q.h]);
       slab(m, q.wall, side, i, HALF, low, low, za + q.h, zb + q.h, c);

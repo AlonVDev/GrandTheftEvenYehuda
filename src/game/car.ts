@@ -2,12 +2,14 @@
 // against walls it is a body like any other. Bends lean it and brakes dip its nose through the same springs.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
-import type { Actions } from '../input/input.ts';
+import { type Actions, NO_ACTIONS } from '../input/actions.ts';
 import type { CarModel, CarPart, CarShape } from '../render/carmodel.ts';
+import type { Dash, Gauges } from '../render/dash.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import type { CarKind, CarSpec } from './carspecs.ts';
 import { CAR } from './config.ts';
+import { type Crash, type Hit, blows, touches } from './crash.ts';
 import { NOT_LOOSE } from './debris.ts';
 import type { Figure } from './figure.ts';
 import { type Motion, drive, springs } from './drive.ts';
@@ -20,14 +22,14 @@ const EYE = 0.4;
 const FLAPS: CarPart[] = ['FL', 'FR', 'RL', 'RR', 'hood', 'boot', 'boot2'];
 /** Seconds on its side or roof before a driven car is put back on its wheels. */
 const FLIPPED = 2;
+/** What the driver does who wants to stop. */
+const GAUGES: Gauges = { kmh: 0, steer: 0, hand: false, health: 1, reverse: false, hour: 12, x: 0, z: 0, heading: 0, top: 200 };
+const BRAKES: Actions = { ...NO_ACTIONS, jumpHeld: true };
 
 interface Wheel { at: THREE.Vector3; offset: number; soft: number; rise: number; roll: number; load: number; hit: boolean; normal: THREE.Vector3; ground: THREE.Vector3 }
 
 /** How a car is drawn: the full model, or one of the light ones. */
 export interface CarLook { place(at: THREE.Vector3, turn: THREE.Quaternion): void; setWheel(i: number, key: keyof CarShape['wheels'], drop: number, steer: number, roll: number): void; setLamps(brake: boolean, reverse: boolean): void; full: CarModel | null }
-/** A hit in the car's own frame: where, which way the metal goes, how deep and how wide, metres. */
-interface Hit { at: THREE.Vector3; dir: THREE.Vector3; depth: number; width: number }
-export interface Crash { car: Car; at: THREE.Vector3; /** Metres per second lost. */ lost: number; other: Rapier.RigidBody | null }
 interface Swing { to: number; v: number; rate: number }
 
 export class Car {
@@ -36,11 +38,13 @@ export class Car {
   driver: Figure | null = null;
   /** The brake lamps are on. */
   braking = false;
+  /** The driver wants to get out: it brakes until it stands. */
+  stopping = false;
   /** Somebody is getting in or out: it stands still. */
   wait = false;
   /** 1 as new, 0 as battered as it gets: it smokes, but it always drives (Amit). */
   health = 1;
-  onCrash: ((c: Crash) => void) | null = null;
+  onCrash: ((c: Crash<Car>) => void) | null = null;
   /** A part flew off. */
   onLoose: ((part: THREE.Object3D, car: Car) => void) | null = null;
   private readonly hits: Hit[] = [];
@@ -48,6 +52,7 @@ export class Car {
   private readonly gone = new Set<CarPart>();
   private broken = { lamps: false, glass: false };
   private inside = false;
+  private lights: CarModel | null = null;
   private readonly sent = new THREE.Vector3();
   private sore = 0;
   readonly position = new THREE.Vector3();
@@ -109,6 +114,7 @@ export class Car {
   step(dt: number, a: Actions | null) {
     if (this.held) return;
     if (this.wait) a = null; else if (!a && this.pilot) a = this.pilot(dt);
+    if (this.stopping && a) { BRAKES.moveX = a.moveX; a = BRAKES; }
     this.locate();
     const m = this.motion, before = m.ahead, hits = this.suspend(dt), hand = !a || a.jumpHeld, gas = a?.moveY ?? 0;
     // The ground plane under the wheels, with the car's directions on it.
@@ -219,41 +225,39 @@ export class Car {
     const v = this.body.linvel(), dx = v.x - this.sent.x, dz = v.z - this.sent.z, lost = Math.hypot(dx, dz);
     this.sent.set(0, 0, 0);
     if (lost < 1.4) return;
-    const { world, R } = this.physics, at = new THREE.Vector3(), n = { k: 0 }; let other: Rapier.RigidBody | null = null, width = 1.7;
-    for (let i = 0; i < this.body.numColliders(); i++) world.contactPairsWith(this.body.collider(i), (o) => world.contactPair(this.body.collider(i), o, (m) => {
-      if (Math.abs(m.normal().y) > 0.7) return;
-      for (let k = 0; k < m.numSolverContacts(); k++) { const p = m.solverContactPoint(k); if (p) { at.x += p.x; at.y += p.y; at.z += p.z; n.k++; other = o.parent(); if (o.shape.type === R.ShapeType.Cylinder) width = o.radius() * 2; } }
-    }));
     const p = this.body.translation(), q = this.body.rotation(); this.tmp.set(p.x, p.y, p.z); this.q.set(q.x, q.y, q.z, q.w);
-    const dir = new THREE.Vector3(dx, 0, dz).divideScalar(lost).applyQuaternion(this.q.clone().invert()), bb = this.shape.bb;
-    if (n.k) at.divideScalar(n.k).sub(this.tmp).applyQuaternion(this.q.clone().invert());
+    const dir = new THREE.Vector3(dx, 0, dz).divideScalar(lost).applyQuaternion(this.q.clone().invert()), bb = this.shape.bb, { list, other, flat } = touches(this.physics, this.body);
+    const all = blows(list, dir, flat);
     // Without a point of contact: the side that faces the blow.
-    else { const k = Math.min(bb[3] / Math.max(0.01, Math.abs(dir.x)), bb[5] / Math.max(0.01, Math.abs(dir.z))); at.set(-dir.x * k, 0.6, -dir.z * k); }
-    this.hurt(at, dir, lost, width, other);
+    if (!all.length) { const k = Math.min(bb[3] / Math.max(0.01, Math.abs(dir.x)), bb[5] / Math.max(0.01, Math.abs(dir.z))); all.push({ at: new THREE.Vector3(-dir.x * k, 0.6, -dir.z * k), width: 0.8 }); }
+    all.forEach((b, i) => this.hurt(b.at, dir, lost, b.width, other, i > 0));
   }
 
-  /** Something in the street gave way to the car: `cost` is the share of its speed it lost. */
-  struck(at: THREE.Vector3, cost: number, width: number) {
+  /** Something in the street gave way to the car: `cost` is the share of its speed it lost; a hedge leaves no dents. */
+  struck(at: THREE.Vector3, cost: number, width: number, dents = true) {
     const v = this.body.linvel(), lost = Math.hypot(v.x, v.z) * cost, k = 1 - cost, inv = this.turn.clone().invert();
     const dir = new THREE.Vector3(-v.x, 0, -v.z).normalize().applyQuaternion(inv), p = at.clone().sub(this.position).applyQuaternion(inv), bb = this.shape.bb;
     p.x = THREE.MathUtils.clamp(p.x, bb[0], bb[3]); p.z = THREE.MathUtils.clamp(p.z, bb[2], bb[5]);
     this.body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
-    this.hurt(p, dir, Math.max(lost, 1.5) * 1.6, width, null);
+    // This loss is known: it is not one more blow after the step.
+    if (this.sent.lengthSq()) this.sent.set(v.x * k, v.y, v.z * k);
+    if (dents) this.hurt(p, dir, Math.max(lost, 1.5) * 1.6, width, null, false, true);
   }
 
-  private hurt(at: THREE.Vector3, dir: THREE.Vector3, lost: number, width: number, other: Rapier.RigidBody | null) {
+  /** `also`: one more place of the same crash, which costs no health of its own. */
+  private hurt(at: THREE.Vector3, dir: THREE.Vector3, lost: number, width: number, other: Rapier.RigidBody | null, also = false, gave = false) {
     const heavy = (1200 / Math.max(800, this.spec.mass)) ** 0.35, depth = Math.min(0.4, Math.max(0.018, (lost - 2.4) * 0.024) * THREE.MathUtils.clamp(1.7 / width, 1, 6) ** 0.28 * heavy);
-    this.health = Math.max(0, this.health - Math.max(0, lost - 5) ** 2 * 0.0032 * heavy);
+    if (!also) this.health = Math.max(0, this.health - Math.max(0, lost - 5) ** 2 * 0.0032 * heavy);
     // Leaning on a wall is one blow, not sixty a second.
-    if (this.sore <= 0 || lost > 4) { const h = { at: at.clone(), dir: dir.clone(), depth, width }; this.hits.push(h); if (this.hits.length > 24) this.hits.shift(); this.look.full?.dent(h.at.clone(), h.dir, h.depth, h.width); }
+    if (also || this.sore <= 0 || lost > 4) { const h = { at: at.clone(), dir: dir.clone(), depth, width, seed: Math.random() * 100 }; this.hits.push(h); if (this.hits.length > 24) this.hits.shift(); this.look.full?.dent(h); }
     this.sore = 0.25;
     const front = at.z > this.shape.bb[5] * 0.55, rear = at.z < this.shape.bb[2] * 0.55, side = !front && !rear;
     if (front && lost > 5) this.broken.lamps = true;
     if (lost > 11) this.broken.glass = true;
     this.look.full?.smash(this.broken.lamps, this.broken.glass);
-    const part: CarPart = side ? (at.x > 0 ? 'FL' : 'FR') : front ? 'hood' : 'boot';
+    const left = at.x > 0, back: CarPart = left ? 'RL' : 'RR', part: CarPart = side ? (at.z < this.shape.eye[2] - 0.55 && this.look.full?.has(back) ? back : left ? 'FL' : 'FR') : front ? 'hood' : 'boot';
     if (lost > (side ? 13 : 12)) this.lose(part); else if (lost > 7) this.door(part, true, 5, side ? 0.55 : 0.3);
-    this.onCrash?.({ car: this, at: at.clone().applyQuaternion(this.turn).add(this.position), lost, other });
+    this.onCrash?.({ car: this, at: at.clone().applyQuaternion(this.turn).add(this.position), lost, other, dir: gave ? null : dir.clone().applyQuaternion(this.turn) });
   }
 
   private lose(part: CarPart) {
@@ -319,13 +323,21 @@ export class Car {
   /** The player looks out from the driver's seat, or no longer. */
   sitInside(on: boolean) { this.inside = on; this.look.full?.clear(on); }
 
+  /** The instruments of the car you drive; every other car's are dark. Once a frame while driving. */
+  instruments(dt: number, dash: Dash, hour: number) {
+    if (this.lights !== this.look.full) { this.lights?.start(null); this.lights = this.look.full; this.lights?.start(dash); }
+    const g = GAUGES; g.kmh = Math.abs(this.speed) * 3.6; g.top = this.spec.top * 3.6; g.steer = this.motion.steer; g.hand = this.wait || this.stopping || this.braking && Math.abs(this.speed) < 0.3; g.health = this.health; g.reverse = this.speed < -0.4; g.hour = hour; g.x = this.position.x; g.z = this.position.z; g.heading = this.heading;
+    dash.update(dt, g);
+  }
+  off() { this.lights?.start(null); this.lights = null; }
+
   get dressed() { return this.look; }
   /** Another way of being drawn; what is broken stays broken. */
   dress(look: CarLook) {
     this.look = look;
     const full = look.full;
     if (!full) return;
-    full.mend(); for (const h of this.hits) full.dent(h.at.clone(), h.dir, h.depth, h.width);
+    full.mend(); for (const h of this.hits) full.dent(h);
     for (const p of this.gone) full.tear(p);
     full.smash(this.broken.lamps, this.broken.glass); if (this.inside) full.clear(true);
   }

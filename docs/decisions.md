@@ -87,7 +87,9 @@ One line each. Replace a line when it changes; git keeps the history.
 - Cars drive by White City's rules and numbers (src/game/drive.ts, carspecs.ts), not like real ones; `npm run smoke -- handling` compares
   the car in the game with what White City's own code gives (Amit, 2026-12-28). Rapier still does springs, kerbs and walls.
 - Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,
-  nobody bleeds and everybody gets up again. Houses, walls, fences and trees never break: they copy the real place (Amit, 2026-12-28).
+  nobody bleeds and everybody gets up again. Houses and trees never break: they copy the real place (Amit, 2026-12-28).
+- What a car hits changes shape there and stays standing: garden walls, fences and hedges are pushed in or open, lamps and signs fold, bins and benches are
+  crushed, and the car dents at the same place (crash.ts, walls.ts, street.ts). Only while playing, never in the map. Walls that hold earth stay (Amit, 2026-12-29).
 - People in the streets are White City's made-up ones (MakeHuman), light models only. M08 has a real person's face and the police wait: person.py refuses both.
 - On a desktop cars mirror the real street round them (src/render/mirror.ts, as White City does); phones mirror a drawn street, because of the triangles.
   Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).

@@ -10,9 +10,22 @@ import type { Quality } from './quality.ts';
 /** How much a cloud hides in a direction: the panorama of tools/clouds.py, drifting round with the wind. */
 const CLOUDS = /* glsl */ `
 uniform sampler2D tClouds; uniform float drift;
-vec2 cloudAt(vec3 d){ float up = max(d.y,0.); vec2 u = vec2(atan(d.x,-d.z)/6.2831853+drift, pow(asin(min(up,1.))/1.5707963,.7142857)), k = texture2D(tClouds,u).rg;
+#ifdef FINE
+float puff(vec2 p){ vec2 i = floor(p), f = p-i; f = f*f*(3.-2.*f); vec4 k = fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453); return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y); }
+float billow(vec2 p){ float s = 0., a = .5; for(int i = 0; i < 5; i++){ s += a*puff(p); p = mat2(1.6,1.2,-1.2,1.6)*p+3.7; a *= .5; } return s*1.03; }
+#endif
+vec2 cloudAt(vec3 d){ float up = max(d.y,0.); vec2 u = vec2(atan(d.x,-d.z)/6.2831853+drift, pow(asin(min(up,1.))/1.5707963,.7142857)), k;
+  #ifdef FINE
+  // Real clouds have no outline: the picture gives where one stands, and swirls down to a few metres tear its edge and model its body.
+  float turn = u.x*6.2831853; vec2 p = vec2(cos(turn),sin(turn))*(1./(up+.22))*7.; float a = billow(p), b = billow(p*2.7+a*1.6), c = billow(p*2.7+a*1.6+vec2(.22,-.16));
+  k = texture2D(tClouds,u+vec2(a-.5,b-.5)*vec2(.012,.05)).rg;
+  float body = smoothstep(.0,.9,k.g*1.18-(1.-k.g)*(b-.30)*1.05); return vec2(clamp(k.r*(.80+.36*b)+(b-c)*.85*body,0.,1.), pow(body,1.25)*smoothstep(.03,.22,d.y));
+  #else
+  k = texture2D(tClouds,u).rg;
   // Their edges are frayed by smaller clouds of the same picture.
-  float fine = texture2D(tClouds,u*vec2(5.,2.3)+vec2(.37,.11)).g*.65+texture2D(tClouds,u*vec2(13.,5.1)+vec2(.71,.23)).g*.35; k.g = clamp(k.g+(fine-.42)*1.1*k.g*(1.15-k.g),0.,1.); k.r *= .86+.28*fine; return vec2(k.r, smoothstep(.05,.97,k.g)*smoothstep(.05,.22,d.y)); }
+  float fine = texture2D(tClouds,u*vec2(5.,2.3)+vec2(.37,.11)).g*.65+texture2D(tClouds,u*vec2(13.,5.1)+vec2(.71,.23)).g*.35; k.g = clamp(k.g+(fine-.42)*1.1*k.g*(1.15-k.g),0.,1.); k.r *= .86+.28*fine; return vec2(k.r, smoothstep(.05,.97,k.g)*smoothstep(.05,.22,d.y));
+  #endif
+}
 `;
 const SKY = CLOUDS + /* glsl */ `
 varying vec3 vDir; uniform vec3 top, horizon, ground, dusk, toSun, toMoon, sun, cloud, shade; uniform float disc, street, stars, time;
@@ -123,7 +136,7 @@ export class Sky {
     const color = () => ({ value: new THREE.Color() }), shared = { sun: color(), dusk: color(), cloud: color(), shade: color(), toSun: { value: new THREE.Vector3(0, 1, 0) }, toMoon: { value: MOON }, tClouds: { value: clouds }, drift: { value: 0 }, stars: { value: 0 }, time: LIT_TIME };
     const own = (disc: number) => ({ ...shared, top: color(), horizon: color(), ground: color(), disc: { value: disc }, street: { value: 0 } });
     this.uniforms = own(1); this.baked = own(0);
-    const material = (uniforms: Record<string, THREE.IUniform>, toneMapped: boolean) => new THREE.ShaderMaterial({ uniforms, fragmentShader: SKY, vertexShader: DIR, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped });
+    const material = (uniforms: Record<string, THREE.IUniform>, toneMapped: boolean) => new THREE.ShaderMaterial({ uniforms, fragmentShader: SKY, defines: q.phone ? {} : { FINE: '' }, vertexShader: DIR, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), material(this.uniforms, true));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;

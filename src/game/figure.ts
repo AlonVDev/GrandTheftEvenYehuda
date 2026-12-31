@@ -6,6 +6,8 @@ import { WALK } from './config.ts';
 import { BONES } from './moves.ts';
 
 const CLIPS = ['idle', 'walk', 'run'] as const;
+/** Seconds from a pose back to standing. */
+const CALM = 0.4;
 
 export class Figure {
   readonly model: THREE.Object3D;
@@ -14,6 +16,10 @@ export class Figure {
   readonly hips: number;
   private readonly mixer: THREE.AnimationMixer;
   private readonly clips: THREE.AnimationAction[];
+  /** Seconds left of the way from a pose back to standing, where the bones were then, and where the clips had them last. */
+  private calm = 0;
+  private readonly was: THREE.Quaternion[];
+  private readonly clip: THREE.Quaternion[];
 
   /** `own`: this is the only one made from the file, so it needs no copy. */
   constructor(gltf: GLTF, far: boolean, own = false, shadow = true) {
@@ -31,6 +37,7 @@ export class Figure {
     });
     this.bones = BONES.map((n) => this.model.getObjectByName(n)!);
     this.hips = this.bones[0].position.y;
+    this.was = this.bones.map((b) => b.quaternion.clone()); this.clip = this.bones.map((b) => b.quaternion.clone());
     this.mixer = new THREE.AnimationMixer(this.model);
     this.clips = CLIPS.map((c, i) => { const a = this.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, c)!); a.play(); a.setEffectiveWeight(i ? 0 : 1); a.time = Math.random(); return a; });
   }
@@ -41,7 +48,20 @@ export class Figure {
     this.fade(0, 1 - walk, k); this.fade(1, walk * (1 - run), k); this.fade(2, walk * run, k);
     this.clips[1].setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK.walk, 0.5, 1.5) * (back ? -1 : 1));
     this.clips[2].setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK.run, 0.6, 1.2) * (back ? -1 : 1));
-    this.mixer.update(dt);
+    if (this.calm <= 0) { this.mixer.update(dt); return; }
+    // The clips only write what changed since their last frame, so the bones first go back to where they left them.
+    this.bones.forEach((b, i) => b.quaternion.copy(this.clip[i]));
+    this.mixer.update(dt); this.calm -= dt;
+    const left = THREE.MathUtils.smoothstep(this.calm, 0, CALM);
+    this.bones.forEach((b, i) => { this.clip[i].copy(b.quaternion); b.quaternion.slerp(this.was[i], left); });
+  }
+
+  /** A pose is over: upright on the feet, facing `heading`, and from there softly back to the clips. */
+  stand(heading: number) {
+    this.model.rotation.set(0, heading, 0);
+    this.bones.forEach((b, i) => this.was[i].copy(b.quaternion));
+    this.clips.forEach((a, i) => { a.stop(); a.play(); a.setEffectiveWeight(i ? 0 : 1); });
+    this.still(); this.bones.forEach((b, i) => this.clip[i].copy(b.quaternion)); this.calm = CALM;
   }
 
   private fade(i: number, to: number, k: number) { const a = this.clips[i], w = a.getEffectiveWeight(); a.setEffectiveWeight(w + (to - w) * k); }

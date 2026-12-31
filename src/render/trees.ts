@@ -43,11 +43,14 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
   m.alphaToCoverage = !a.q.phone;
   m.onBeforeCompile = (s) => {
     lit(s);
-    s.vertexShader = SWAY + s.vertexShader.replace('#include <begin_vertex>', LEAF_SWAY);
-    s.fragmentShader = s.fragmentShader
+    s.vertexShader = 'varying vec3 vSprig;\n' + SWAY + s.vertexShader.replace('#include <begin_vertex>', LEAF_SWAY.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSprig = position;'));
+    s.fragmentShader = 'varying vec3 vSprig;\n' + s.fragmentShader
       // Mute the scanned green, then let the tree's own colour decide.
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.88,1.04,.62), .66)*1.42; }`)
+        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.88,1.04,.62), .66)*1.42;
+          // No two sprigs are the same green: young yellow ones, old dark ones, and here and there a dry one.
+          vec3 k = vSprig*1.7; float a = sin(k.x+1.3*sin(k.y*1.3+k.z))*sin(k.y*1.1+1.7*sin(k.z*.9))*sin(k.z*1.2+k.x*.7), b = sin(vSprig.x*7.1+vSprig.z*3.3)*sin(vSprig.y*6.3+vSprig.x*2.1);
+          diffuseColor.rgb *= mix(vec3(.74,.84,.86),vec3(1.24,1.12,.80),clamp(.5+.62*a+.34*b,0.,1.)); }`)
       // A leaf is lit the same from both sides, because its normal stands for the whole clump.
       .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
