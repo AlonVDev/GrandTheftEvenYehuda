@@ -5,7 +5,7 @@ import type { Physics } from '../world/physics.ts';
 
 /** Collision group of loose things: wheels don't stand on them. The high half is what a thing is, the low half what it touches. */
 export const LOOSE = 0x0002ffff, NOT_LOOSE = 0xfffffffd;
-const MOST = 40, LIFE = 45;
+const MOST = 60, LIFE = 45;
 interface Piece { body: Rapier.RigidBody; look: THREE.Object3D; middle: THREE.Vector3; t: number; life: number }
 
 export class Debris {
@@ -18,7 +18,8 @@ export class Debris {
     if (this.pieces.length >= MOST) this.remove(this.pieces[0]);
     const { R, world } = this.physics, p = this.v.copy(middle).applyQuaternion(look.quaternion).add(look.position);
     const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation(look.quaternion).setLinvel(push.x, push.y, push.z).setAngvel(spin).setLinearDamping(0.2).setAngularDamping(0.8));
-    world.createCollider(R.ColliderDesc.cuboid(Math.max(0.03, size.x / 2), Math.max(0.03, size.y / 2), Math.max(0.03, size.z / 2)).setMass(mass).setFriction(0.8).setRestitution(0.15).setCollisionGroups(LOOSE), body);
+    const round = look.userData.round ? R.ColliderDesc.cylinder(size.x / 2, size.y / 2).setRotation({ x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }) : null;
+    world.createCollider((round ?? R.ColliderDesc.cuboid(Math.max(0.03, size.x / 2), Math.max(0.03, size.y / 2), Math.max(0.03, size.z / 2))).setMass(mass).setFriction(0.8).setRestitution(0.15).setCollisionGroups(LOOSE), body);
     this.scene.add(look); this.hold(look, body, middle.clone(), LIFE);
   }
 

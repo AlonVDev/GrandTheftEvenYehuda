@@ -111,6 +111,10 @@ One line each. Replace a line when it changes; git keeps the history.
   signs and power poles fold or lean, trees and palms fall, bushes are flattened, and whatever else stands about flies apart (crash.ts, walls.ts, street.ts, felling.ts, smash.ts).
   A house gets a crater where it was hit: plaster and panes break, its size, shape and place stay and nobody gets in. Only while playing, never in the map.
   Gravestones, walls that hold earth, pylons, the water tower and the Karaso centre are solid but never break (session, 2026-12-31).
+- What breaks on a car depends on where and how hard it is hit (src/game/wreck.ts; Amit, 2026-12-31). One wheel always stays on every axle and a burning car
+  still drives: cars never stop working. The fire hurts nobody. The speeds at which things break are our guess.
+- The cars' surfaces are made in src/render/carlook.ts from what each file calls its parts. When a car is loaded its arches are cleared for wheels turned 0.5 rad and
+  raised 5 cm, and flat racing bodies are rounded (src/render/carfit.ts); the trucks' files have rims only, so their tyres are our own shape (Amit, 2026-12-31).
 - People in the streets are White City's made-up ones (MakeHuman), light models only. M08 has a real person's face and the police wait: person.py refuses both.
 - On a desktop cars mirror the real street round them (src/render/mirror.ts, as White City does); phones mirror a drawn street, because of the triangles.
   Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).

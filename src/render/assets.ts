@@ -70,6 +70,8 @@ export function bake(mesh: THREE.Mesh, root?: THREE.Object3D): THREE.BufferGeome
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true));
   for (const k of ['uv', 'color']) if (src.hasAttribute(k)) g.setAttribute(k, src.getAttribute(k));
+  // How closed in a point is, in the car files.
+  if (src.hasAttribute('_ao')) g.setAttribute('ao', src.getAttribute('_ao'));
   g.setIndex(src.index);
   return g;
 }

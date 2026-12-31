@@ -78,7 +78,13 @@ export class Life {
       }
       this.puffs.crash(at, Math.min(1, lost / 14)); this.traffic?.startled(car, lost);
     };
-    c.onLoose = (part, car) => { const v = car.velocity; this.debris.add(part, part.userData.size as THREE.Vector3, new THREE.Vector3(), 16, new THREE.Vector3(v.x * 0.6, 2.4, v.z * 0.6), new THREE.Vector3(Math.random() * 5, 2, Math.random() * 5)); };
+    c.onBreak = (what, at) => { if (what === 'glass') this.puffs.glass(at); else { this.puffs.boom(at); } };
+    c.onLoose = (part, car) => {
+      const v = car.velocity, size = part.userData.size as THREE.Vector3, round = !!part.userData.round, away = this.tmp.copy(part.position).sub(car.position).setY(0).normalize();
+      // A wheel rolls on, the way the car went; the rest tumbles.
+      const push = new THREE.Vector3(v.x * (round ? 0.95 : 0.6) + away.x * 2, round ? 3 : 2.4, v.z * (round ? 0.95 : 0.6) + away.z * 2), spin = round ? new THREE.Vector3(v.z, 0, -v.x).divideScalar(size.y / 2) : new THREE.Vector3(Math.random() * 5, 2, Math.random() * 5);
+      this.debris.add(part, size, new THREE.Vector3(), Math.max(1, Math.min(18, size.x * size.y * size.z * 60)), push, spin);
+    };
   }
 
   /** Before each step of the world. */
@@ -93,6 +99,12 @@ export class Life {
     this.debris.update(dt); this.street.update(dt); this.puffs.update(dt);
     if ((this.smoked += dt) > 0.11) {
       this.smoked = 0;
+      for (const c of cars) {
+        if (c.position.distanceTo(at) > 70) continue;
+        if (c.wreck.fire) for (let i = 0; i < 4; i++) this.puffs.flame(this.tmp.set((Math.random() - 0.5) * c.shape.bb[3] * 1.3, c.shape.bb[4] * 0.55, c.shape.bb[5] * (0.45 + Math.random() * 0.45)).applyQuaternion(c.turn).add(c.position));
+        // What is left of the axle scrapes over the road.
+        if (Math.abs(c.speed) > 2.5 && !c.aloft) { c.wreck.wheels.forEach((w, k) => { if (w === 'off') this.puffs.sparks(this.tmp.set(...c.shape.wheels[(['fl', 'fr', 'rl', 'rr'] as const)[k]]).setY(0.05).applyQuaternion(c.turn).add(c.position), c.velocity); }); for (const b of c.wreck.hanging.keys()) this.puffs.sparks(this.tmp.set(0.5, 0.05, c.shape.bb[b === 'bumperF' ? 5 : 2]).applyQuaternion(c.turn).add(c.position), c.velocity); }
+      }
       for (const c of cars) if (c.health < SMOKES && c.position.distanceTo(at) < 70) this.puffs.smoke(this.tmp.set(0, c.shape.bb[4] * 0.62, c.shape.bb[5] * 0.7).applyQuaternion(c.turn).add(c.position), c.health < BLACK);
     }
   }

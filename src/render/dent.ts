@@ -7,10 +7,14 @@ const DEEPEST = 0.42;
 export class Dents {
   private readonly whole = new Map<THREE.BufferGeometry, { pos: Float32Array; normal: THREE.BufferAttribute; color: Float32Array | null }>();
 
+  /** Hits so far. */
+  count = 0;
+
   /** at: where; dir: which way the metal goes (length one); depth and width in metres; all in the car's own frame. `seed` makes the folds of every hit its own.
    *  A narrow thing like a pole leaves a deep crease from top to bottom, a wall pushes the whole side in, a corner only the corner. */
   hit(shapes: Iterable<THREE.BufferGeometry>, at: THREE.Vector3, dir: THREE.Vector3, depth: number, width: number, seed: number) {
     const pole = width < 0.6, wide = pole ? 0.16 + width * 0.5 + depth * 0.7 : width * 0.56 + 0.12 + depth, high = (pole ? 0.62 : 0.4) + depth, deep = 0.45 + depth * 2, lean = Math.sin(seed * 7) * 0.35, slant = Math.sin(seed * 3) * 0.25;
+    this.count++;
     for (const g of shapes) {
       const pos = g.getAttribute('position') as THREE.BufferAttribute, p = pos.array as Float32Array, paint = g.getAttribute('color') as THREE.BufferAttribute | undefined, moved = new Set<number>(), known = this.whole.get(g), was = known?.pos ?? p.slice();
       const worn = paint?.array instanceof Float32Array ? paint.array : null, clean = known ? known.color : worn?.slice() ?? null; let scraped = false;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 /** Points of the picture across and along; metres of soft edge around the car; how dark the middle is. */
-const W = 24, L = 48, EDGE = 0.22, DARK = 0.62;
+const W = 24, L = 48, EDGE = 0.22, DARK = 0.8;
 
 export class Under {
   readonly mesh: THREE.InstancedMesh;

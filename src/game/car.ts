@@ -8,6 +8,9 @@ import type { CarModel, CarPart, CarShape } from '../render/carmodel.ts';
 import type { Dash, Gauges } from '../render/dash.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
+import { wayOut } from './wayout.ts';
+import { redo, show } from './wreckshow.ts';
+import { type Break, Wreck } from './wreck.ts';
 import type { CarKind, CarSpec } from './carspecs.ts';
 import { CAR } from './config.ts';
 import { type Crash, type Hit, blows, touches } from './crash.ts';
@@ -51,7 +54,10 @@ export class Car {
   private readonly hits: Hit[] = [];
   private readonly swings = new Map<CarPart, Swing>();
   private readonly gone = new Set<CarPart>();
-  private broken = { lamps: false, glass: false };
+  /** Everything small that is broken: mirrors, panes, lamps, bumpers, tyres; and fire. */
+  readonly wreck: Wreck;
+  /** A pane burst, or a wheel or an engine went: for the splinters and the flames. `at` is in the world. */
+  onBreak: ((what: 'glass' | 'boom', at: THREE.Vector3) => void) | null = null;
   private inside = false;
   /** Hands and feet of whoever sits at the wheel, and what they do now. */
   readonly hands = new Wheelman();
@@ -101,7 +107,7 @@ export class Car {
     // The mass is given above; the shapes only touch things.
     w.createCollider(R.ColliderDesc.roundCuboid(hx - 0.1, hy * 0.45 - 0.1, hz - 0.1, 0.1).setTranslation(0, LIFT + hy * 0.45, (bb[5] + bb[2]) / 2).setDensity(0).setFriction(0.05).setRestitution(0.22), this.body);
     w.createCollider(R.ColliderDesc.cuboid(hx * 0.8, hy * 0.5, hz * 0.5).setTranslation(0, LIFT + hy * 1.45, -0.25).setDensity(0).setFriction(0.05).setRestitution(0.22), this.body);
-    this.base = s.fl[2] - s.rl[2]; this.tyreR = shape.tireR;
+    this.wreck = new Wreck(shape); this.base = s.fl[2] - s.rl[2]; this.tyreR = shape.tireR;
     this.spring = springs(spec, this.tyreR);
     // White City's springs stand a little further out than the wheels, and its body has no weight above them: the bars make up for both.
     this.spring.bar = ((1 + 2 * this.spring.bar) * 1.05 * (side / Math.abs(s.fl[0])) ** 2 - 1) / 2;
@@ -173,14 +179,15 @@ export class Car {
     const ease = 1 - Math.exp(-dt * (10 + Math.abs(this.motion.ahead) / c.soft));
     let hits = 0;
     this.ray.dir = this.push.copy(this.up).negate(); this.face.set(0, 0, 0);
-    for (const w of this.wheels) {
+    for (const [i, w] of this.wheels.entries()) {
+      const R1 = this.tyreR * Wreck.radius(this.wreck.wheels[i]);
       this.tmp.set(w.at.x, w.at.y + EYE, w.at.z).applyQuaternion(this.q).add(this.p);
       this.ray.origin = this.tmp;
-      const hit = world.castRayAndGetNormal(this.ray, EYE + this.tyreR + c.down, true, R.QueryFilterFlags.EXCLUDE_KINEMATIC, NOT_LOOSE, undefined, this.body);
+      const hit = world.castRayAndGetNormal(this.ray, EYE + R1 + c.down, true, R.QueryFilterFlags.EXCLUDE_KINEMATIC, NOT_LOOSE, undefined, this.body);
       w.hit = !!hit; w.load = 0;
       if (!hit) { w.offset = w.soft = -c.down; w.rise = 0; continue; }
       hits++;
-      w.offset = Math.min(EYE, EYE + this.tyreR - hit.timeOfImpact);
+      w.offset = Math.min(EYE, EYE + R1 - hit.timeOfImpact);
       w.normal.set(hit.normal.x, hit.normal.y, hit.normal.z);
       w.ground.copy(this.tmp).addScaledVector(this.up, -hit.timeOfImpact);
       this.face.add(w.normal);
@@ -260,12 +267,16 @@ export class Car {
     if (also || this.sore <= 0 || lost > 4) { const h = { at: at.clone(), dir: dir.clone(), depth, width, seed: Math.random() * 100 }; this.hits.push(h); if (this.hits.length > 24) this.hits.shift(); this.look.full?.dent(h); }
     this.sore = 0.25;
     const front = at.z > this.shape.bb[5] * 0.55, rear = at.z < this.shape.bb[2] * 0.55, side = !front && !rear;
-    if (front && lost > 5) this.broken.lamps = true;
-    if (lost > 11) this.broken.glass = true;
-    this.look.full?.smash(this.broken.lamps, this.broken.glass);
+    this.breaks(this.wreck.hit(at, lost, width)); if (this.health <= 0) this.breaks(this.wreck.boom());
     const left = at.x > 0, back: CarPart = left ? 'RL' : 'RR', part: CarPart = side ? (at.z < this.shape.eye[2] - 0.55 && this.look.full?.has(back) ? back : left ? 'FL' : 'FR') : front ? 'hood' : 'boot';
     if (lost > (side ? 13 : 12)) this.lose(part); else if (lost > 7) this.door(part, true, 5, side ? 0.55 : 0.3);
     this.onCrash?.({ car: this, at: at.clone().applyQuaternion(this.turn).add(this.position), lost, other, dir: gave ? null : dir.clone().applyQuaternion(this.turn) });
+  }
+
+  /** Show what broke. */
+  private breaks(list: Break[]) {
+    show(list, this.wreck, this.look.full, (o) => this.onLoose?.(o, this), (at) => this.onBreak?.('glass', at));
+    if (this.wreck.burning === 0) this.onBreak?.('boom', this.tmp.set(0, 0.8, this.shape.bb[5] * 0.65).applyQuaternion(this.turn).add(this.position));
   }
 
   private lose(part: CarPart) {
@@ -284,6 +295,8 @@ export class Car {
 
   private swing(dt: number) {
     const full = this.look.full;
+    if (this.wreck.burning !== null) this.wreck.burning += dt;
+    if (this.wreck.hanging.size) for (const b of this.wreck.dragged(Math.abs(this.speed) * dt)) { const o = full?.snap(b); if (o) this.onLoose?.(o, this); }
     // The wind shuts what somebody left open; what a crash bent open keeps flapping.
     if (Math.abs(this.speed) > 4.5) for (const s of this.swings.values()) if (s.to === 1) s.to = 0;
     for (const [p, s] of this.swings) { s.v += THREE.MathUtils.clamp(s.to - s.v, -dt * s.rate, dt * s.rate); full?.setOpen(p, s.v * s.v * (3 - 2 * s.v)); if (!s.v && !s.to) this.swings.delete(p); }
@@ -350,7 +363,7 @@ export class Car {
     if (!full) return;
     full.mend(); for (const h of this.hits) full.dent(h);
     for (const p of this.gone) full.tear(p);
-    full.smash(this.broken.lamps, this.broken.glass); if (this.inside) full.clear(true);
+    redo(this.wreck, full); if (this.inside) full.clear(true);
   }
   get wrecked() { return this.hits.length > 0; }
 
@@ -379,15 +392,5 @@ export class Car {
   }
 
   /** Where the driver stands after getting out: the free side of the car. */
-  exit(): { x: number; y: number; z: number } {
-    const bb = this.shape.bb, wide = bb[3] + 0.7, long = bb[5] + 0.9;
-    for (const [sx, sz] of [[wide, 0.2], [-wide, 0.2], [0, -long], [0, long]]) {
-      this.tmp.set(sx, 0.7, sz).applyQuaternion(this.turn);
-      const from = { x: this.position.x, y: this.position.y + 0.9, z: this.position.z }, d = Math.hypot(this.tmp.x, this.tmp.z);
-      if (this.physics.ray(from, { x: this.tmp.x / d, y: 0, z: this.tmp.z / d }, d + 0.4, this.body) !== null) continue;
-      const x = from.x + this.tmp.x, z = from.z + this.tmp.z, y = this.world.ground(x, from.y + 1, z, 5);
-      if (y !== null) return { x, y: y + 0.05, z };
-    }
-    return { x: this.position.x, y: this.position.y + 1.7, z: this.position.z };
-  }
+  exit() { return wayOut(this.physics, this.world, this.body, this.shape.bb, this.position, this.turn); }
 }

@@ -1,7 +1,7 @@
 // Dust, smoke and sparks: soft points drawn in one call.
 import * as THREE from 'three';
 
-const MOST = 160;
+const MOST = 260;
 export class Puffs {
   private readonly points: THREE.Points;
   private readonly pos = new Float32Array(MOST * 3);
@@ -36,6 +36,17 @@ export class Puffs {
   dust(x: number, y: number, z: number, wide: number) {
     const R = () => Math.random() - 0.5;
     for (let i = 0; i < 16; i++) this.one(x + R() * 2 * wide, y + R() * 0.7, z + R() * 2 * wide, R() * 2.6, 0.5 + Math.random() * 1.3, R() * 2.6, 0xc4bbab, 0.42, 1.1 + Math.random() * 1.3, 0.6, 1.9, 0);
+  }
+  /** A pane bursts into small cubes. */
+  glass(p: THREE.Vector3) { const R = () => Math.random() - 0.5; for (let i = 0; i < 22; i++) this.one(p.x + R() * 0.7, p.y + R() * 0.4, p.z + R() * 0.7, R() * 5, 0.5 + Math.random() * 2.6, R() * 5, Math.random() < 0.3 ? 0xffffff : 0x9fc4c8, 0.9, 0.5 + Math.random() * 0.5, 0.035 + Math.random() * 0.03, 0, 9.8); }
+  /** Fire: bright below, red and thin above. */
+  flame(p: THREE.Vector3) { const k = Math.random(); this.one(p.x, p.y, p.z, (Math.random() - 0.5) * 0.4, 1.3 + k * 1.2, (Math.random() - 0.5) * 0.4, k < 0.35 ? 0xffd873 : k < 0.75 ? 0xff8a1e : 0xe2420f, 0.75, 0.35 + Math.random() * 0.3, 0.42, -0.5, 0); }
+  sparks(p: THREE.Vector3, v: THREE.Vector3) { const R = () => Math.random() - 0.5; for (let i = 0; i < 3; i++) this.one(p.x, p.y, p.z, v.x * 0.35 + R() * 2.5, 0.8 + Math.random() * 1.8, v.z * 0.35 + R() * 2.5, 0xffc46b, 1, 0.25 + Math.random() * 0.25, 0.05, 0, 9); }
+  /** The engine goes up, with a bang and no harm to anybody. */
+  boom(p: THREE.Vector3) {
+    const R = () => Math.random() - 0.5;
+    for (let i = 0; i < 16; i++) this.one(p.x + R(), p.y + R() * 0.5, p.z + R(), R() * 6, 1 + Math.random() * 4, R() * 6, Math.random() < 0.5 ? 0xffb03a : 0xff6a16, 0.95, 0.35 + Math.random() * 0.35, 0.9, 2, 0);
+    for (let i = 0; i < 12; i++) this.one(p.x + R(), p.y + 0.4, p.z + R(), R() * 2.5, 1.5 + Math.random() * 2, R() * 2.5, 0x1d1c1b, 0.6, 1.6 + Math.random() * 1.4, 1, 1.8, 0);
   }
   smoke(p: THREE.Vector3, dark: boolean) { this.one(p.x + (Math.random() - 0.5) * 0.5, p.y, p.z + (Math.random() - 0.5) * 0.5, 0.2, 1.4 + Math.random() * 0.6, 0.1, dark ? 0x2b2b2b : 0xd5d5d5, dark ? 0.5 : 0.3, 1.6 + Math.random(), 0.35, 1.2, 0); }
 
