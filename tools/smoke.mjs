@@ -134,10 +134,11 @@ const streets = async () => {
   Object.assign(out, { dents: c.hits.length, deep: Math.max(0, ...c.hits.map((x) => x.depth)), health: c.health }); world.removeRigidBody(wall);
   // Then something stands at its left, and something behind it: each blow has to show where it was.
   out.places = c.hits.map((x) => [x.at.x, x.at.z]);
-  for (const [x, z] of [[1, 0], [0, -1]]) {
+  const bb = c.shape.bb;
+  for (const [x, z, far] of [[1, 0, bb[3] + 0.6], [0, -1, 1 - bb[2]]]) {
     c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 20; i++) t.frame(1 / 60, {});
-    const d = new V(x, 0, z).applyQuaternion(c.turn), post = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(c.position.x + d.x * 3.4, c.position.y + 1, c.position.z + d.z * 3.4).setRotation(c.turn)); world.createCollider(R.ColliderDesc.cuboid(0.4, 2, 0.4), post); t.frame(1 / 60, {});
-    const n = c.hits.length; c.rigid.setLinvel({ x: d.x * 11, y: 0, z: d.z * 11 }, true); for (let i = 0; i < 45; i++) t.frame(1 / 60, {});
+    const d = new V(x, 0, z).applyQuaternion(c.turn), post = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(c.position.x + d.x * far, c.position.y + 1, c.position.z + d.z * far).setRotation(c.turn)); world.createCollider(R.ColliderDesc.cuboid(0.4, 2, 0.4), post); t.frame(1 / 60, {});
+    const n = c.hits.length; c.rigid.setLinvel({ x: d.x * 9, y: 0, z: d.z * 9 }, true); for (let i = 0; i < 45; i++) t.frame(1 / 60, {});
     out.places.push(...c.hits.slice(n).map((p) => [p.at.x, p.at.z])); world.removeRigidBody(post);
   }
   out.sides = [out.places.some((p) => p[1] > 1.2), out.places.some((p) => p[0] > 0.5 && Math.abs(p[1]) < 1.2), out.places.some((p) => p[1] < -1.2)];
@@ -162,7 +163,8 @@ const streets = async () => {
   const me = t.me.model.rotation; out.left = !t.ride.driven && !t.me.busy; out.stands = [Math.abs(me.x) + Math.abs(me.z), Math.abs(t.me.position.y - (t.world.ground(t.me.position.x, t.me.position.y + 1, t.me.position.z, 9) ?? 99)), t.me.position.distanceTo(c.position)];
   const tail = at.clone().set(0, 0, c.shape.bb[2] - 0.45).applyQuaternion(c.turn).add(c.position); t.me.place(tail.x, t.world.ground(tail.x, 200, tail.z, 300) + 0.05, tail.z); t.frame(1 / 60, {});
   for (let i = 0; i < 400 && !c.dressed.full; i++) { t.frame(1 / 60, {}); await wait(10); }
-  out.lid = c.partAt(t.me.position); t.frame(1 / 60, { open: true }); t.frame(1 / 60, {}); out.lifted = c.standsOpen('boot');
+  // The blow from behind may have sprung it open: then the same key shuts it.
+  const sprung = c.standsOpen('boot'); out.lid = c.partAt(t.me.position); t.frame(1 / 60, { open: true }); t.frame(1 / 60, {}); out.lifted = c.standsOpen('boot') !== sprung;
   t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eyes = t.camera.position.y - t.me.position.y; out.body = t.me.model.visible; t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
   // A car without doors from 1936: its full model has to be there, or nothing shows whether you can climb in.
   c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); const o = t.garage.make('milano', 0xffffff, at.clone(), h); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z);
