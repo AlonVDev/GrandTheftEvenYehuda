@@ -8,12 +8,10 @@ export const LIGHT = {
   /** The hour at which the game starts: the morning sun stands in the south east. */
   start: 9.5,
   sun: '#ffedd2',
-  /** Direction to the light, the sun or at night the moon; Three.js frame. It moves. tools/clouds.py lights the clouds from the first one. */
+  /** Direction to the light, the sun or at night the moon; Three.js frame. It moves. */
   toSun: new THREE.Vector3(0.58, 0.68, 0.5).normalize(),
   sunPower: 4.5, skyPower: 1.45, exposure: 0.66,
   hazeFrom: 320, hazeTo: 1500,
-  /** Rounds of the sky per second that the clouds make. */
-  drift: 0.00035,
   /** Share of the sun a thick cloud takes from the ground. */
   cloudShade: 0.62,
   /** Brightness of street lamps, of lit windows, and of shop rooms by day and by night. */
