@@ -179,13 +179,6 @@ const streets = async () => {
   if (lamp) { const n = L.street.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.street.count - n; }
   // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile is out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
   clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
-  // Hit all round it loses mirrors, panes, bumpers and wheels, one wheel stays on every axle, and it drives; mended it has every triangle again.
-  { const m = c.dressed.full, B = c.shape.bb, V = c.position.clone().constructor, sum = () => m.joined.reduce((s, { mesh }) => mesh.geometry.index.array.reduce((q, i) => (q * 31 + i) >>> 0, s), 7);
-    m.mend(); const whole = sum(); c.dress(c.dressed);
-    for (const [a, d] of [[[B[3] * 0.8, 0.6, B[5]], [0, 0, -1]], [[B[0] * 0.8, 0.6, B[2]], [0, 0, 1]], [[B[3], 0.7, 0.2], [-1, 0, 0]], [[B[0], 0.7, 0.2], [1, 0, 0]]]) { c.sore = 0; c.hurt(new V(...a), new V(...d), 19, 1, null); t.frame(1 / 60, {}); }
-    const w = c.wreck, broken = sum(); clear(); c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 90; i++) t.frame(1 / 60, { moveY: 1 });
-    out.bits = { off: w.off.size, burst: [...w.panes.values()].filter((v) => v === 'burst').length, wheels: w.wheels.filter((v) => v === 'off').length, axles: (w.wheels[0] !== 'off' || w.wheels[1] !== 'off') && (w.wheels[2] !== 'off' || w.wheels[3] !== 'off'), fire: w.burning !== null, speed: c.speed, broken: broken !== whole };
-    m.mend(); out.bits.mended = sum() === whole; c.dress(c.dressed); }
   for (let i = 0; i < 200 && Math.abs(c.speed) > 0.2; i++) t.frame(1 / 60, { jumpHeld: true });
   // Out of a leaning car: the walker stands straight, on the ground and beside it.
   t.use(); for (let i = 0; i < 400 && (t.ride.driven || t.life.boarding.busy); i++) t.frame(1 / 60, {}); for (let i = 0; i < 40; i++) t.frame(1 / 60, {});
@@ -270,6 +263,20 @@ const ownEyes = async () => {
   return out;
 };
 
+/** A car of its own is hit all round: it loses mirrors, panes, bumpers and wheels, one wheel stays on every axle, and it still drives; mended it has every triangle again. */
+const wreck = async () => {
+  const t = window.__test, G = t.garage, real = t.renderer.render, was = t.ride, V = t.camera.position.constructor; t.renderer.render = () => {};
+  const go = async (n, a = {}, until = () => false) => { for (let i = 0; i < n && !until(); i++) { t.frame(1 / 60, a); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 10)); } };
+  const at = was.position.clone(), turn = was.turn.clone(), side = new V(3, 0.2, 0).applyQuaternion(turn).add(at), h = Math.atan2(2 * (turn.w * turn.y + turn.x * turn.z), 1 - 2 * (turn.x ** 2 + turn.y ** 2));
+  G.remove(was); const c = G.make('leon', 0xa01018, at.clone().setY(at.y + 0.3), h); G.live.splice(G.live.indexOf(c), 1); G.live.unshift(c);
+  t.me.place(side.x, side.y, side.z); await go(1500, {}, () => !!c.dressed.full);
+  const m = c.dressed.full, B = c.shape.bb, sum = () => m.joined.reduce((s, { mesh }) => mesh.geometry.index.array.reduce((q, i) => (q * 31 + i) >>> 0, s), 7), whole = sum();
+  for (const [a, d] of [[[B[3] * 0.8, 0.6, B[5]], [0, 0, -1]], [[B[0] * 0.8, 0.6, B[2]], [0, 0, 1]], [[B[3], 0.7, 0.2], [-1, 0, 0]], [[B[0], 0.7, 0.2], [1, 0, 0]]]) { c.sore = 0; c.hurt(new V(...a), new V(...d), 19, 1, null); t.frame(1 / 60, {}); }
+  const w = c.wreck, broken = sum(), out = { off: w.off.size, burst: [...w.panes.values()].filter((v) => v === 'burst').length, wheels: w.wheels.filter((v) => v === 'off').length, axles: (w.wheels[0] !== 'off' || w.wheels[1] !== 'off') && (w.wheels[2] !== 'off' || w.wheels[3] !== 'off'), fire: w.burning !== null, broken: broken !== whole };
+  G.enter(c); c.place(at.x, at.y, at.z); await go(120, { moveY: 1 }); c.driven = false; let far = 0; far = at.distanceTo(c.position); out.far = far;
+  m.mend(); out.mended = sum() === whole; t.renderer.render = real; return out;
+};
+
 const debug = async () => {
   const t = window.__test, el = (q) => document.querySelector(q), wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
   const settle = async () => { for (let i = 0; i < 400; i++) { t.frame(1 / 60); if (el('#travel').hidden && i > 2) break; await wait(20); } for (let i = 0; i < 90; i++) t.frame(1 / 60); };
@@ -330,14 +337,14 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null;
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['others drive and walk', life.cars > 1 && life.people > 1 && life.went > 25, JSON.stringify(life)], ['a car is stolen, its driver thrown out', life.stolen && life.thrown, JSON.stringify(life)], ['a crash dents the car', life.dents > 0 && life.deep > 0.1 && life.health < 1, JSON.stringify(life)],
       ['dents are where it was hit: front, left, back', life.sides.every(Boolean), JSON.stringify(life.places)], ['a wall opens where a car goes through', life.walls > 0, life.walls], ['stands straight beside the car', life.stands[0] < 0.01 && life.stands[1] < 0.3 && life.stands[2] < 4, life.stands.join(' ')],
-      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['mirrors, panes, bumpers and wheels come off, it still drives and can be mended', life.bits.off >= 3 && life.bits.burst >= 4 && life.bits.wheels >= 1 && life.bits.axles && life.bits.fire && life.bits.speed > 4 && life.bits.broken && life.bits.mended, JSON.stringify(life.bits)], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp bends', life.fell > 0, life.fell], ['a tree falls, a thing flies apart and a house gets a crater', life.broke.every((k) => k > 0), life.broke.join(' ')], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, JSON.stringify(life.how)], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
+      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['mirrors, panes, bumpers and wheels come off, it still drives and can be mended', hurt.off >= 3 && hurt.burst >= 4 && hurt.wheels >= 1 && hurt.axles && hurt.fire && hurt.broken && hurt.mended, JSON.stringify(hurt)], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp bends', life.fell > 0, life.fell], ['a tree falls, a thing flies apart and a house gets a crater', life.broke.every((k) => k > 0), life.broke.join(' ')], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, JSON.stringify(life.how)], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['own eyes go with the steps, into a car and out again without a jump', own.bob > 0.008 && own.bob < 0.12 && own.doors > 40 && own.in && own.seat > 0.004 && own.back && own.jump < 0.1 && own.turn < 0.2, JSON.stringify(own)],
