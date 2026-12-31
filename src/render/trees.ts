@@ -11,9 +11,9 @@ import { LIGHT } from './light.ts';
 import { MOVING, SWAY, lit } from './lit.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
-const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c' };
+const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#d2ccc6', autumn: '#8a7428' };
 /** Kinds that borrow the shape of another one. */
-const SHAPE: Record<string, string> = { plum: 'olive' };
+const SHAPE: Record<string, string> = { plum: 'olive', bare: 'ficus', autumn: 'jacaranda' };
 const LEAF_GAIN = 7.4;
 export const VIEWS = 8;
 /** Metres over which a tree's picture fades in behind its model. */
@@ -78,6 +78,8 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const isLeaf = (mesh.material as THREE.Material).name === 'leaf';
+        // A tree that has shed its leaves keeps the twigs they hung on.
+        if (isLeaf && kind === 'bare') { parts.push({ geometry: twigs(bake(mesh), [1500, 620, 260][i], [0.009, 0.016, 0.03][i]), material: bark, to: files[i][1], shadow: true, tint: new THREE.Color(LEAF.bare) }); return; }
         parts.push({ geometry: bake(mesh), material: isLeaf ? leaf : bark, to: files[i][1], shadow: true, tint: isLeaf ? tint : undefined });
       });
       const leaves = parts.find((p) => p.material === leaf);
@@ -87,6 +89,26 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
     levels.set(kind, list);
   }
   return { levels, leaf };
+}
+
+/** Thin twigs where the leaves of a crown were: from a little inside it outwards and up, each two crossed blades. */
+function twigs(leaves: THREE.BufferGeometry, count: number, thick: number): THREE.BufferGeometry {
+  const p = leaves.getAttribute('position'), step = Math.floor(p.count / count), mid = new THREE.Vector3(), tip = new THREE.Vector3(), foot = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  leaves.computeBoundingBox(); leaves.boundingBox!.getCenter(mid); mid.y = leaves.boundingBox!.min.y;
+  for (let i = 0; i < count; i++) {
+    tip.fromBufferAttribute(p, i * step + (i * 7) % step); foot.copy(tip).lerp(mid, 0.1 + 0.14 * ((i * 0.618) % 1));
+    // Every twig leans its own way, and most of them upwards.
+    tip.x += 0.7 * ((i * 0.755) % 1) - 0.35; tip.z += 0.7 * ((i * 0.57) % 1) - 0.35; tip.y += 0.35 * ((i * 0.38) % 1);
+    way.subVectors(tip, foot).normalize();
+    for (const a of [0, 1]) {
+      side.set(a, 0, 1 - a).cross(way).normalize().multiplyScalar(thick);
+      const n = new THREE.Vector3().crossVectors(side, way).normalize();
+      for (const f of [1, -1]) { pos.push(foot.x - side.x * f, foot.y - side.y * f, foot.z - side.z * f, foot.x + side.x * f, foot.y + side.y * f, foot.z + side.z * f, tip.x, tip.y, tip.z); for (let k = 0; k < 3; k++) nor.push(-n.x * f, -n.y * f, -n.z * f); uv.push(0, 0, 0.1, 0, 0.05, 1); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return mergeVertices(g);
 }
 
 /** Fruit spread over the outside of a crown: at leaf corners, a little inward. */

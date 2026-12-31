@@ -202,9 +202,11 @@ const streets = async () => {
   // A car without doors from 1936: its full model has to be there, or nothing shows whether you can climb in.
   c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); const o = t.garage.make('milano', 0xffffff, at.clone(), h); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z);
   for (let i = 0; i < 1500 && !o.dressed.full; i++) { t.frame(1 / 60, {}); await wait(10); }
+  // Nobody climbs into a rolling car: it was set down on the road, and stands still sooner or later than its model is there.
+  for (let i = 0; i < 600 && Math.abs(o.speed) > 0.05; i++) t.frame(1 / 60, {});
   // It may have rolled on while its model was loading.
   { const X = o.position.x + p.x - at.x, Z = o.position.z + p.z - at.z; t.me.place(X, t.world.ground(X, 200, Z, 300) + 0.05, Z); t.frame(1 / 60, {}); }
-  if (o.dressed.full) t.use(); out.open = t.ride === o && o.driven; out.how = { full: !!o.dressed.full, ride: t.ride.kind, driven: o.driven, away: +o.position.distanceTo(t.me.position).toFixed(2) }; if (o.driven) t.use();
+  if (o.dressed.full) t.use(); out.open = t.ride === o && o.driven; out.how = { full: !!o.dressed.full, ride: t.ride.kind, driven: o.driven, nearest: t.garage.nearest(t.me.position, 3)?.kind, down: !!t.me.busy, boarding: !!t.life.boarding.busy, speed: +o.speed.toFixed(2), tilt: +o.position.clone().set(0, 1, 0).applyQuaternion(o.turn).y.toFixed(2), away: +o.position.distanceTo(t.me.position).toFixed(2) }; if (o.driven) t.use();
   // Every racing car has a wheel to look over; and light cars get finer nearby, coarser far away.
   out.wheel = !!o.shape.steer;
   const { fleet, fine } = t.garage.kit, spot = [...t.garage.parked.values?.() ?? t.garage.parked][0];

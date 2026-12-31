@@ -51,7 +51,7 @@ def boards(k, u, v, l, w, high, color, thick=None):
         k.box("paint", u, v - w / 2 + (i + 0.5) * w / n, high - 0.03, l, w / n - 0.015, 0.03, tone(color, 0.94 + 0.12 * (i * 7 % 5) / 4))
 
 
-# Every part below is one line of data/facts/hadassim.json: its name, then its values.
+# Every part below is one line of data/facts/hadassim.json or mall.json: its name, then its values.
 
 def bench(k, x, y, deg, color, long=1.8):
     """Slats on iron legs, its back on the left."""
@@ -267,4 +267,57 @@ def solar(k, x, y, deg, long, wide, low, high, color="#1c2535"):
             k.triangles("paint", color, [(q[0], q[1], q[2]), (q[0], q[2], q[3])])
 
 
-PARTS = {f.__name__.strip("_"): f for f in (bench, slab, picnic, deck, steps, tiers, wall, rail, kerb, rock, rocks, block, planter, tub, pit, lamp, pole, board, bin_, flowers, wedge, wire, solar)}
+def skirt(k, x, y, low, high, wide, color="#8f7c63"):
+    """The dry fronds that hang round the trunk of a fan palm: ragged rows, each over the one below."""
+    z, rnd, n = k.ground(x, y), np.random.default_rng(int(x * 100) * 7919 + int(y * 100)), 13
+    rows = max(3, round((high - low) / 0.75))
+    for j in range(rows):
+        top, foot, tris = low + (high - low) * (j + 1.35) / rows, low + (high - low) * j / rows, []
+        out = wide * (0.55 + 0.45 * math.sin(math.pi * (0.25 + 0.6 * j / rows)))
+        for i in range(n):
+            a, b, m = (2 * math.pi * (i + q + 0.5 * (j % 2)) / n for q in (0, 1.25, 0.6))
+            r, hang = out * (0.8 + 0.4 * rnd.random()), foot - 0.45 * rnd.random()
+            tris.append(((x + 0.2 * math.cos(a), y + 0.2 * math.sin(a), z + top), (x + r * math.cos(m), y + r * math.sin(m), z + hang), (x + 0.2 * math.cos(b), y + 0.2 * math.sin(b), z + top)))
+            tris.append(((x + r * 0.8 * math.cos(a), y + r * 0.8 * math.sin(a), z + foot + 0.3), (x + r * math.cos(b), y + r * math.sin(b), z + hang - 0.15), (x + 0.22 * math.cos(m), y + 0.22 * math.sin(m), z + top)))
+        k.triangles("cloth", tone(color, 0.8 + 0.35 * rnd.random()), tris)
+
+
+def tennis(k, x, y, deg, color="#66789a", legs="#b5362c"):
+    """A table for table tennis on two bent legs."""
+    k.at(x, y, deg)
+    k.box("paint", 0, 0, 0.72, 2.74, 1.52, 0.05, color)
+    k.box("paint", 0, 0, 0.77, 0.02, 1.7, 0.15, legs)
+    for u in (-1, 1):
+        for v in (-0.5, 0.5):
+            for i in range(4):
+                k.box("paint", u * (0.32 + 0.24 * i), v, 0.68 * (1 - (1 - i / 3) ** 2), 0.27, 0.06, 0.07, legs)
+            k.box("paint", u * 1.0, v, -0.05, 0.06, 0.06, 0.78, legs)
+
+
+def gym(k, x, y, deg, frame="#2f4f8f", bars="#c8453a"):
+    """Climbing bars: four posts, two ladders and rungs between them."""
+    k.at(x, y, deg)
+    for u in (-1.8, 0, 1.8):
+        for v in (-0.7, 0.7):
+            k.box("paint", u, v, -0.1, 0.1, 0.1, 2.5, bars)
+    for v in (-0.7, 0.7):
+        k.box("paint", 0, v, 2.25, 3.6, 0.07, 0.07, frame)
+    for i in range(10):
+        k.box("paint", -1.6 + i * 0.355, 0, 2.25, 0.04, 1.4, 0.04, frame)
+    for i in range(6):
+        k.box("paint", -1.8, 0, 0.35 + 0.33 * i, 0.04, 1.4, 0.04, frame)
+
+
+def mast(k, x, y, high, thick, color="#a9afb3", foot=None, arm=0):
+    """A round steel post, on a painted foot where asked, with the flat head of a street lamp where asked."""
+    for i in range(4):
+        k.at(x, y, i * 45)
+        k.box("paint", 0, 0, -0.2, thick, thick * 0.42, high + 0.2, color)
+    k.at(x, y, 0)
+    if foot:
+        k.box("paint", 0, 0, -0.1, 0.8, 0.8, 0.75, foot)
+    for u in ((-arm, arm) if arm else ()):
+        k.box("paint", u / 2, 0, high - 0.06, arm, 0.09, 0.06, "#2c2f33")
+
+
+PARTS = {f.__name__.strip("_"): f for f in (bench, slab, picnic, deck, steps, tiers, wall, rail, kerb, rock, rocks, block, planter, tub, pit, lamp, pole, board, bin_, flowers, wedge, wire, solar, skirt, tennis, gym, mast)}

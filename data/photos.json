@@ -32,6 +32,83 @@
         "data/facts/hadassim.json"
       ],
       "copy": null
+    },
+    {
+      "id": "hadassim-lawn",
+      "from": "amit",
+      "page": null,
+      "title": "Walk through the Hadassim school from the yard over the seven steps and past the palms to the lawn, 71 seconds",
+      "author": "Amit",
+      "licence": "own video, kept out of git",
+      "taken": "2026-12",
+      "found": "2026-12-31",
+      "at": [
+        550,
+        2087
+      ],
+      "heading": 180,
+      "sure": "near",
+      "how": "Followed step by step on the GovMap aerial: yard, seven steps with the ramp beside them, brick path past five palms, red earth, lawn with bare trees and benches. Heights and what the aerial can't show are estimates from the video.",
+      "buildings": [
+        3288,
+        211301,
+        3312
+      ],
+      "used": [
+        "data/facts/hadassim.json"
+      ],
+      "copy": null
+    },
+    {
+      "id": "hadassim-yard",
+      "from": "amit",
+      "page": null,
+      "title": "The west yard of the Hadassim school, photo",
+      "author": "Amit",
+      "licence": "own video, kept out of git",
+      "taken": "2026-12",
+      "found": "2026-12-31",
+      "at": [
+        541,
+        2101
+      ],
+      "heading": 238,
+      "sure": "near",
+      "how": "The ficus, the table tennis tables, the climbing bars and the fence with its rocks are on the GovMap aerial in the same places.",
+      "buildings": [
+        3288,
+        3291,
+        3293
+      ],
+      "used": [
+        "data/facts/hadassim.json"
+      ],
+      "copy": null
+    },
+    {
+      "id": "mall-entrance",
+      "from": "amit",
+      "page": null,
+      "title": "The entrance of the mall at HaMeyasdim 41, 11 seconds",
+      "author": "Amit",
+      "licence": "own video, kept out of git",
+      "taken": "2026-12",
+      "found": "2026-12-31",
+      "at": [
+        960,
+        160
+      ],
+      "heading": 112,
+      "sure": "near",
+      "how": "The canopy with the glass pyramid, the curved front, the stairs and the terrace are on the GovMap aerial. The heights are estimates from the video.",
+      "buildings": [
+        1267
+      ],
+      "used": [
+        "data/facts/mall.json",
+        "data/fixes/shops.json"
+      ],
+      "copy": null
     }
   ]
 }

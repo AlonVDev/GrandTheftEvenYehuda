@@ -33,7 +33,8 @@ function paint(c: CanvasRenderingContext2D, s: Shop, x: number, y: number, w: nu
   const fit = (text: string, size: number, weight: number, cy: number) => {
     c.direction = /[\u0590-\u05ff]/.test(text) ? 'rtl' : 'ltr';
     c.font = `${weight} ${size}px "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif`;
-    if (!s.bg) c.strokeText(text, x + w / 2, cy, w * 0.9);
+    // Single lit letters have a dark rim; words of metal letters on a wall have none.
+    if (!s.bg && s.name.length < 2) c.strokeText(text, x + w / 2, cy, w * 0.9);
     c.fillText(text, x + w / 2, cy, w * 0.9);
   };
   if (!s.bg) { c.strokeStyle = '#0c3a78'; c.lineWidth = h * 0.05; c.lineJoin = 'round'; }

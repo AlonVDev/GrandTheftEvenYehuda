@@ -3,6 +3,7 @@
   "shops": [
     { "match": "הספרייה הציבורית", "set": { "name": "הספרייה הציבורית אבן יהודה", "w": 10.5, "h": 1.9, "bg": "#2f3a44", "fg": "#ffffff" }, "why": "no private person's name in the game; White City's board" },
     { "match": "מועצה מקומית אבן יהודה", "set": { "w": 14, "h": 2.52, "bg": "#1c4f8a", "fg": "#ffffff" }, "why": "the big board on the roof, as in White City" },
-    { "match": "המרכז של קרסו", "set": { "bg": "#a01236", "fg": "#ffffff", "w": 10.1, "h": 2.9, "z": 58.15 }, "why": "the big red board on the roof, as in White City v174" }
+    { "match": "המרכז של קרסו", "set": { "bg": "#a01236", "fg": "#ffffff", "w": 10.1, "h": 2.9, "z": 58.15 }, "why": "the big red board on the roof, as in White City v174" },
+    { "match": "קניון ההדרים", "set": { "name": "קניון אבן יהודה", "sub": "המייסדים 41", "bg": "", "fg": "#d8d4cc", "x": 981.4, "y": 152.68, "z": 46.35, "w": 3.3, "h": 1.1 }, "why": "the letters on the brick wall beside the entrance, in Amit's video mall-entrance" }
   ]
 }

@@ -76,7 +76,7 @@ class Town:
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
         self.campus = Campus(self.T, self.buildings)
         self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), self.buildings, self.campus)
-        sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)])
+        sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)]).difference(self.campus.floor.shape)
         garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape, self.campus.area.shape]))
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)
         self.slab = Cells(sidewalk.difference(asphalt.buffer(0.15, join_style=2)).difference(self.pit))
@@ -178,7 +178,7 @@ class Town:
         for k, v in self.built.floor.items():
             add(k, v.near(here), FLOOR)
         for k, v in self.campus.floors.items():
-            add(f"{k}:campus", union(v), self.campus.lift, (lambda x, y: self.campus.turn) if k.startswith("paving") else False)
+            add(f"{k}:campus", union(v), self.campus.lift, self.campus.turn if k.startswith("paving") else False)
         for k, v in sorted(self.paint.items()):
             add(f"paint:{k}", v.near(here), TAR if k == "tar" else MARK)
         return out
