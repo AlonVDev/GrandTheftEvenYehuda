@@ -13,7 +13,7 @@ Updated 2026-12-31.
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
   switch there allows flying (V) and teleporting from the map; the border still holds.
-- Every house with a front door (2,969) can be entered: the door swings open for whoever walks up, and inside are rooms, stairs, a kitchen, bathrooms and
+- Every house with a front door (2,969) can be entered: a sign on the screen shows when the door can be reached, E (X, or the button on a phone) opens and shuts it, and it gives way to whoever walks into it; inside are rooms, stairs, a kitchen, bathrooms and
   furniture (src/world/home/), lit by the windows, the sun and at night by lamps. Cushions, bedding, books, taps and handles are modelled, and cloth,
   wood, leather, wicker and steel have their own surface. One sees with one's own eyes inside. The rooms are invented, but for
   Irus HaArgaman 4 and HaHadarim 78, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
@@ -29,7 +29,8 @@ Updated 2026-12-31.
   repository private once the running work is finished.
 - The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
   Clouds drift, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
-  shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body. Lamps throw no shadows.
+  shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body. Lamps throw no shadows. Shadows are sharp where
+  things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.

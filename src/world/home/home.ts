@@ -8,7 +8,7 @@ import { S } from './stuff.ts';
 import { REAL } from './real/index.ts';
 import { dress, realPlan } from './real/spec.ts';
 import { HOME, type Home, type Plan, plan, within } from './plan.ts';
-import { Body, shell, styleOf } from './shell.ts';
+import { Body, clad, shell, styleOf } from './shell.ts';
 
 export interface BuiltHome {
   id: number;
@@ -35,7 +35,7 @@ export function buildHome(h: Home, fine: boolean): BuiltHome {
     for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const u = r.u0 + (w * (a + 0.5)) / nu, v = r.v0 + (d * (b + 0.5)) / nv; if (inRoom(p, u, v)) lamps.push({ room: i, u, v, z: r.k * p.storey + high - 0.25, kind: r.use === 'kitchen' && r.area > 9 && nu * nv === 1 ? 1 : 0 }); }
   });
   const light = new RoomLight(p, lamps), paint = new Paint(p, h.base, light), body = new Body(p, h.base), q = new Maker(paint, fine), shadows: Shadow[] = [];
-  shell(p, st, paint, body, fine);
+  shell(p, st, paint, body, fine, real ? undefined : clad(p, st, h.seed));
   paint.loose = true;
   const kit = { st, cloth: st.accent, second: st.accent, leg: S('#2a2b2d', undefined, 0.2), rnd: () => 0.5 };
   if (real) dress(p, real, q, kit, body, shadows); else furnish(p, h.seed, st, q, body, shadows);

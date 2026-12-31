@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Surface } from '../world/build/mesh.ts';
 import { PAVING_STYLES } from '../world/build/street.ts';
 import type { Assets } from './assets.ts';
+import { depthBody, depthHead } from './depth.ts';
 import { HOMES, lit } from './lit.ts';
 
 type Uniforms = Record<string, THREE.IUniform>;
@@ -68,7 +69,7 @@ vec3 a = texture2D(tPlaster,q*.8).rgb; vec3 c = texture2D(tPlaster,q.yx*.21+.37)
 col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .45)*.94; col *= 1.+(a.b-.5)*.53+(c.b-.5)*.32; col *= 1.+(we.r-.5)*.2+big*.22;
 col *= mix(vec3(1.), vec3(.74,.71,.66), we.b*.6*(1.-tp));
 bump = (a.rg-.5)*1.2+(c.rg-.5)*.62;
-${NEAR(150, 'col *= 1.-.13*smoothstep(.25,.7,d.x)*nr; bump += slope*2.1*nr;')}
+${NEAR(98, 'float lump = .55+.75*d.y; col *= 1.+(.07-.27*smoothstep(.12,.62,d.x))*nr*lump; bump += slope*2.5*nr*lump;')}
 ${FOOT}`,
   stone: /* glsl */ `
 const float RH = .25; float row = floor(q.y/RH), fy = q.y-row*RH, x = q.x+rnd(vec2(row,3.))*9., i = floor(x/.46);
@@ -216,7 +217,7 @@ function palette(): THREE.DataTexture {
   return t;
 }
 
-function surface(name: string, body: string, roughness: number, fine: boolean, uniforms: Uniforms): THREE.MeshStandardMaterial {
+function surface(name: Surface, body: string, roughness: number, fine: boolean, uniforms: Uniforms): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   if (fine) m.defines = { ...m.defines, FINE: '' };
   const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => `uniform sampler2D ${k};`).join('\n');
@@ -225,8 +226,8 @@ function surface(name: string, body: string, roughness: number, fine: boolean, u
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = 'varying vec3 vPlace; varying vec3 vFace;\n' + s.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vPlace = (modelMatrix*vec4(transformed,1.)).xyz; vFace = normalize(mat3(modelMatrix)*objectNormal);`);
-    s.fragmentShader = HEAD + extra + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', `{ ${PLACE} ${body} diffuseColor = vec4(max(col,0.),1.); }`)
+    s.fragmentShader = HEAD + extra + (fine ? depthHead(name) : '') + '\n' + s.fragmentShader
+      .replace('#include <color_fragment>', `{ ${PLACE} ${fine ? depthBody(name, 10) : ''} ${body} diffuseColor = vec4(max(col,0.),1.); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor+rough,.05,1.);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal+(viewMatrix*vec4(bumpA*bump.x+bumpB*bump.y,0.)).xyz);');
   };

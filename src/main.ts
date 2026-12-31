@@ -60,7 +60,7 @@ async function start() {
   const q = pickQuality(renderer), area = new PlayArea(playArea.ring as XY[]), border = new Border(area.poly, (x, y) => area.signed(x, y).d);
   // Light phones draw straight to the screen; only the big map's close view needs the extra step.
   let post = q.shading ? new Post(renderer, q, border) : null;
-  patchLights();
+  patchLights(q);
   toneCurve(renderer, LIGHT.exposure);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -167,7 +167,7 @@ async function start() {
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
-    if (post) { post.reach.value = homes.within ? 0.4 : 1.5; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || homes.within ? 0 : sky.rays }); } else renderer.render(scene, camera);
+    if (post) { post.reach.value = homes.within ? 0.6 : 1.7; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || homes.within ? 0 : sky.rays }); } else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
     renderer, camera, far, built, index, quality: q, landmark: town.centre, land, border,
@@ -183,6 +183,7 @@ async function start() {
     else if (ride.stopping && Math.abs(ride.speed) < CAR.leave * 0.4) { ride.stopping = false; if (ride.driven) swap(); }
     if (a.view && !me.flying && !life.boarding.busy) { view.inside = !view.inside; if (ride.driven) ride.sitInside(view.inside); view.jump(); }
     if (a.open && part) { part.car.toggle(part.name); if (!ride.driven) life.boarding.touch(part.car.grip(part.name, view.look.clone().copy(me.position).setY(me.position.y + 1))); }
+    if (a.open && !part && homes.door && !me.busy) { homes.toggle(); life.boarding.touch(homes.door.at); }
     if (a.map) hud.onMap();
     if (a.later) clock.later();
     if (a.fly && hud.settings.get('debug') && !travel.busy) fly();
@@ -225,7 +226,7 @@ async function start() {
     hud.where(where());
     model.showMini();
     const drawn = renderer.info.render.calls;
-    hud.update(ride.driven, me.flying, near, part?.name ?? null, !!part?.car.standsOpen(part.name), ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+    hud.update(ride.driven, me.flying, near, part?.name ?? (homes.door ? 'home' : null), part ? !!part.car.standsOpen(part.name) : !!homes.door?.open, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };

@@ -19,7 +19,7 @@ export const LIGHT = {
   /** Brightness of street lamps, of lit windows, and of shop rooms by day and by night. */
   lamps: 95, homes: 0.95, shops: [0.28, 1.5],
   /** Strength of the rays of a low sun. */
-  rays: 0.55,
+  rays: 0.7,
   /** Light on pictures that were taken in the morning (distant trees), beside that of the morning. */
   tint: { value: new THREE.Color(1, 1, 1) },
 };

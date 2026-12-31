@@ -14,7 +14,7 @@ const weave = (c: CanvasRenderingContext2D, w: number, r: () => number, n: numbe
 
 const DRAW: Record<(typeof LOOKS)[number], Draw> = {
   plain: (c, w, r) => { base(c, w, 231); speck(c, w, r, 900, 0.03, 2); },
-  plaster: (c, w, r) => { base(c, w, 231); speck(c, w, r, 9000, 0.035); for (let i = 0; i < 40; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.2); g.addColorStop(0, r() > 0.5 ? 'rgba(255,255,255,.02)' : 'rgba(90,80,70,.012)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(r() * w, r() * w); c.fillStyle = g; c.fillRect(-w, -w, w * 2, w * 2); c.restore(); } },
+  plaster: (c, w, r) => { base(c, w, 231); for (let i = 0; i < 9000; i++) { c.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(120,112,100,.03)'; c.beginPath(); c.ellipse(r() * w, r() * w, 1.6 + r() * 2.6, 1.4 + r() * 1.8, r() * 3, 0, 7); c.fill(); } for (let i = 0; i < 40; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, w * 0.2); g.addColorStop(0, r() > 0.5 ? 'rgba(255,255,255,.02)' : 'rgba(90,80,70,.012)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(r() * w, r() * w); c.fillStyle = g; c.fillRect(-w, -w, w * 2, w * 2); c.restore(); } },
   tiles: (c, w, r) => { const s = w / 2; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { c.save(); c.beginPath(); c.rect(i * s, j * s, s, s); c.clip(); c.fillStyle = grey(224 + r() * 14); c.fillRect(i * s, j * s, s, s); for (let k = 0; k < 5; k++) { c.strokeStyle = `rgba(120,105,85,${0.03 + r() * 0.06})`; c.lineWidth = 1 + r() * 4; let x = i * s + r() * s, y = j * s; c.beginPath(); c.moveTo(x, y); while (y < (j + 1) * s) { x += (r() - 0.5) * 40; y += 14 + r() * 20; c.lineTo(x, y); } c.stroke(); } c.restore(); } speck(c, w, r, 5000, 0.05); c.strokeStyle = 'rgba(120,110,98,.8)'; c.lineWidth = w / 220; for (const a of [0, s, w]) { c.beginPath(); c.moveTo(a, 0); c.lineTo(a, w); c.moveTo(0, a); c.lineTo(w, a); c.stroke(); } },
   planks: (c, w, r) => { const n = 8, b = w / n; for (let i = 0; i < n; i++) for (const [y, h] of [[0, 0.5 + (i * 0.37) % 0.4], [0.5 + (i * 0.37) % 0.4, 1]]) { c.fillStyle = grey(200 + r() * 48); c.fillRect(i * b, y * w, b, (h - y) * w); grain(c, i * b, y * w, b, (h - y) * w, r, 26); c.strokeStyle = 'rgba(30,18,8,.55)'; c.lineWidth = 1.2; c.strokeRect(i * b, y * w, b, (h - y) * w); } },
   // Long grain with the pointed arches of a sawn trunk, pores, and here and there a knot.
@@ -40,6 +40,14 @@ const DRAW: Record<(typeof LOOKS)[number], Draw> = {
   metal: (c, w, r) => { base(c, w, 226); for (let i = 0; i < 2600; i++) { c.fillStyle = r() > 0.5 ? `rgba(255,255,255,${0.02 + r() * 0.04})` : `rgba(40,44,50,${0.01 + r() * 0.03})`; c.fillRect(r() * w, r() * w * 1.4 - w * 0.4, 1, 120 + r() * 400); } },
   // Bed linen: soft folds that run into each other, over a fine weave.
   bedding: (c, w, r) => { base(c, w, 226); c.lineCap = 'round'; for (let i = 0; i < 34; i++) { const x = r() * w, y = r() * w, a = r() * 7, l = w * (0.12 + r() * 0.3), b = (r() - 0.5) * 90, up = r() > 0.45; for (let k = 6; k > 0; k--) for (const ox of [-w, 0, w]) for (const oy of [-w, 0, w]) { c.strokeStyle = up ? 'rgba(255,255,255,.055)' : 'rgba(84,78,74,.035)'; c.lineWidth = k * 7; c.beginPath(); c.moveTo(x + ox, y + oy); c.quadraticCurveTo(x + ox + Math.cos(a) * l * 0.5 - Math.sin(a) * b, y + oy + Math.sin(a) * l * 0.5 + Math.cos(a) * b, x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); c.stroke(); } } speck(c, w, r, 5000, 0.03); },
+  // Narrow split stones in rows, each as far out of the wall as it is bright.
+  cladding: (c, w, r) => {
+    base(c, w, 58); const n = 14, s = w / n;
+    for (let j = 0; j < n; j++) { let x = -r() * 60; const first = x; while (x < w + first - 1) { const left = w + first - x, d = 46 + r() * 120, l = left - d < 40 ? left : d, v = 150 + r() * 80; for (const o of [0, w]) { c.fillStyle = `rgb(${v | 0},${(v * 0.985) | 0},${(v * 0.95) | 0})`; c.fillRect(x + o + 1.5, j * s + 1.5, l - 3, s - 3); }
+      for (let i = 0; i < l * 1.6; i++) { const a = x + 2 + r() * (l - 8), y = j * s + 2 + r() * (s - 6), k = r() > 0.5; for (const o of [0, w]) { c.fillStyle = k ? `rgba(255,252,244,${0.04 + r() * 0.13})` : `rgba(70,60,48,${0.04 + r() * 0.13})`; c.fillRect(a + o, y, 3 + r() * 5, 1.5 + r() * 2.5); } } x += l; } }
+  },
+  // Upright battens with a dark gap between them.
+  slats: (c, w, r) => { base(c, w, 34); const n = 16, s = w / n; for (let i = 0; i < n; i++) { const v = 205 + r() * 36; c.fillStyle = grey(v); c.fillRect(i * s + s * 0.16, 0, s * 0.68, w); grain(c, i * s + s * 0.16, 0, s * 0.68, w, r, 9); } },
   print: (c, w, r) => {
     const s = w / 4, at = (i: number, f: () => void) => { c.save(); c.translate((i % 4) * s, Math.floor(i / 4) * s); c.beginPath(); c.rect(0, 0, s, s); c.clip(); f(); c.restore(); };
     const sky = [['#e9c9a0', '#c9745a', '#6b4a52'], ['#cfe0e8', '#7fa3b5', '#3f5f6d'], ['#f0e6d2', '#d9b26a', '#7a6a3c'], ['#e4dcd2', '#a9b59a', '#55684f']];
@@ -57,6 +65,10 @@ export function looks(phone: boolean): THREE.DataArrayTexture {
   LOOKS.forEach((k, i) => { DRAW[k](c, 512, numbers(31 + i * 7)); out.drawImage(canvas, 0, 0, w, w); const p = out.getImageData(0, 0, w, w).data; for (let y = 0; y < w; y++) data.set(p.subarray(y * w * 4, (y + 1) * w * 4), (i * w + w - 1 - y) * w * 4); });
   // How deep a place lies is how dark it is: the fourth number, for the relief in rooms.ts.
   for (let i = 0; i < data.length; i += 4) data[i + 3] = data[i + 1];
+  // The dents of a painted wall are too faint in its colour: here they take the whole range.
+  const at = LOOKS.indexOf('plaster') * w * w * 4; for (let i = at; i < at + w * w * 4; i += 4) data[i + 3] = Math.min(255, Math.max(0, 128 + (data[i + 1] - 231) * 7));
+  // What stands out of a wall is not lighter for it: the depth is kept, the colour evened out.
+  for (const [k, low] of [['cladding', 150], ['slats', 90]] as const) { const from = LOOKS.indexOf(k) * w * w * 4; for (let i = from; i < from + w * w * 4; i++) if (i % 4 < 3) data[i] = low + (data[i] * (246 - low)) / 255; }
   const t = new THREE.DataArrayTexture(data, w, w, LOOKS.length);
   t.format = THREE.RGBAFormat; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = phone ? 2 : 8; t.needsUpdate = true;
   return t;

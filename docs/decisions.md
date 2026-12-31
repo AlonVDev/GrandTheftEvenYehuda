@@ -40,6 +40,9 @@ One line each. Replace a line when it changes; git keeps the history.
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
 - The day goes round in about 20 minutes and starts at half past nine (src/render/daylight.ts holds its colours). Night is yellow, and its light comes
   only from things that shine in reality: moon, street lamps, windows, shops and headlamps (Amit, 2026-12-28). Maps are always drawn by day.
+- The edge of a shadow widens with the distance to what throws it, more than under a clear sky, and sunlit ground throws light back at walls; the sky is a fifth
+  darker and the sun stronger, so that shade stands out (Amit asked for softer light and more shadows, 2026-12-31). Simple phones keep one kind of edge.
+- Joints, plaster and boards have a real depth close by (src/render/depth.ts), not on simple phones. The grain of the plaster is a guess (session, 2026-12-31).
 - All lamps are drawn from above into one small picture that every material reads (src/render/lamps.ts), so any number costs the same; they throw no shadows (session, 2026-12-28).
 - Cars never stop working: damage shows and smokes, but every car keeps driving, and none tips over (Amit, 2026-12-28).
 - Every door, bonnet, boot, fuel flap and glovebox opens with E (X on a gamepad). N is first person, at the wheel and on
@@ -58,6 +61,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Every house can be entered (Amit, with Alon's agreement as Amit reports it, 2026-12-31; was: not in the first version). The outside stays as it is. Rooms and
   furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 4
   and HaHadarim 78 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
+- One wall of about 7 in 10 living rooms and main bedrooms is clad in stone or battens, invented like the furniture; not in the two houses whose rooms are known (session, 2026-12-31).
 - Furniture is drawn for the storey the eye is on, with the halls and stairs, and from inside a house trees outside use their simpler models.
   Views indoors stay under the triangle budget; on phones the two largest buildings go a little over it (0.51 and 0.46 of 0.45 million) (session, 2026-12-31).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
