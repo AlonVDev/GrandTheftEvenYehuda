@@ -2,6 +2,9 @@
 import type { Physics } from './physics.ts';
 import type { PlayArea } from './playarea.ts';
 
+/** What can be smashed, for the game. */
+export { MODELS, THING } from './build/things.ts';
+
 export type { Plan } from './plan.ts';
 export { type XY, pointInRing } from './geom.ts';
 

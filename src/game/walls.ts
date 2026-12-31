@@ -1,14 +1,15 @@
 // Garden walls, fences and hedges give way where a car hits them: a light knock pushes them out of line, a hard one breaks a hole just there.
-// Houses never do: they copy real ones. The map does not change; when its tile is loaded anew the wall is whole.
+// The map does not change; when its tile is loaded anew the wall is whole.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
-import { Broken, type Piece, loosen, press, pull, shape } from '../render/broken.ts';
-import { type Gap, buckle, crumble, lump, split } from '../render/crumple.ts';
+import { Broken, type Piece, loosen, press, pull } from '../render/broken.ts';
+import { type Gap, buckle, crumble, split } from '../render/crumple.ts';
 import type { Town } from '../render/town.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import type { Car } from './car.ts';
 import type { Debris } from './debris.ts';
+import { rubble } from './rubble.ts';
 
 /** Metres per second across the wall at which it breaks, and more for every metre of its height; a hedge alone; the most of its speed a car loses. */
 const WALL = { from: 6.5, tall: 2.2, hedge: 2, most: 0.72, grain: 0.24, reach: 1.7 };
@@ -62,9 +63,8 @@ export class Walls {
     }
   }
 
-  /** A car hit something and stopped: if it was a wall or a fence, that is pushed out of line there. */
-  bump(c: Car, at: THREE.Vector3, lost: number) {
-    if (lost < 2.2) return;
+  /** A car hit something and stopped: if it was a wall or a fence, that is pushed out of line there. Says whether it was one. */
+  bump(c: Car, at: THREE.Vector3, lost: number): boolean {
     for (const t of this.town.stretches()) {
       const l = t.bays; let best = -1, least = 0.5, where = 0;
       for (let i = 0; i < l.length; i += BAY) {
@@ -75,9 +75,10 @@ export class Walls {
       }
       if (best < 0) continue;
       const w = this.stretch(l, best), long = Math.hypot(w.bx - w.ax, w.bz - w.az) || 1, nx = -(w.bz - w.az) / long, nz = (w.bx - w.ax) / long, k = (w.ax - c.position.x) * nx + (w.az - c.position.z) * nz > 0 ? 1 : -1;
-      if (w.high || !w.hedge) this.hit(t, best, { ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, ya: w.ya, yb: w.yb, at: where, half: 0, high: w.high, push: Math.min(0.2, 0.02 + (lost - 1.5) * 0.024), dx: nx * k, dz: nz * k, seed: Math.random() * 100 }, w, Math.min(0.95, 0.08 + lost * (w.high > 0.8 ? 0.04 : 0.1)));
-      return;
+      if (lost >= 2.2 && (w.high || !w.hedge)) this.hit(t, best, { ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, ya: w.ya, yb: w.yb, at: where, half: 0, high: w.high, push: Math.min(0.2, 0.02 + (lost - 1.5) * 0.024), dx: nx * k, dz: nz * k, seed: Math.random() * 100 }, w, Math.min(0.95, 0.08 + lost * (w.high > 0.8 ? 0.04 : 0.1)));
+      return true;
     }
+    return false;
   }
 
   /** Where along the stretch the nose, the tail or a side of the car meets it, metres, or null. */
@@ -114,7 +115,10 @@ export class Walls {
     if (w.hedge) { press(t.group, { ...g, high: w.hedge }, w.high ? BESIDE : 0); this.flatten(g, w.high ? BESIDE : 0); }
     h.holes.push([g.at - g.half, g.at + g.half]);
     h.blocks = this.physics.open(t.key, { ax: g.ax, ya: g.ya, az: g.az, bx: g.bx, yb: g.yb, bz: g.bz, high: w.full }, HALF, this.standing(h.holes, this.long(g)), h.blocks);
-    if (w.high) this.rubble(t, h, g, x, y, z);
+    if (w.high) {
+      const from = h.masonry.find((p) => !p.coping)?.soup.col ?? [0.6, 0.58, 0.54, 0.6], tone = [0, 1, 2].map((k) => from[k] * 0.55 + 0.16);
+      h.rubble.push(...rubble(t, { x, y, z, dx: g.dx, dz: g.dz, half: g.half, high: g.high, tone }, this.town.masonry, this.world, this.broken, this.debris, this.phone));
+    }
     this.dust(x, y + w.high * 0.5, z, g.half);
   }
 
@@ -146,25 +150,5 @@ export class Walls {
       if (Math.abs(x * dz - z * dx) < behind + 0.2 && Math.abs(s - g.at) < g.half) list[i + 5] *= 0.35;
     });
     this.town.field.refresh();
-  }
-
-  /** Lumps of the wall on the ground behind the hole; a few fly. */
-  private rubble(t: { key: string; group: THREE.Group }, h: Hurt, g: Gap, x: number, y: number, z: number) {
-    const from = h.masonry.find((p) => !p.coping)?.soup.col ?? [0.6, 0.58, 0.54, 0.6], tone = [0, 1, 2].map((k) => from[k] * 0.55 + 0.16), R = Math.random, l = this.long(g), dx = (g.bx - g.ax) / l, dz = (g.bz - g.az) / l, all: Piece[] = [], material = this.town.masonry;
-    const spot = () => [(R() - 0.5) * 2.1 * g.half, 0.25 + R() ** 1.6 * (0.8 + g.high)];
-    for (let i = 0, n = Math.round(g.high * (this.phone ? 9 : 24)) + 4; i < n; i++) {
-      const size = 0.07 + R() ** 2 * 0.24, [s, far] = spot(), px = x + dx * s + g.dx * far, pz = z + dz * s + g.dz * far, py = this.world.ground(px, y + 1, pz, 3);
-      if (py === null) continue;
-      const shade = 0.8 + R() * 0.4, p = lump(size, R() * 1000, [...tone.map((c) => c * shade), 0.6]);
-      for (let k = 0; k < p.pos.length; k += 3) { p.pos[k] += px; p.pos[k + 1] += py + size * 0.3; p.pos[k + 2] += pz; }
-      all.push({ soup: p, material, shadow: true });
-    }
-    h.rubble.push(...all); this.broken.add(t.key, t.group, all);
-    for (let i = 0; i < (this.phone ? 3 : 6); i++) {
-      const size = 0.14 + R() * 0.16, [s] = spot(), mesh = new THREE.Mesh(shape([lump(size, R() * 1000, [...tone, 0.6])]), material);
-      mesh.castShadow = mesh.receiveShadow = true; mesh.position.set(x + dx * s + g.dx * 0.3, y + 0.25 + R() * g.high * 0.7, z + dz * s + g.dz * 0.3); mesh.userData.own = true;
-      const v = 2 + R() * 4;
-      this.debris.add(mesh, new THREE.Vector3(size, size * 0.8, size), new THREE.Vector3(), 9, new THREE.Vector3(g.dx * v + (R() - 0.5) * 2, 1 + R() * 2, g.dz * v + (R() - 0.5) * 2), new THREE.Vector3(R() * 8, R() * 4, R() * 8));
-    }
   }
 }

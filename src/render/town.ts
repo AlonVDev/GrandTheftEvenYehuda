@@ -32,6 +32,8 @@ const MIRRORED = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'plast
 const SHEETED = new Set<Surface>(['glass', 'shop', 'shutter', 'plaster', 'stone']);
 const ON_WALLS = /^(kit_|door_|ac_unit)/, FENCES = /^ey_fen3_/, FLOOR = /^(manhole|drain)/;
 /** Kinds that stand in rows are drawn by kind; everything else together in one call. */
+/** Metres of wire that move when a power pole does. */
+const SPAN = 24;
 const ROWS = /^(ey_fen3_|guard_rail|hoop_rail|lamp_|palm_|ey_cypress|bus_stop|solar_heater)/;
 
 /** Seen from higher up, wires are only black scratches over the streets. */
@@ -39,7 +41,7 @@ const WIRES = 90;
 /** Metres from which road cracks and street-name boards are drawn. */
 const CRACKS = 40, NAMES = 60, PLATES = 25;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; x0: number; y0: number }
+interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; things: Float32Array; x0: number; y0: number }
 
 export class Town {
   readonly field: PropField;
@@ -179,7 +181,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, things: t.things, x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -194,10 +196,25 @@ export class Town {
     this.onDrop(key); this.scene.remove(v.group); v.own.forEach((g) => g.dispose()); this.tiles.delete(key); this.field.remove(key); this.loaded.set(v.x0, v.y0, false);
   }
 
+  /** The top of a power pole moved: the wires that hang on it go along, less and less towards the next pole. */
+  sag(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
+    for (const t of this.tiles.values()) {
+      const at = t.wires?.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+      if (!at) continue;
+      const p = at.array; let any = false;
+      for (let i = 0; i < p.length; i += 3) {
+        const d = Math.hypot(p[i] - x, p[i + 2] - z);
+        if (d > SPAN || Math.abs(p[i + 1] - y) > 4) continue;
+        const k = (1 - d / SPAN) ** 2; p[i] += dx * k; p[i + 1] += dy * k; p[i + 2] += dz * k; any = true;
+      }
+      if (any) at.needsUpdate = true;
+    }
+  }
+
   /** Told when a tile is taken down: what was broken in it goes too. */
   onDrop: (key: string) => void = () => {};
   /** The built tiles, for what breaks in them. */
-  *stretches(): Generator<{ key: string; bays: Float32Array; group: THREE.Group; x0: number; y0: number }> { for (const [key, v] of this.tiles) yield { key, bays: v.bays, group: v.group, x0: v.x0, y0: v.y0 }; }
+  *stretches(): Generator<{ key: string; bays: Float32Array; things: Float32Array; group: THREE.Group; x0: number; y0: number }> { for (const [key, v] of this.tiles) yield { key, bays: v.bays, things: v.things, group: v.group, x0: v.x0, y0: v.y0 }; }
   get size() { return this.index.size; }
   group(key: string) { return this.tiles.get(key)?.group ?? null; }
   get masonry() { return this.surfaces.material.plaster; }

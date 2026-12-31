@@ -49,6 +49,8 @@ export class PropField {
     this.waiting.delete(name); this.dirty = true;
   }
 
+  /** The models whose name fits. */
+  names(fits: RegExp): string[] { return [...this.models.keys()].filter((n) => fits.test(n)); }
   has(name: string) { return this.models.has(name); }
   add(tile: string, name: string, list: Float32Array) {
     let lists = this.models.get(name)?.lists ?? this.waiting.get(name);

@@ -11,8 +11,10 @@ import { Boarding } from './boarding.ts';
 import type { Car } from './car.ts';
 import { Crowd } from './crowd.ts';
 import { Debris } from './debris.ts';
+import { Felling } from './felling.ts';
 import type { Garage } from './garage.ts';
 import type { Person } from './person.ts';
+import { Smash } from './smash.ts';
 import { Street } from './street.ts';
 import { Traffic } from './traffic.ts';
 import { Walls } from './walls.ts';
@@ -36,6 +38,8 @@ export class Life {
   traffic: Traffic | null = null;
   readonly street: Street;
   readonly walls: Walls;
+  readonly smash: Smash;
+  readonly felling: Felling;
   private readonly puffs: Puffs;
   private smoked = 0;
   private readonly tmp = new THREE.Vector3();
@@ -45,9 +49,12 @@ export class Life {
     const { scene, physics, world, me, garage } = p;
     this.puffs = new Puffs(scene); this.debris = new Debris(physics, scene); 
     const broken = new Broken(), town = p.town;
-    this.street = new Street(scene, town.field, physics, this.debris, broken, (k) => town.group(k), !p.phone);
-    this.walls = new Walls(town, physics, world, broken, this.debris, p.phone, (x, y, z, wide) => this.puffs.dust(x, y, z, wide));
-    town.onDrop = (k) => { broken.drop(k); this.street.drop(k); this.walls.drop(k); };
+    this.street = new Street(scene, town.field, physics, this.debris, broken, (k) => town.group(k), (...a) => town.sag(...a), !p.phone);
+    const dust = (x: number, y: number, z: number, wide: number) => this.puffs.dust(x, y, z, wide);
+    this.walls = new Walls(town, physics, world, broken, this.debris, p.phone, dust);
+    this.smash = new Smash(town, physics, world, broken, this.debris, p.phone, dust);
+    this.felling = new Felling(town, physics, world, this.debris, broken, scene, dust);
+    town.onDrop = (k) => { broken.drop(k); this.street.drop(k); this.walls.drop(k); this.smash.drop(k); };
     this.crowd = new Crowd(scene, world, p.crowd, p.shadows, p.there, (x, y, z, dx, dz, far) => { this.dir.x = dx; this.dir.z = dz; return physics.ray(this.tmp.set(x, y, z), this.dir, far, me.rigid) !== null; });
     this.boarding = new Boarding(me, world, physics, p.seated, p.free, (who, at, heading, from) => this.crowd.fallen(who, at, heading, from));
     garage.crew = { board: (c) => { c.driver ??= this.crowd.hire(); }, empty: (c) => { if (c.driver) this.crowd.dismiss(c.driver); c.driver = null; } };
@@ -64,14 +71,18 @@ export class Life {
   private know(c: Car) {
     c.onCrash = ({ car, at, lost, other, dir }) => {
       // What stopped it and is no other car gives a little too.
-      if (!other && dir) { this.walls.bump(car, at, lost); this.street.bump(at, -dir.x, -dir.z, lost); }
+      if (!other && dir) {
+        const cost = this.smash.bump(car, at, -dir.x, -dir.z, lost);
+        if (cost !== null) car.ease(dir, lost * (1 - cost));
+        else if (!this.walls.bump(car, at, lost) && !this.street.bump(at, -dir.x, -dir.z, lost)) this.smash.crater(car, at, -dir.x, -dir.z, lost);
+      }
       this.puffs.crash(at, Math.min(1, lost / 14)); this.traffic?.startled(car, lost);
     };
     c.onLoose = (part, car) => { const v = car.velocity; this.debris.add(part, part.userData.size as THREE.Vector3, new THREE.Vector3(), 16, new THREE.Vector3(v.x * 0.6, 2.4, v.z * 0.6), new THREE.Vector3(Math.random() * 5, 2, Math.random() * 5)); };
   }
 
   /** Before each step of the world. */
-  step(dt: number) { for (const c of this.p.garage.live) if (!c.asleep) { this.walls.check(c, dt); this.street.check(c, dt); } }
+  step(dt: number) { for (const c of this.p.garage.live) if (!c.asleep) { this.walls.check(c, dt); this.street.check(c, dt); this.felling.check(c, dt); } }
 
   /** Once a frame, after the cars were put in their places. `riding` is the car the player sits in. */
   update(dt: number, at: THREE.Vector3, look: THREE.Vector3, riding: Car | null) {
