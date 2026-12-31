@@ -10,8 +10,8 @@ import type { FarRequest, HomeRequest, TileRequest } from './worker.ts';
 const SLACK = 60;
 /** Seconds before a tile that could not be fetched is asked for again, and how often that happens before a start without a town is given up. */
 const AGAIN = 2, TRIES = 4;
-/** Seconds the rooms of a house may take; they are ready within one, also on a phone. */
-const PATIENCE = 4;
+/** Seconds the rooms of a house may take; they are ready within one, but a new worker has to start first. */
+const PATIENCE = 10;
 
 export class Tiles {
   private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -27,8 +27,9 @@ export class Tiles {
   /** Gives back the work of putting the tile into the game, in parts. */
   onTile: (t: BuiltTile) => (() => void)[] = () => [];
   onDrop: (key: string) => void = () => {};
-  /** Rooms have a worker of their own from the first house on: behind the squares of the map somebody would wait at a shut door. */
-  private rooms: Worker | null = null;
+  /** Rooms have a worker of their own: behind the squares of the map somebody would wait at a shut door. It starts with the game,
+   *  so that the first door doesn't wait for it. */
+  private rooms: Worker | null = this.decorator();
   private readonly insides = new Map<number, (b: BuiltHome | null) => void>();
   private onFar: (f: BuiltFar) => void = () => {};
   /** Loading before the start failed for good. Later failures are only tried again. */
@@ -55,10 +56,10 @@ export class Tiles {
 
   /** The rooms of a house; null when they could not be made. */
   inside(home: Home, fine: boolean): Promise<BuiltHome | null> {
-    this.rooms ??= this.decorator();
-    this.rooms.postMessage({ home, fine } satisfies HomeRequest);
+    const w = (this.rooms ??= this.decorator());
+    w.postMessage({ home, fine } satisfies HomeRequest);
     // A worker can fail to start, or never answer at all: the next house gets a new one, so that no door stays shut for good.
-    const late = setTimeout(() => this.dismiss(), PATIENCE * 1000);
+    const late = setTimeout(() => { if (this.rooms === w) this.dismiss(); }, PATIENCE * 1000);
     return new Promise((done) => { this.insides.set(home.id, (b) => { clearTimeout(late); done(b); }); });
   }
   private decorator(): Worker {

@@ -166,12 +166,13 @@ const inset = (ring: XY[], by: number): XY[] => ring.map((p, i) => {
 });
 
 /** Builds the roof of a house whose ring runs counter-clockwise; `plain` leaves out parapets and boards for the distant copy. Returns spots for a water heater: x, y, z. */
-export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' | 'wings' | 'pits'>, ring: XY[], z: number, wall: RGB, surface: 'plaster' | 'stone', plain = false): V3[] {
+export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' | 'wings' | 'pits' | 'annex' | 'joined'>, ring: XY[], z: number, wall: RGB, surface: 'plaster' | 'stone', plain = false): V3[] {
   const color = rgb(b.roofColor), n = ring.length, spots: V3[] = [];
   const cx = ring.reduce((s, p) => s + p[0], 0) / n, cy = ring.reduce((s, p) => s + p[1], 0) / n;
   if (b.roof === 5 && b.wings) {
     const wings = b.wings.map(wing), pits = (b.pits ?? []).map(wing);
-    cap(m, 'paint', ring, z + 0.02, rgb('#b9b4a8'));
+    // A wing whose room one looks up in, right to the roof, has no ceiling here.
+    if (!(b.annex && b.joined)) cap(m, 'paint', ring, z + 0.02, rgb('#b9b4a8'));
     for (const r of wings) wingRoof(m, r, z, color, wall, pits, plain);
     for (const f of pits) spots.push([f.x, f.y, pit(m, f, wings, z, rgb('#bdb7ab'), wall)]);
     for (let i = 0; i < n && !plain; i++) {

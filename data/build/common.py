@@ -23,12 +23,21 @@ def path(p):
     return os.path.join(ROOT, p)
 
 
+def once(pairs):
+    """Two sessions can give the same number to two things: the second would replace the first without a word."""
+    out = dict(pairs)
+    if len(out) < len(pairs):
+        keys = [k for k, _ in pairs]
+        sys.exit(f"FAIL written twice in one file: {sorted({k for k in keys if keys.count(k) > 1})[:5]}")
+    return out
+
+
 def read(p):
     full = path(p)
     if not os.path.exists(full):
         sys.exit(f"FAIL missing input: {p}")
     with open(full, encoding="utf-8") as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=once if p.startswith("data/fixes/") else None)
 
 
 def write(p, data):

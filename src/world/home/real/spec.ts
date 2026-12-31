@@ -41,7 +41,7 @@ export function realPlan(h: Home, r: Real): Plan {
   const at = (u: number, v: number): XY => [r.along * (u - r.door[0]), r.inward * (v - r.door[1])], storey = (h.top - h.base) / h.floors, names = [...new Set(r.rooms.map((q) => q[2]))];
   const rect = (u0: number, v0: number, u1: number, v1: number) => { const a = at(u0, v0), b = at(u1, v1); return { u0: Math.min(a[0], b[0]), v0: Math.min(a[1], b[1]), u1: Math.max(a[0], b[0]), v1: Math.max(a[1], b[1]) }; };
   const inside = (u: number, v: number) => within(ring, u, v), area = (q: ReturnType<typeof rect>) => { let n = 0; const du = (q.u1 - q.u0) / 20, dv = (q.v1 - q.v0) / 20; for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) if (inside(q.u0 + (i + 0.5) * du, q.v0 + (j + 0.5) * dv)) n++; return n * du * dv; };
-  const rooms: Room[] = r.rooms.map(([k, use, zone, u0, v0, u1, v1, more]) => { const q = rect(u0, v0, u1, v1); return { k, ...q, use, area: area(q), zone: names.indexOf(zone), open: false, ...more, ...(more?.vault && { vault: { pitch: more.vault.pitch, at: at(0, more.vault.at)[1] } }) }; });
+  const rooms: Room[] = r.rooms.map(([k, use, zone, u0, v0, u1, v1, more]) => { const q = rect(u0, v0, u1, v1); return { k, ...q, use, area: area(q), zone: names.indexOf(zone), open: false, ...(r.style.walls && { wall: r.style.walls[0] }), ...more, ...(more?.vault && { vault: { pitch: more.vault.pitch, at: at(0, more.vault.at)[1] } }) }; });
   const find = (k: number, u: number, v: number) => rooms.findIndex((q) => q.k === k && u >= q.u0 - 1e-6 && u <= q.u1 + 1e-6 && v >= q.v0 - 1e-6 && v <= q.v1 + 1e-6);
 
   // A wall wherever two different places meet.

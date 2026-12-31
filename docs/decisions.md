@@ -34,7 +34,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite (Alon, 2026-12-26,
   with the plan).
 - White City is copied only at v191, commit 491586d, its last update, and GEY only at acd86b3
-  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 4 (building 2799, White City v194) and HaHadarim 78 (1220 and its wing 210483, v165) have
+  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 4 (building 2799, White City v194) and HaHadarim 78 (1220 and its wing 211220, v165) have
   their doors, windows and rooms from there, within the aerial's outline. v193 had taken the corner house, 2796, for number 4 (Amit, 2026-12-31).
 - White City's tone curve is used on every device, with less brightening of shade and less added
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
