@@ -7,7 +7,7 @@ import { INDOOR, LIGHT } from './light.ts';
 import { roomLight } from './lit.ts';
 import { looks } from './looks.ts';
 
-const LOOK = { day: 2.15, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8', sun: 0.42, glow: 2.6, /** The patch of sun on the floor as a lamp, and dust in its beams. */ bounce: 0.22, dust: 0.075 };
+const LOOK = { day: 2.2, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8', sun: 0.42, glow: 2.6, /** The patch of sun on the floor as a lamp, and dust in its beams. */ bounce: 0.22, dust: 0.075 };
 
 const VERTEX = /* glsl */ `
 attribute vec4 aCol, aLight; attribute vec3 aMap; varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
@@ -21,7 +21,7 @@ float seen(vec3 at, vec3 n, vec3 d, float far, float wide){
   float cell = uFrom.w, open1 = 1.;
   if(uCubes.x > 0.){
     vec3 a = at+n*cell*1.7, w = vec3(a.x-uFrame.x,-a.z-uFrame.y,a.y), p = vec3(w.x*uFrame.z+w.y*uFrame.w,w.y*uFrame.z-w.x*uFrame.w,w.z)-uFrom.xyz, e = vec3(d.x*uFrame.z-d.z*uFrame.w,-d.z*uFrame.z-d.x*uFrame.w,d.y);
-    float t = cell*(.8+.7*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
+    float t = cell*(1.+.16*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
     for(int i = 0; i < 16; i++){ if(t > far-.15 || open1 < .03) break; float r = max(t*wide*2.,cell), l = log2(r/cell); open1 *= 1.-min(1.,textureLod(tBlocks,(p+e*t)/uCubes,l).r*(1.15+l*1.1)); t += r*.95; }
   }
   if(uBody.w > 0.){
@@ -40,6 +40,8 @@ const HIDDEN = /* glsl */ `  {
     if(uOn > .01) for(int i = 0; i < uBulbs; i++){ if(abs(uBulb[i].w-vLight.z*255.) > .5) continue; vec3 to = uBulb[i].xyz-vAt; float d2 = dot(to,to)+.15, d1 = sqrt(d2), part = 1.5*max(0.,dot(to,flat_)/d1*.9+.1)/(d2+1.); if(part > .02) lamp -= part*(1.-seen(vAt,flat_,normalize(to),d1,.09)); }
     // Some light always finds its way round.
     vec3 had = uDay*d0+uLamp*(l0*uOn); light *= (uDay*max(day,d0*.3)+uLamp*(max(lamp,l0*.3)*uOn))/max(had,vec3(1e-4));
+    // Light that has bounced around comes from all sides: less of it reaches under a table and behind a sofa.
+    light *= .42+.58*seen(vAt,flat_,flat_,1.1,.5)*(.55+.45*seen(vAt,flat_,normalize(flat_+vec3(.8,.35,.5)),1.,.4));
   }
 `;
 const DEEPEST = [LOOKS.indexOf('cladding'), LOOKS.indexOf('slats')];
