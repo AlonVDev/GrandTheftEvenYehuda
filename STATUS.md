@@ -30,11 +30,11 @@ Updated 2026-12-31.
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
 - Next: the gaps below, then the other menus.
-- To look at by eye: 52 houses whose GovMap correction is over 4 m or lands on a road
+- To look at by eye: 53 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
-- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). 6,235 photos
-  are done, about 1,140 saved ones are still to do: 1,254 house outlines redrawn, 382 false houses removed (pools, lawns, shade sails, parked
-  things) and 526 added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
+- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). All 7,444
+  saved photos are done: 1,290 house outlines redrawn, 396 false houses removed (pools, lawns, shade sails, parked
+  things) and 781 houses and sheds added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
   junctions, roundabouts, car parks and medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The
   Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 3,105
   houses and went through every redrawn or added one again. New photos arrive daily until early January.
