@@ -52,6 +52,18 @@ test('nothing solid stands in the front door', () => {
   }
 });
 
+test('furniture is there as cubes for its shadows, and leaves the lamps free', () => {
+  for (const h of homes.filter((_, i) => i % 300 === 7)) {
+    const b = buildHome(h, false, true), k = b.blocks!, [nu, nv, nz] = k.size, full = k.data.reduce((n, v) => n + (v ? 1 : 0), 0) / k.data.length;
+    assert.ok(k.data.length === nu * nv * nz && k.data.length < 1_800_000 && full > 0.003 && full < 0.3, `${h.id}: ${full}`);
+    for (let i = 0; i < b.bulbs.length; i += 5) {
+      const x = b.bulbs[i] - k.frame[0], y = -b.bulbs[i + 2] - k.frame[1], at = [x * k.frame[2] + y * k.frame[3], y * k.frame[2] - x * k.frame[3], b.bulbs[i + 1]].map((v, a) => Math.floor((v - k.from[a]) / k.cell));
+      assert.equal(k.data[(at[2] * nv + at[1]) * nu + at[0]], 0, `${h.id}: something hangs in lamp ${i / 5}`);
+    }
+  }
+  assert.equal(buildHome(homes[0], false).blocks, null);
+});
+
 test('what one storey shows is one stretch of the triangles', () => {
   for (const h of homes.slice(0, 40)) { const b = buildHome(h, false); assert.equal(b.storeys.at(-1), b.inside.idx.length); b.storeys.forEach((n, i) => assert.ok(n >= (b.storeys[i - 1] ?? 0) && n % 3 === 0, `${h.id}: storey ${i}`)); }
 });

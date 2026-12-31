@@ -7,13 +7,13 @@ import type { Home } from './home/plan.ts';
 
 export interface TileRequest { key: string; url: string; treeKinds: string[]; far?: undefined; home?: undefined }
 export interface FarRequest { far: { index: WorldIndex; block: number; land: number }; url: string; home?: undefined }
-/** The inside of one house; `fine` for devices that can draw it in full. */
-export interface HomeRequest { home: Home; fine: boolean }
+/** The inside of one house; `fine` for devices that can draw it in full, `shades` for those that draw the shadows of furniture. */
+export interface HomeRequest { home: Home; fine: boolean; shades: boolean }
 
 self.onmessage = async (e: MessageEvent<TileRequest | FarRequest | HomeRequest>) => {
   const q = e.data;
   if (q.home) {
-    try { const inside = buildHome(q.home, q.fine); self.postMessage({ inside }, { transfer: homeTransfers(inside) }); } catch (err) { self.postMessage({ closed: q.home.id, error: String(err) }); }
+    try { const inside = buildHome(q.home, q.fine, q.shades); self.postMessage({ inside }, { transfer: homeTransfers(inside) }); } catch (err) { self.postMessage({ closed: q.home.id, error: String(err) }); }
     return;
   }
   const key = q.far ? '' : q.key;

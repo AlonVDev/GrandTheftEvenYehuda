@@ -55,9 +55,9 @@ export class Tiles {
   }
 
   /** The rooms of a house; null when they could not be made. */
-  inside(home: Home, fine: boolean): Promise<BuiltHome | null> {
+  inside(home: Home, fine: boolean, shades: boolean): Promise<BuiltHome | null> {
     const w = (this.rooms ??= this.decorator());
-    w.postMessage({ home, fine } satisfies HomeRequest);
+    w.postMessage({ home, fine, shades } satisfies HomeRequest);
     // A worker can fail to start, or never answer at all: the next house gets a new one, so that no door stays shut for good.
     const late = setTimeout(() => { if (this.rooms === w) this.dismiss(); }, PATIENCE * 1000);
     return new Promise((done) => { this.insides.set(home.id, (b) => { clearTimeout(late); done(b); }); });

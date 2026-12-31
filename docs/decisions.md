@@ -43,7 +43,9 @@ One line each. Replace a line when it changes; git keeps the history.
 - The edge of a shadow widens with the distance to what throws it, more than under a clear sky, and sunlit ground throws light back at walls; the sky is a fifth
   darker and the sun stronger, so that shade stands out (Amit asked for softer light and more shadows, 2026-12-31). Simple phones keep one kind of edge.
 - Joints, plaster and boards have a real depth close by (src/render/depth.ts), not on simple phones. The grain of the plaster is a guess (session, 2026-12-31).
-- All lamps are drawn from above into one small picture that every material reads (src/render/lamps.ts), so any number costs the same; they throw no shadows (session, 2026-12-28).
+- All lamps are drawn from above into one small picture that every material reads (src/render/lamps.ts), so any number costs the same (session, 2026-12-28).
+- Two lamps also throw shadows: the nearest street lamp, and the headlights close by or else the second lamp (src/render/lampshade.ts). At night they take turns with the
+  moon's shadows, so a night frame draws one map like a day frame. Further lamps throw none. Indoors the shader looks through the furniture as 10 cm cubes (src/world/home/blocks.ts) (Amit, 2026-12-31).
 - Cars never stop working: damage shows and smokes, but every car keeps driving, and none tips over (Amit, 2026-12-28).
 - Every door, bonnet, boot, fuel flap and glovebox opens with E (X on a gamepad). N is first person, at the wheel and on
   foot, with your own body in view (Amit, 2026-12-28).
