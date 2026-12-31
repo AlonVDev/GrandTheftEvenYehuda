@@ -28,7 +28,7 @@ export class Lamps {
   private readonly spot: THREE.BufferAttribute;
   private readonly tone: THREE.BufferAttribute;
   /** Street lamps near the player: x, y, z of each bulb. */
-  private readonly bulbs: number[] = [];
+  readonly bulbs: number[] = [];
   private near = 0;
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
   private wait = 0;

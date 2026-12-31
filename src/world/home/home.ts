@@ -1,4 +1,5 @@
 // Builds the inside of one house: plan, bare rooms, light and furniture. Runs in the worker, or in a test.
+import { type Blocks, blocks } from './blocks.ts';
 import { furnish, type Shadow } from './furnish.ts';
 import { RoomLight } from './light.ts';
 import { Maker } from './maker.ts';
@@ -22,11 +23,15 @@ export interface BuiltHome {
   solid: { pos: Float32Array; idx: Uint32Array };
   /** Windows the sun can shine through, 9 numbers each: middle x, y, z, direction into the room x, z, half width, half height, zone, storey. */
   suns: Float32Array;
+  /** Lamps under the ceilings, 5 numbers each: x, y, z, zone, storey. */
+  bulbs: Float32Array;
+  /** Furniture as cubes, for its shadows; not on simple phones. */
+  blocks: Blocks | null;
   /** The way in, for tests: a point in each room that can be reached. */
   rooms: { use: string; x: number; y: number; z: number; area: number }[];
 }
 
-export function buildHome(h: Home, fine: boolean): BuiltHome {
+export function buildHome(h: Home, fine: boolean, shades = fine): BuiltHome {
   const real = REAL[h.id], p = real ? realPlan(h, real) : plan(h), st = real ? { ...styleOf(h.seed), ...real.style } : styleOf(h.seed), high = p.storey - HOME.slab, lamps: { room: number; u: number; v: number; z: number; kind: number }[] = [];
   p.rooms.forEach((r, i) => {
     if (r.k >= p.floors || r.use === 'void' || (r.use === 'stairs' && r.k < p.floors - 1)) return;
@@ -38,7 +43,10 @@ export function buildHome(h: Home, fine: boolean): BuiltHome {
   shell(p, st, paint, body, fine, real ? undefined : clad(p, st, h.seed));
   paint.loose = true;
   const kit = { st, cloth: st.accent, second: st.accent, leg: S('#2a2b2d', undefined, 0.2), rnd: () => 0.5 };
+  paint.throwing = shades;
   if (real) dress(p, real, q, kit, body, shadows); else furnish(p, h.seed, st, q, body, shadows);
+  paint.throwing = false;
+  const bulbs = lamps.flatMap((l) => { const r = p.rooms[l.room], [x, y, z] = body.at([l.u, l.v, l.z]); return [x, z, -y, r.zone % 255, r.k]; });
   for (const l of lamps) { paint.room = l.room; q.stand({ u: l.u, v: l.v, nu: 0, nv: 1 }, p.rooms[l.room].k * p.storey); ceilingLamp(q, kit, high, l.kind); }
   const suns: number[] = [], soft: number[] = [];
   for (const f of p.faces) if (f.outer && f.k < p.floors) for (const o of f.holes) if (o.kind === 'window' && o.shut < 0.9) {
@@ -47,9 +55,9 @@ export function buildHome(h: Home, fine: boolean): BuiltHome {
   }
   for (const [u, v, hu, hv, du, dv, z] of shadows) { const c = ([[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const); for (const [a, b] of c) { const [x, y, zz] = body.at([u + du * hu * a - dv * hv * b, v + dv * hu * a + du * hv * b, z + 0.016]); soft.push(x, zz, -y, a, b); } }
   return {
-    id: h.id, inside: paint.pack(), storeys: paint.storeys, base: h.base, storey: p.storey, shadows: new Float32Array(soft), solid: body.solid.pack(), suns: new Float32Array(suns),
+    id: h.id, inside: paint.pack(), storeys: paint.storeys, base: h.base, storey: p.storey, shadows: new Float32Array(soft), solid: body.solid.pack(), suns: new Float32Array(suns), bulbs: new Float32Array(bulbs), blocks: shades ? blocks(p, h.base, paint.corners, paint.casts) : null,
     rooms: p.rooms.filter((r) => r.k < p.floors && r.use !== 'void').map((r) => { const [x, y, z] = body.at([(r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, r.k * p.storey]); return { use: r.use, x, y, z, area: r.area }; }),
   };
 }
 const inRoom = (p: Plan, u: number, v: number) => within(p.ring, u, v);
-export const homeTransfers = (b: BuiltHome): ArrayBuffer[] => [b.shadows, b.solid.pos, b.solid.idx, b.suns, ...Object.values(b.inside)].map((a) => a.buffer as ArrayBuffer);
+export const homeTransfers = (b: BuiltHome): ArrayBuffer[] => [b.shadows, b.solid.pos, b.solid.idx, b.suns, b.bulbs, ...(b.blocks ? [b.blocks.data] : []), ...Object.values(b.inside)].map((a) => a.buffer as ArrayBuffer);

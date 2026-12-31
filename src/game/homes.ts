@@ -61,7 +61,7 @@ export class Homes {
     if (!v.view.group.visible) { LIT.uHouseSize.value.x = 0; return; }
     LIT.uHouse.value.copy(v.house); LIT.uHouseSize.value.copy(v.size);
     if ((this.looked -= dt) < 0) { this.looked = 1; this.sunny(v); }
-    this.rooms.update(v.view, eye);
+    this.rooms.update(v.view, eye, inside ? at : null);
   }
 
   /** Nobody shuts a door on himself. */

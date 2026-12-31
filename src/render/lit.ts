@@ -11,6 +11,9 @@ export const LIT = {
   uLampAt: { value: new THREE.Vector4(0, 0, 0.01, 0) },
   uLampY: { value: 0 },
   uLampColor: { value: new THREE.Color('#ffbe5e') },
+  /** The two lamps with a shadow map (lampshade.ts): where they are and how far their shadows are faded in; for a headlamp the way it shines, then its power and height as in lamps.ts. */
+  uCast: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+  uCastWay: { value: [new THREE.Vector4(0, 0, 1, 5.8), new THREE.Vector4(0, 0, 1, 5.8)] },
   /** Clouds in front of the sun, seen from above, and the place of that picture; last, how much of the sun a cloud takes. */
   tShade: { value: empty() },
   uShadeAt: { value: new THREE.Vector4(0, 0, 0.001, 0) },
@@ -25,14 +28,22 @@ export const LIT = {
   uHouseSize: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
+/** The lamps of the house that stands open, for whoever is in it; the place is that of uHouse. */
+const ROOM = { uRoom: { value: new THREE.Color(0, 0, 0) }, uRoomAt: { value: LIT.uHouse.value }, uRoomSize: { value: LIT.uHouseSize.value } };
+export const roomLight = ROOM.uRoom.value;
+
 /** Materials whose shape moves by itself, with what throws their shadow. */
 export const MOVING = new WeakMap<THREE.Material, THREE.Material>();
 
 /** Gives a shader the shared values. Every lit material needs them; one with an onBeforeCompile of its own calls this in it. */
-export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT); }
+export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT, ROOM); }
 
 export const LIT_HEAD = /* glsl */ `
-uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce;
+uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize; uniform vec3 uRoom;
+/** 1 in the rooms of the house that stands open, 0 outside. */
+float inRoom(vec3 w){ vec2 d = w.xz-uRoomAt.xy, q = abs(vec2(dot(d,uRoomAt.zw),dot(d,vec2(-uRoomAt.w,uRoomAt.z)))); return uRoomSize.x > 0. && q.x < uRoomSize.x-.4 && q.y < uRoomSize.y-.4 && w.y > uRoomSize.z-.1 && w.y < uRoomSize.w ? 1. : 0.; }
+/** The light of one of the two lamps with a shadow at a place: the same sum as in the picture of the lamps. */
+float lampAt(int i, vec3 at){ vec2 to = uCast[i].xz-at.xz; vec4 w = uCastWay[i]; bool head = w.x != 0. || w.y != 0.; float r = length(to), R = head ? 34. : 24., k = max(0.,1.-r*r/(R*R)), l = w.z*k*k/(w.w*w.w+r*r); return head ? l*smoothstep(.80,.97,dot(-to/max(r,.01),w.xy))*smoothstep(.2,2.5,r) : l; }
 /** How much of the sun reaches the bottom of a joint or a dent; surfaces with a depth of their own set it. */
 float carved = 1.;
 /** World place of a point in the frame of the camera. */
@@ -44,6 +55,7 @@ float cloudShade(vec3 w){ return 1.-uShadeAt.w*texture2D(tShade,(w.xz-uShadeAt.x
 export const BOUNCE_LIGHT = /* glsl */ `
 #if defined( RE_IndirectDiffuse )
 irradiance += uBounce*(.5-.5*(vec4(geometryNormal,0.)*viewMatrix).y)*mix(.35,1.,sunny);
+if(uRoom.r > 0.) irradiance += uRoom*inRoom(worldOf(geometryPosition))*(.75+.25*(vec4(geometryNormal,0.)*viewMatrix).y);
 #endif
 `;
 
@@ -58,6 +70,12 @@ if(uLampAt.w > 0.){
       vec3 d = vec3(L.g,L.a-(at.y-uLampY)*L.r,L.b)/L.r; float far = length(d); d /= max(far,.01);
       // Lamps shine down: what is above them stays dark.
       IncidentLight lamp; lamp.visible = true; lamp.color = uLampColor*(L.r*uLampAt.w*smoothstep(-.02,.3,d.y)*(1.-smoothstep(.42,.5,rim)));
+#if defined( USE_SHADOWMAP ) && NUM_SPOT_LIGHT_SHADOWS == 2
+      if(receiveShadow){ float gone = 0., l0 = uCast[0].w > 0. && vSpotLightCoord[0].w > .3 ? lampAt(0,at) : 0., l1 = uCast[1].w > 0. && vSpotLightCoord[1].w > .3 ? lampAt(1,at) : 0.; SpotLightShadow z = spotLightShadows[0];
+        if(l0 > 0.) gone += l0*uCast[0].w*(1.-getShadow(spotShadowMap[0],z.shadowMapSize,1.,z.shadowBias,z.shadowRadius,vSpotLightCoord[0]));
+        if(l1 > 0.) gone += l1*uCast[1].w*(1.-getShadow(spotShadowMap[1],z.shadowMapSize,1.,z.shadowBias,z.shadowRadius,vSpotLightCoord[1]));
+        lamp.color *= 1.-clamp(gone/L.r,0.,1.); }
+#endif
       lamp.direction = (viewMatrix*vec4(d,0.)).xyz;
       RE_Direct( lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     }

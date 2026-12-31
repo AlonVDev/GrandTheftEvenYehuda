@@ -21,6 +21,9 @@ export class Paint {
   room = 0;
   /** What is drawn now stands in one room and can't be seen from another storey: furniture, but not that of halls, which the stairs look into. */
   loose = false;
+  /** What is drawn now stands in the way of the light; its triangles are kept in `casts`. */
+  throwing = false;
+  readonly casts: number[] = [];
   private readonly l: [number, number] = [0, 0];
   private readonly p: Plan;
   private readonly base: number;
@@ -45,7 +48,7 @@ export class Paint {
   }
   tri(a: number, b: number, c: number) {
     const r = this.loose ? this.p.rooms[this.room] : undefined, part = !r || r.use === 'hall' || r.use === 'stairs' ? 1 : r.k ? r.k + 1 : 0;
-    (this.idx[part] ??= []).push(a, b, c);
+    (this.idx[part] ??= []).push(a, b, c); if (this.throwing) this.casts.push(a, b, c);
   }
   /** Where the furniture of each storey ends in the list of corners: ground floor, then what is always seen, then the storeys above. So what one storey shows is always one stretch. */
   get storeys(): number[] { let n = 0; return Array.from(this.idx, (l) => (n += l?.length ?? 0)); }
@@ -59,5 +62,7 @@ export class Paint {
     for (let i = 1; i < at.length - 1; i++) this.tri(at[0], at[i], at[i + 1]);
   }
 
+  /** The corners so far, frame of Three.js. */
+  get corners(): readonly number[] { return this.pos; }
   pack(): Soaked { return { pos: new Float32Array(this.pos), nrm: new Int8Array(this.nrm), col: new Uint8Array(this.col), map: new Float32Array(this.map), light: new Uint8Array(this.glow), idx: new Uint32Array(Array.from(this.idx, (l) => l ?? []).flat()) }; }
 }

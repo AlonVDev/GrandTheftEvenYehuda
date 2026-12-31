@@ -76,6 +76,8 @@ const SHADE = { wide: 1600, points: 160, every: 0.25 };
 
 // Two shadow maps for one sun: a sharp one round the camera and a still one of the wider surroundings, blended at the sharp one's edge.
 const SUN_LOOP = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
+/** Spot lights only carry the shadows of lamps: the lamps themselves shine through their picture. */
+const SPOT_LOOP = /#if \( NUM_SPOT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
 const NEAR = { from: 1, to: 320 }, FAR = { from: 1, to: 900 };
 /** Metres that the edge of a shadow is wide for each metre to what throws it: a branch overhead is blurred, a shoe on the ground sharp. Wider than under a clear sky, as in thin haze. */
 const SPREAD = 0.028;
@@ -97,7 +99,7 @@ export function patchLights(q: Quality) {
   THREE.ShaderChunk.lights_pars_begin = LIT_HEAD + THREE.ShaderChunk.lights_pars_begin;
   if (soft) THREE.ShaderChunk.shadowmap_pars_fragment += `\n#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF )\n${softShadow(q.tier === 'desktop' ? 4 : 2, q.tier === 'desktop' ? 12 : 7)}\n#endif\n`;
   const near = soft ? `softShadow(directionalShadowMap[0], nearAt, d1.shadowBias, ${map(q.shadow.radius, NEAR)})` : 'getShadow(directionalShadowMap[0], d1.shadowMapSize, d1.shadowIntensity, d1.shadowBias, d1.shadowRadius, nearAt)';
-  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(SUN_LOOP, (loop) => `
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(SPOT_LOOP, '').replace(SUN_LOOP, (loop) => `
 float sunny = 1.;
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Direct )
   getDirectionalLightInfo( directionalLights[0], directLight );
