@@ -1,20 +1,26 @@
-"""The Hadassim school campus along the way Amit filmed: its ground, paving, furniture, plants and the look of its buildings, all from data/facts/hadassim.json."""
+"""The places Amit filmed on foot, the Hadassim school and the entrance of the mall: ground, paving, furniture, plants and the look of the buildings, all from PLACES."""
 import math
 
+import frontparts
 import numpy as np
 from common import Cells, pieces, poly, read, union
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, MultiPoint, Point, Polygon
 from yardparts import PARTS, Kit
 
-FACTS = "data/facts/hadassim.json"
+PLACES = ["data/facts/hadassim.json", "data/facts/mall.json"]
 FLOOR = 0.055
 TALL = 3      # metres: windows higher than this belong to the upper floor
 BAR = 0.02
 
 
+def facts(key):
+    """One list of the facts of every place, joined."""
+    return [q for p in PLACES for q in read(p).get(key, [])]
+
+
 def reshape(cm, x0, y0, step):
     """Corrects the ground grid, in centimetres: a rise, or a level that slopes from west to east, each fading out round its area."""
-    for q in read(FACTS)["ground"]:
+    for q in facts("ground"):
         area, keep = poly([q["area"]]), poly([q["keep"]]) if "keep" in q else Polygon()
         ax, ay, bx, by = area.buffer(q["fade"]).bounds
         for j in range(math.ceil((ay - y0) / step), int((by - y0) / step) + 1):
@@ -42,8 +48,8 @@ def series(rows):
 
 def houses(out):
     """Walls, windows, heights and roofs corrected from the video, inside the outlines of the aerial."""
-    facts, by = read(FACTS)["houses"], {b["id"]: b for b in out}
-    for f in facts:
+    by = {b["id"]: b for b in out}
+    for f in facts("houses"):
         b = by.get(f["id"])
         if b is None:  # a part of a building that stands lower than the rest
             b = {**by[f["of"]], "id": f["id"], "annex": True, "openings": []}
@@ -89,10 +95,10 @@ def trim(kit, f, b):
 
 class Campus:
     def __init__(self, T, buildings):
-        self.facts, self.T = read(FACTS), T
-        self.turn = math.radians(self.facts["turn"])
-        self.area = Cells(poly([self.facts["area"]]))
-        self.strips = [(poly([q["ring"]]), q["x"]) for q in self.facts["level"]]
+        self.T, self.facts = T, {k: facts(k) for k in ("level", "floors", "covers", "houses", "parts", "palms", "manholes", "trees", "plants", "beds", "cut")}
+        self.turns = [(poly([q["area"]]), math.radians(q["turn"])) for q in map(read, PLACES)]
+        self.area = Cells(union([p for p, _ in self.turns]))
+        self.strips = [(poly([q["ring"]]), q) for q in self.facts["level"]]
         bodies, taken = union([poly([b["ring"]]) for b in buildings if self.area.shape.intersects(poly([b["ring"]]))]), []
         self.floors = {}
         for q in reversed(self.facts["floors"]):  # what is written later lies on top
@@ -108,15 +114,17 @@ class Campus:
         self.places = {"palm_trunk": self.facts["palms"], "manhole": self.facts["manholes"]}
         for name, *values in self.facts["parts"]:
             opts = values.pop() if values and isinstance(values[-1], dict) else {}
-            PARTS[name](self.kit, *values, **opts)
+            {**PARTS, **frontparts.PARTS}[name](self.kit, *values, **opts)
         self.trees = [[*q[:2], 0, *q[2:]] for q in self.facts["trees"]]
         self.plants = [[*q[:2], (i * 2.4) % 6.28, *q[2:5], q[5] if len(q) > 5 else 0] for i, q in enumerate([*self.facts["plants"], *self.beds()])]
 
     def over(self, x, y):
-        """How far a surface lies over the ground grid: behind a retaining wall it is level, the grid slopes there."""
-        for p, level in self.strips:
+        """How far a surface lies over the ground grid: behind a retaining wall it is level, the grid slopes there. A strip
+        has the height of the ground at its `x` or `y`, or heights of its own along `along`."""
+        for p, q in self.strips:
             if p.covers(Point(x, y)):
-                return max(0, self.T.at(level, y) - self.T.at(x, y))
+                to = float(np.interp((x, y)[q["along"]], *zip(*q["z"]))) if "z" in q else self.T.at(q.get("x", x), q.get("y", y))
+                return max(0, to - self.T.at(x, y))
         return 0
 
     def lift(self, x, y):
@@ -124,6 +132,10 @@ class Campus:
 
     def ground(self, x, y):
         return self.T.at(x, y) + self.lift(x, y)
+
+    def turn(self, x, y):
+        """Direction the paving is laid in."""
+        return next((a for p, a in self.turns if p.distance(Point(x, y)) < 1), 0)
 
     def beds(self):
         """Plants spread over the flower beds, the same ones in every build."""
@@ -148,3 +160,47 @@ class Campus:
         for c in d["covers"]:
             c["shapes"] = [[list(r.exterior.coords), *(list(h.coords) for h in r.interiors)] for s in c["shapes"] for r in pieces(poly(s).difference(self.area.shape))]
 
+
+    def carve(self, d):
+        """Cuts a corner out of what White City built, along the upright sides of a convex ring; the new corner is in the facts."""
+        for ring in self.facts["cut"]:
+            hole = poly([ring])
+            sides = [(np.array(p), np.array([q[1] - p[1], p[0] - q[0]])) for p, q in zip(hole.exterior.coords, hole.exterior.coords[1:])]
+            if not hole.exterior.is_ccw:
+                sides = [(p, -n) for p, n in sides]
+            away = lambda x, y: not hole.covers(Point(x, y))
+            d["boxes"] = {s: [b for b in v if away(*b[:2])] for s, v in d["boxes"].items()}
+            d["signs"] = [s for s in d["signs"] if away(s["x"], s["y"])]
+            for s in d["shells"]:
+                if not poly([[*map(tuple, (np.array(MultiPoint([p[:2] for p in s["v"]]).buffer(0.01).envelope.exterior.coords)))]]).intersects(hole):
+                    continue
+                v, parts = [], []
+                for surface, color, idx in s["parts"]:
+                    faces = [q for t in np.array(s["v"], float)[np.array(idx).reshape(-1, 3)] for q in outside(t, sides)]
+                    if faces:
+                        parts.append([surface, color, list(range(len(v), len(v) + 3 * len(faces)))])
+                        v += [list(p) for q in faces for p in q]
+                s["v"], s["parts"] = v, parts
+            d["shells"] = [s for s in d["shells"] if s["parts"]]
+
+
+def outside(tri, sides):
+    """The triangles of what is left of one triangle outside a convex ring; a side is a point and its outward normal."""
+    out, rest = [], [np.array(p) for p in tri]
+    for p, n in sides:
+        far = [float((q[:2] - p) @ n) for q in rest]
+        if max(far) <= 1e-6:
+            continue
+        beyond, within = [], []
+        for i, q in enumerate(rest):
+            j = (i + 1) % len(rest)
+            (beyond if far[i] > 0 else within).append(q)
+            if (far[i] > 0) != (far[j] > 0):
+                m = q + (rest[j] - q) * far[i] / (far[i] - far[j])
+                beyond.append(m)
+                within.append(m)
+        out += [(beyond[0], beyond[i], beyond[i + 1]) for i in range(1, len(beyond) - 1)]
+        rest = within
+        if len(rest) < 3:
+            return out
+    return out

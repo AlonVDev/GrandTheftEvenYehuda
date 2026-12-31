@@ -76,6 +76,7 @@ class Built:
         for q in read("data/fixes/built.json")["again"]:
             self.again(src[SOURCES.index(q["source"])], q)
         campus.clear(src[SOURCES.index("campus")])
+        campus.carve(src[SOURCES.index("mall")])
         self.floors(src, keep_out, houses)
         self.all = Cells(union([self.all.shape, campus.floor.shape]))
         for q in read("data/fixes/built.json")["ponds"]:  # step 3 dug it out: the water goes under the banks, which make the shore
