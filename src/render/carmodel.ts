@@ -5,7 +5,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bake } from './assets.ts';
 import { type Dash, handheld, lining, panel } from './dash.ts';
 import { measureRim, type Rim } from '../game/wheelman.ts';
+import type { Tyre } from '../game/wreck.ts';
 import { Dents } from './dent.ts';
+import { type Bit, Bits, bitsOf, type Held } from './carbits.ts';
+import { ARCH, clearWheels, smooth } from './carfit.ts';
+import { CHANNEL, Surfaces } from './carlook.ts';
 import { lit } from './lit.ts';
 
 export interface CarShape {
@@ -18,8 +22,8 @@ export type CarPart = 'boot2' | 'fuel' | 'box' | 'RR' | 'RL' | 'boot' | 'hood' |
 /** What moves most often comes last: only the parts from the first one that is open are drawn on their own. */
 const PARTS: (CarPart | 'steer')[] = ['boot2', 'fuel', 'box', 'RR', 'RL', 'boot', 'hood', 'FR', 'FL', 'steer'], WHOLE = PARTS.length, STEER = PARTS.indexOf('steer');
 /** From White City's files: first triangle point and count of each part of a shape, and where parts turn: place, axis, angle when open. */
-interface Extras extends CarShape { parts?: Record<string, [string, number, number][]>; hinge?: Record<string, number[]>; steerAxis?: [number, number, number]; ownWheel?: boolean }
-interface Piece { g: THREE.BufferGeometry; part: Uint8Array }
+interface Extras extends CarShape { parts?: Record<string, [string, number, number][]>; hinge?: Record<string, number[]>; steerAxis?: [number, number, number]; /** A wheel in the file is only its rim, this large; the tyre is this wide. */ rimR?: number; tireW?: number; ownWheel?: boolean }
+interface Piece { g: THREE.BufferGeometry; part: Uint8Array; bit: Uint8Array }
 interface Joined { mesh: THREE.Mesh; from: number[] }
 
 /** The sizes of a car that is drawn a little smaller or larger than its file. */
@@ -28,9 +32,9 @@ export function grown(s: CarShape, by: number): CarShape {
   return { wheels: { fl: all(s.wheels.fl), fr: all(s.wheels.fr), rl: all(s.wheels.rl), rr: all(s.wheels.rr) }, tireR: s.tireR * by, bb: all(s.bb), eye: all(s.eye), ...(s.steer && { steer: all(s.steer) }) };
 }
 
-/** How bright the day lights are: low enough that the glass still shows. */
-const DAY = 0.3;
-const WHITE = [1, 1, 1], CHANNEL = { day: 3, tail: 5, brake: 6, reverse: 7 };
+const WHITE = [1, 1, 1], WHEELS = ['fl', 'fr', 'rl', 'rr'] as const, ONE = new THREE.Vector3(1, 1, 1), NONE = new THREE.Vector3(1e-4, 1e-4, 1e-4);
+/** The most that motion.steer gets to (drive.ts): drawn as the most that the arches leave room for. */
+const STEERS = 0.655;
 
 /** A steering wheel for a file without one: flat above and below, 37 x 33 cm. */
 function standIn(at: readonly number[], axis: readonly number[]): THREE.BufferGeometry {
@@ -41,18 +45,31 @@ function standIn(at: readonly number[], axis: readonly number[]): THREE.BufferGe
   return all.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v.set(0, 0, 1), new THREE.Vector3(...(axis as [number, number, number])).normalize())).translate(at[0], at[1], at[2]);
 }
 
+/** A tyre round a rim: `hole` is the rim's radius and `half` half the width; the radius of the tyre is one. */
+function tyreRound(hole: number, half: number): THREE.BufferGeometry {
+  const P = [[hole, 0.8], [hole + 0.04, 0.93], [0.72, 1], [0.86, 0.99], [0.95, 0.92], [0.985, 0.82], [1, 0.62], [1, 0]], profile = [...P.map(([r, x]) => new THREE.Vector2(r, -x * half)), ...P.slice(0, -1).reverse().map(([r, x]) => new THREE.Vector2(r, x * half))];
+  const g = new THREE.LatheGeometry(profile, 48).rotateZ(-Math.PI / 2); g.deleteAttribute('uv'); tint(g, [0.022, 0.0215, 0.021]); surf(g, 0.84, 0); return g;
+}
+
 export class CarModel {
   readonly group = new THREE.Group();
   readonly shape: CarShape;
-  private readonly paint: THREE.MeshPhysicalMaterial;
+  private readonly look: Surfaces;
   private readonly wheel: THREE.InstancedMesh[] = [];
-  private readonly glow: { value: THREE.Vector4 } = { value: new THREE.Vector4(DAY, 0.25, 0, 0) };
   private readonly m = new THREE.Matrix4();
   private readonly spin = new THREE.Quaternion();
   private readonly turn = new THREE.Quaternion();
   private readonly at = new THREE.Vector3();
   private readonly size: THREE.Vector3;
   private readonly glass: THREE.MeshStandardMaterial;
+  private readonly bits: Bits;
+  /** Half the width of a tyre, in radii. */
+  private readonly half: number;
+  private readonly grips: THREE.InstancedMesh[] = [];
+  private readonly hung = new Map<Bit, THREE.Object3D>();
+  /** What shows where a bumper was. */
+  private readonly bared = new Map<Bit, THREE.Mesh>();
+  private readonly tyres: Tyre[] = ['whole', 'whole', 'whole', 'whole'];
   private readonly joined: Joined[] = [];
   private readonly pivot = new Map<CarPart | 'steer', THREE.Group>();
   private readonly inside = new THREE.Group();
@@ -63,8 +80,6 @@ export class CarModel {
   readonly rim: Rim;
   /** The first part that is drawn on its own. */
   private apart = WHOLE;
-  /** Everything that mirrors the street. */
-  private readonly shiny: THREE.MeshStandardMaterial[] = [];
   private readonly boxes = new Map<CarPart, THREE.Box3>();
   private readonly axis = new THREE.Vector3();
   /** The glass over the instruments and the screen. */
@@ -72,6 +87,7 @@ export class CarModel {
   private phone: THREE.Group | null = null;
   private screened = false;
   private static readonly X = new THREE.Vector3(1, 0, 0);
+  private static readonly Z = new THREE.Vector3(0, 0, 1);
   private static readonly Y = new THREE.Vector3(0, 1, 0);
 
   constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture, private readonly scale = 1) {
@@ -84,45 +100,53 @@ export class CarModel {
     // Wheels are stored with a radius of one.
     this.size = new THREE.Vector3().setScalar(this.shape.tireR / scale);
     gltf.scene.updateMatrixWorld(true);
-    const ring: number[] = [];
-    const paint = this.paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.02, reflectivity: 0.6, vertexColors: true, envMap, envMapIntensity: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
-    // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
-    const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.8, envMap, envMapIntensity: 0.85 });
-    const glass = this.glass = new THREE.MeshStandardMaterial({ color: 0x0c1114, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.6, envMap, envMapIntensity: 2.2 });
-    const lens = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, transparent: true, opacity: 0.35, envMap, depthWrite: false });
-    this.shiny.push(paint, bright, glass, lens); this.setPaint(new THREE.Color(color).getHex());
-    const groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>(), lamps = this.lampMaterial();
+    const ring: number[] = [], grips: THREE.BufferGeometry[] = [], { rimR = 1, tireR, tireW = 0.2 } = this.file, bald = rimR < tireR * 0.95 && !gltf.scene.getObjectByName('wheel_tyreRubber') ? rimR / tireR : 0; let half = 0;
+    const look = this.look = new Surfaces(envMap), { paint, solid, lens, lamps } = look, glass = this.glass = look.glass;
+    this.setPaint(new THREE.Color(color).getHex());
+    const groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>();
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const far = o.name.startsWith('far_'), name = o.name.replace(/^far_/, ''), src = mesh.material as THREE.MeshStandardMaterial;
       if (detail === 'full' ? far : !far && gltf.scene.getObjectByName('far_' + name)) return;
       const textured = !!src.map;
-      // A picture that is the paint itself shines like paint.
-      const skin = textured && src.name === 'skin';
-      if (skin && !this.shiny.includes(src)) { src.envMap = envMap; this.shiny.push(src); }
       if (src.name === 'txcab' && !src.userData.lined) { src.userData.lined = true; if (src.map) src.map.anisotropy = 8; lining(src, lit, detail === 'full'); }
       if (src.name === 'scr') this.screened = true;
-      const mat = src.name === 'scr' ? this.panel : name.startsWith('body_paint') ? paint : name === 'glass_win' ? glass : name.startsWith('glass_x') ? lens : name.startsWith('body_lampx') ? lamps : textured ? src : src.metalness > 0.5 ? bright : plain;
-      const g = bake(mesh, gltf.scene), c = mat === paint || textured ? WHITE : src.color.toArray();
+      // What the file calls each surface says what it is, whatever part of the car it is on.
+      const kind = src.name, cab = name.startsWith('int_') || name.startsWith('steer_'), lamp = name.startsWith('body_lampx') ? 0 : kind === 'brk' ? CHANNEL.brake : kind.startsWith('lampR') ? CHANNEL.tail : kind.startsWith('lampF') ? CHANNEL.bowl : -1;
+      const mat = kind === 'scr' ? this.panel : kind.startsWith('paint') || name.startsWith('body_paint') ? look.painted(src.map) : name.startsWith('glass_win') ? glass : kind.startsWith('lens') && name.startsWith('glass_') ? lens : lamp >= 0 ? lamps : textured ? src : /ubber/.test(name) && name.startsWith('wheel_') ? look.tyre : solid;
+      if (mat === src && !src.userData.lined) look.file(src);
+      const g = bake(mesh, gltf.scene), n = g.getAttribute('position').count, own = g.getAttribute('color'), paints = mat === paint || kind.startsWith('paint'), c = paints || textured ? WHITE : lamp === CHANNEL.brake ? [0.42, 0.004, 0.008] : lamp === CHANNEL.bowl ? [0.8, 0.82, 0.84] : src.color.toArray();
       if (name.startsWith('steer_')) {
         // White City's trucks keep their wheel at the middle of the file and hang it in its place when they are drawn.
         g.computeBoundingBox(); const s = this.file.steer, mid = g.boundingBox!.getCenter(this.at);
         if (s && mid.distanceTo(this.axis.set(...s)) > 0.5) g.translate(s[0], s[1], s[2]);
         for (const v of g.getAttribute('position').array) ring.push(v * scale);
       }
-      if (mat !== lamps) tint(g, c);
-      if (!textured && mat !== lamps) g.deleteAttribute('uv');
-      if (textured) g.deleteAttribute('color');
-      if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else groups.set(mat, [...(groups.get(mat) ?? []), { g, part: this.partsOf(o.name, g) }]);
+      if (mat === lens) { const red = kind.startsWith('lensR'), over = name.startsWith('glass_x'); tint(g, red ? c : [0.05, 0.055, 0.06], red ? (over ? 0.34 : 0.7) : over ? 0.08 : 0.13); }
+      else tint(g, c, 1, paints ? undefined : own);
+      if (mat === lamps) { const uv = g.getAttribute('uv'), k = new Float32Array(n); for (let i = 0; i < n; i++) k[i] = lamp || uv.getX(i); g.setAttribute('kind', new THREE.BufferAttribute(k, 1)); }
+      surf(g, lamp === CHANNEL.bowl ? 0.12 : lamp >= 0 ? 0.22 : cab ? Math.max(0.6, src.roughness) : src.roughness, lamp === CHANNEL.bowl ? 1 : lamp >= 0 ? 0 : cab ? 0.05 : src.metalness);
+      const picture = textured && (mat as THREE.MeshStandardMaterial).map; if (!picture && mat !== this.panel) g.deleteAttribute('uv'); if (mat === src || mat === this.panel) g.deleteAttribute('color');
+      if (kind === 'skin') smooth(g);
+      if (name.startsWith('body_caliper')) { grips.push(g); return; }
+      if (bald && name.startsWith('wheel_')) g.scale(bald, bald, bald);
+      if (name.startsWith('wheel_')) { g.computeBoundingBox(); half = Math.max(half, g.boundingBox!.max.x, -g.boundingBox!.min.x); }
+      if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else groups.set(mat, [...(groups.get(mat) ?? []), { g, part: this.partsOf(o.name, g), bit: bitsOf(o.name, g, this.file.parts?.[o.name] ?? [], mat === glass, this.file) }]);
     });
-    if (own || this.file.ownWheel) { this.file.ownWheel = true; const g = standIn(this.file.steer!, this.file.steerAxis!); for (const v of g.getAttribute('position').array) ring.push(v * scale); groups.set(plain, [...(groups.get(plain) ?? []), { g, part: this.partsOf('steer_own', g) }]); }
+    if (own || this.file.ownWheel) { this.file.ownWheel = true; const g = standIn(this.file.steer!, this.file.steerAxis!); for (const v of g.getAttribute('position').array) ring.push(v * scale); surf(g, 0.5, 0); groups.set(solid, [...(groups.get(solid) ?? []), { g, part: this.partsOf('steer_own', g), bit: new Uint8Array(g.index!.count / 3) }]); }
     const e = this.shape.eye; this.rim = measureRim(ring, this.shape.steer ?? [e[0], e[1] - 0.42, e[2] + 0.5], this.file.steerAxis ?? [0, 0.408, -0.913]);
+    // Trucks: the file has the rim only.
+    if (bald) { const g = tyreRound(bald * 0.97, tireW / 2 / tireR); half = Math.max(half, tireW / 2 / tireR); wheels.set(look.tyre, [g]); }
+    // Nothing of the body where a wheel goes.
+    const W = this.file.wheels, middles = WHEELS.map((k) => W[k]), solids: THREE.BufferGeometry[] = []; for (const [mat, list] of groups) if (mat !== glass && mat !== lens) for (const q of list) solids.push(q.g);
+    clearWheels(solids, middles, this.file.tireR, half * this.size.x);
+    const held: Held[] = [];
     for (const [mat, list] of groups) {
-      const mesh = new THREE.Mesh(merge(list.map((q) => q.g)), mat);
-      this.joined.push({ mesh, from: sorted(mesh.geometry, list.map((q) => q.part)) });
+      const mesh = new THREE.Mesh(merge(list.map((q) => q.g)), mat), { from, bits } = sorted(mesh.geometry, list);
+      this.joined.push({ mesh, from }); if (bits.some((b) => b > 0)) held.push({ mesh, bits });
       // The cabin, lamps and trim lie inside the shadow of the body.
-      mesh.castShadow = mat === paint || mat === plain || mat.name === 'skin'; mesh.receiveShadow = mat !== glass;
+      mesh.castShadow = mat === paint || mat === solid || mat === look.painted(null) || mat.name === 'skin' || mat.name.startsWith('paint'); mesh.receiveShadow = mat !== glass;
       if (mat === glass) mesh.renderOrder = 1; if (mat === lens) mesh.renderOrder = 2;
       this.group.add(mesh);
     }
@@ -130,6 +154,14 @@ export class CarModel {
       const mesh = new THREE.InstancedMesh(merge(list), mat, 4);
       mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
       this.wheel.push(mesh); this.group.add(mesh);
+    }
+    this.bits = new Bits(held); this.half = half;
+    // The brakes sit on the axle: they turn with the front wheels but don't roll. One shape for all four.
+    for (const g of grips) {
+      const w = W.fl, idx = g.index!, p = g.getAttribute('position'), mine: number[] = []; for (let t = 0; t < idx.count; t += 3) { const i = idx.getX(t); if (p.getX(i) > 0 && Math.abs(p.getZ(i) - w[2]) < this.file.tireR) mine.push(i, idx.getX(t + 1), idx.getX(t + 2)); }
+      if (!mine.length) continue;
+      g.setIndex(mine); g.translate(-w[0], -w[1], -w[2]);
+      const mesh = new THREE.InstancedMesh(g, solid, 4); mesh.receiveShadow = true; mesh.frustumCulled = false; this.grips.push(mesh); this.group.add(mesh);
     }
   }
 
@@ -180,12 +212,12 @@ export class CarModel {
   /** The sides of the doors, the seals and the engine bay, once their file has come. */
   line(gltf: GLTF) {
     if (this.inside.children.length) return;
-    const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.8, side: THREE.DoubleSide, envMap: this.paint.envMap });
+    const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide }), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.8, side: THREE.DoubleSide, envMap: this.look.paint.envMap });
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
-      const [part, kind] = o.name.split('_'), g = bake(o as THREE.Mesh, gltf.scene), m = new THREE.Mesh(g, kind === 'paint' ? this.paint : kind === 'met' ? metal : cloth), h = this.file.hinge?.[part];
-      if (kind === 'paint') tint(g, WHITE);
+      const [part, kind] = o.name.split('_'), g = bake(o as THREE.Mesh, gltf.scene), m = new THREE.Mesh(g, kind === 'paint' ? this.look.paint : kind === 'met' ? metal : cloth), h = this.file.hinge?.[part];
+      if (kind === 'paint') { tint(g, WHITE); surf(g, 0.35, 0); }
       m.receiveShadow = true; m.userData.part = part;
       if (h) { m.position.set(-h[0], -h[1], -h[2]); this.hang(PARTS.indexOf(part as CarPart))?.add(m); } else this.inside.add(m);
     });
@@ -224,11 +256,45 @@ export class CarModel {
     return out;
   }
 
-  /** The lamps in front go out, the windows craze. */
-  smash(lamps: boolean, windows: boolean) { if (lamps) this.glow.value.x = 0; if (windows) { this.glass.color.set(0x9aa7ac); this.glass.roughness = 0.5; this.glass.opacity = 0.5; } }
+  /** Which lamps are out: front left, front right, rear left, rear right. */
+  dark(out: readonly boolean[]) { this.look.out.value.fromArray(out.map(Number)); }
+  craze(bit: Bit) { this.bits.craze(bit); }
+  /** A mirror, pane or bumper comes off: an object of its own in the world, or null when the car has none. Hanging, it stays with the car, one end on the road. */
+  snap(bit: Bit, hang = false): THREE.Object3D | null {
+    let look = this.hung.get(bit) ?? null, size = look?.userData.size as THREE.Vector3 | undefined;
+    if (!look) {
+      const t = this.bits.take(bit); if (!t) return null;
+      look = t.look; size = t.size; look.userData.size = size; if (bit === 'bumperF' || bit === 'bumperR') this.bare(bit);
+      if (hang) { const to = this.dents.count % 2 ? 1 : -1; look.rotation.z = to * Math.min(0.3, (t.middle.y - 0.2) / (size.x / 2)); look.position.y -= size.x / 2 * Math.sin(Math.abs(look.rotation.z)) * 0.55; look.rotation.y = to * 0.07; this.hung.set(bit, look); this.group.add(look); return look; }
+      this.group.add(look);
+    } else if (hang) return look;
+    this.hung.delete(bit); look.updateWorldMatrix(true, false); look.matrixWorld.decompose(look.position, look.quaternion, look.scale); look.removeFromParent();
+    look.userData.size = size!.clone().multiplyScalar(this.scale); return look;
+  }
+
+  /** Behind a bumper: a steel beam in front of the dark. Our own shape, seen only on a wreck. */
+  private bare(bit: Bit) {
+    let m = this.bared.get(bit);
+    if (!m) {
+      const bb = this.file.bb, to = bit === 'bumperF' ? 1 : -1, end = to > 0 ? bb[5] : bb[2], w = Math.min(-bb[0], bb[3]) * 2, y = bb[1] + (bb[4] - bb[1]) * 0.3;
+      const beam = new THREE.BoxGeometry(w * 0.66, 0.1, 0.05).translate(0, y, end - to * 0.2), back = new THREE.BoxGeometry(w * 0.8, (bb[4] - bb[1]) * 0.27, 0.02).translate(0, y, end - to * 0.36), feet = [-1, 1].map((k) => new THREE.BoxGeometry(0.07, 0.09, 0.18).translate(k * w * 0.25, y, end - to * 0.28));
+      const list = [beam, back, ...feet].map((g, i) => { g.deleteAttribute('uv'); tint(g, i === 1 ? [0.006, 0.006, 0.007] : [0.2, 0.2, 0.21]); surf(g, i === 1 ? 0.9 : 0.45, i === 1 ? 0 : 0.7); return g; });
+      m = new THREE.Mesh(merge(list), this.look.solid); m.receiveShadow = true; this.bared.set(bit, m);
+    }
+    this.group.add(m);
+  }
+
+  /** A tyre goes flat, an axle bends, or the wheel comes off: then it is given back as an object of its own. */
+  wheelOff(i: number, how: Tyre): THREE.Object3D | null {
+    const was = this.tyres[i]; this.tyres[i] = how; if (how !== 'off' || was === 'off') return null;
+    const g = new THREE.Group(), at = new THREE.Matrix4(); this.group.updateMatrixWorld(true);
+    for (const w of this.wheel) { w.getMatrixAt(i, at); const m = new THREE.Mesh(w.geometry, w.material); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+    at.premultiply(this.group.matrixWorld).decompose(g.position, g.quaternion, g.scale);
+    const r = this.shape.tireR; g.userData.size = new THREE.Vector3(this.half * r * 2, r * 2, r * 2); g.userData.round = true; return g;
+  }
 
   /** As new. */
-  mend() { this.dents.mend(); this.lost.clear(); this.glow.value.x = DAY; this.glass.color.set(0x0c1114); this.glass.roughness = 0.04; this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.split(WHOLE); this.inside.visible = false; }
+  mend() { this.dents.mend(); this.bits.mend(); this.tyres.fill('whole'); for (const m of [...this.hung.values(), ...this.bared.values()]) m.removeFromParent(); this.hung.clear(); this.lost.clear(); this.look.out.value.set(0, 0, 0, 0); this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.split(WHOLE); this.inside.visible = false; }
 
   /** The driver has turned the key, or null: the instruments go dark. */
   start(dash: Dash | null) {
@@ -248,14 +314,19 @@ export class CarModel {
   }
 
   /** From the driver's seat the windows are clear; from outside they are dark. */
-  clear(on: boolean) { this.glass.depthWrite = !on; this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
+  clear(on: boolean) { this.glass.depthWrite = !on; this.glass.opacity = on ? 0.05 : 0.55; }
 
   /** drop: how far the wheel hangs below its place in the file; steer and roll in radians. */
   setWheel(i: number, key: keyof CarShape['wheels'], drop: number, steer: number, roll: number) {
     const [x, y, z] = this.shape.wheels[key], left = x > 0;
-    this.turn.setFromAxisAngle(CarModel.Y, steer + (left ? 0 : Math.PI));
+    const how = this.tyres[i], flat = how === 'flat' || how === 'bent', lean = how === 'bent' ? 0.2 : flat ? 0.03 : 0;
+    // A bent axle: the wheel leans in at the top and points outwards.
+    this.turn.setFromAxisAngle(CarModel.Y, steer * ARCH.steer / STEERS + (left ? 0 : Math.PI) + (how === 'bent' ? (left ? 0.16 : -0.16) : 0));
+    if (lean) this.turn.multiply(this.spin.setFromAxisAngle(CarModel.Z, lean));
+    this.at.set(x, y - Math.max(drop, -ARCH.up * this.scale), z).divideScalar(this.scale);
+    for (const g of this.grips) { g.setMatrixAt(i, this.m.compose(this.at, this.turn, how === 'off' ? NONE : ONE)); g.instanceMatrix.needsUpdate = true; }
     this.spin.setFromAxisAngle(CarModel.X, left ? roll : -roll);
-    this.m.compose(this.at.set(x, y - drop, z).divideScalar(this.scale), this.turn.multiply(this.spin), this.size);
+    this.m.compose(this.at, this.turn.multiply(this.spin), how === 'off' ? NONE : this.size);
     for (const w of this.wheel) { w.setMatrixAt(i, this.m); w.instanceMatrix.needsUpdate = true; }
   }
 
@@ -278,47 +349,35 @@ export class CarModel {
   place(at: THREE.Vector3, turn: THREE.Quaternion) { this.group.position.copy(at); this.group.quaternion.copy(turn); }
   get full() { return this; }
 
-  /** White City's paint: most colours are metallic, the light ones are plain lacquer. */
-  setPaint(color: number) {
-    const p = this.paint, l = p.color.set(color).r * 0.3 + p.color.g * 0.6 + p.color.b * 0.1, metal = l < 0.6;
-    p.metalness = metal ? 0.5 : 0.02; p.roughness = metal ? 0.3 : 0.28; p.envMapIntensity = metal ? 1.05 : 0.95;
-  }
-  /** Mirror this street from now on. */
-  mirror(street: THREE.Texture) { for (const m of this.shiny) m.envMap = street; }
-  setLamps(brake: boolean, reverse: boolean) { this.glow.value.z = brake ? 1 : 0; this.glow.value.w = reverse ? 1 : 0; }
-
-  private lampMaterial(): THREE.MeshStandardMaterial {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 });
-    m.defines = { USE_UV: '' };
-    m.onBeforeCompile = (s) => {
-      lit(s);
-      s.uniforms.glow = this.glow;
-      s.fragmentShader = 'uniform vec4 glow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        { float c = floor(vUv.x+.5); float on = c == ${CHANNEL.day}. ? glow.x : c == ${CHANNEL.tail}. ? glow.y : c == ${CHANNEL.brake}. ? glow.z : c == ${CHANNEL.reverse}. ? glow.w : 0.; totalEmissiveRadiance += diffuseColor.rgb*on*2.2; }`);
-    };
-    return m;
-  }
+  setPaint(color: number) { this.look.setPaint(color); }
+  mirror(street: THREE.Texture) { this.look.mirror(street); }
+  setLamps(brake: boolean, reverse: boolean) { this.look.glow.value.z = brake ? 1 : 0; this.look.glow.value.w = reverse ? 1 : 0; }
 }
 
-function tint(g: THREE.BufferGeometry, [r, gr, b]: number[]) {
-  const n = g.getAttribute('position').count, a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([r, gr, b], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+/** One colour for every point, times the colours that the file has for them; with an `alpha` under one, how solid it is as well. */
+function tint(g: THREE.BufferGeometry, [r, gr, b]: number[], alpha = 1, own?: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) {
+  const n = g.getAttribute('position').count, w = alpha < 1 ? 4 : 3, a = new Float32Array(n * w);
+  for (let i = 0; i < n; i++) { a[i * w] = r * (own ? own.getX(i) : 1); a[i * w + 1] = gr * (own ? own.getY(i) : 1); a[i * w + 2] = b * (own ? own.getZ(i) : 1); if (w > 3) a[i * w + 3] = alpha; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, w));
+}
+/** Roughness, metal and how closed in each point is, for carlook.ts. */
+function surf(g: THREE.BufferGeometry, rough: number, metal: number) {
+  const n = g.getAttribute('position').count, ao = g.getAttribute('ao'), a = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { a[i * 4] = rough * 255; a[i * 4 + 1] = metal * 255; a[i * 4 + 2] = ao ? ao.getX(i) * 255 : 0; }
+  g.deleteAttribute('ao'); g.setAttribute('surf', new THREE.BufferAttribute(a, 4, true));
 }
 
 /** Puts the triangles in the order of their part, and says where each begins and the last one ends. */
-function sorted(g: THREE.BufferGeometry, lists: Uint8Array[]): number[] {
-  const idx = g.index!, was = idx.array.slice(), count = new Array<number>(PARTS.length + 2).fill(0), from: number[] = [0];
-  for (const l of lists) for (const p of l) count[p]++;
+function sorted(g: THREE.BufferGeometry, lists: Piece[]): { from: number[]; bits: Uint8Array } {
+  const idx = g.index!, was = idx.array.slice(), count = new Array<number>(PARTS.length + 2).fill(0), from: number[] = [0], bits = new Uint8Array(idx.count / 3);
+  for (const l of lists) for (const p of l.part) count[p]++;
   for (let k = 0; k <= PARTS.length; k++) from.push(from[k] + count[k] * 3);
   const next = [...from], out = idx.clone();
   let t = 0;
-  for (const l of lists) for (const p of l) { for (let i = 0; i < 3; i++) out.array[next[p]++] = was[t * 3 + i]; t++; }
+  for (const l of lists) for (let q = 0; q < l.part.length; q++) { const p = l.part[q]; bits[next[p] / 3] = l.bit[q]; for (let i = 0; i < 3; i++) out.array[next[p]++] = was[t * 3 + i]; t++; }
   g.setIndex(out);
-  return from;
+  return { from, bits };
 }
-
-/** Join geometries whose attribute types may differ: everything becomes plain floats first. */
 function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   if (list.length === 1) return list[0];
   for (const g of list) for (const [k, a] of Object.entries(g.attributes)) {
