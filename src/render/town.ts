@@ -57,7 +57,7 @@ export class Town {
   private readonly flags = new Flags();
   constructor(private readonly scene: THREE.Scene, private readonly assets: Assets, private readonly q: Quality, private readonly index: WorldIndex, private readonly border: Border) {
     this.field = new PropField(scene, q.shadow.radius * 1.62, q.joined);
-    this.surfaces = new Surfaces(assets);
+    this.surfaces = new Surfaces(assets, !q.phone);
     this.loaded = new Loaded(index);
   }
 

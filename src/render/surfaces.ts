@@ -30,6 +30,8 @@ varying vec3 vPlace; varying vec3 vFace;
 uniform sampler2D tPlaster, tStone, tWear, tColor, tBump;
 vec3 bumpA, bumpB; vec2 bump = vec2(0.); float rough = 0.;
 float rnd(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
+/** Small stones: distance to the middle of the nearest one, and a number of its own. p is counted in stones. */
+vec2 grit(vec2 p){ vec2 i = floor(p), f = p-i; float a = 9., n = 0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = vec2(x,y), c = i+g; float h = rnd(c); vec2 r = g+vec2(h,rnd(c+31.7))*.8+.1-f; float d = dot(r,r); if(d < a){ a = d; n = h; } } return vec2(sqrt(a),n); }
 float joint(float i, float r){ return i*.46+(rnd(vec2(i,r))-.5)*.25; }
 `;
 // q: metres on the surface (along it and up it). tp: 1 on flat faces, 0 on walls.
@@ -40,6 +42,12 @@ bumpA = mix(vec3(tn.x,0.,tn.y), vec3(1.,0.,0.), tp); bumpB = mix(vec3(0.,1.,0.),
 vec2 q = mix(vec2(dot(vPlace.xz,tn), vPlace.y), vPlace.xz, tp);
 vec3 col = diffuseColor.rgb*vColor.rgb, paint0 = vColor.rgb; float px = max(fwidth(q.x),fwidth(q.y)); float above = vColor.a*4.;
 vec3 we = texture2D(tWear, q*.16+vec2(0.,.13)).rgb; float big = texture2D(tWear, q.yx*.043+.31).r-.5;
+`;
+/** Close to the eye a surface has a grain that no picture is large enough for. `d` is the grain: x its height, y the tone of one piece. */
+const NEAR = (scale: number, body: string) => `
+#ifdef FINE
+{ float nr = 1.-smoothstep(.18,.6,px*${scale.toFixed(1)}); if(nr > .01){ vec2 d = grit(q*${scale.toFixed(1)}), dx = grit((q+vec2(.0012,0.))*${scale.toFixed(1)}), dy = grit((q+vec2(0.,.0012))*${scale.toFixed(1)}); vec2 slope = vec2(dx.x-d.x,dy.x-d.x); ${body} } }
+#endif
 `;
 /** Earth splashed up by rain and a damp line where a wall meets the ground. */
 const FOOT = /* glsl */ `
@@ -52,6 +60,7 @@ vec3 a = texture2D(tPlaster,q*.8).rgb; vec3 c = texture2D(tPlaster,q.yx*.21+.37)
 col = mix(col, vec3(dot(col,vec3(.3,.5,.2))), .45)*.94; col *= 1.+(a.b-.5)*.53+(c.b-.5)*.32; col *= 1.+(we.r-.5)*.2+big*.22;
 col *= mix(vec3(1.), vec3(.74,.71,.66), we.b*.6*(1.-tp));
 bump = (a.rg-.5)*1.2+(c.rg-.5)*.62;
+${NEAR(150, 'col *= 1.-.13*smoothstep(.25,.7,d.x)*nr; bump += slope*2.1*nr;')}
 ${FOOT}`,
   stone: /* glsl */ `
 const float RH = .25; float row = floor(q.y/RH), fy = q.y-row*RH, x = q.x+rnd(vec2(row,3.))*9., i = floor(x/.46);
@@ -64,6 +73,7 @@ col *= mix(.88,1.08,h1)*mix(vec3(1.05,.98,.86),vec3(1.01,.995,.95),h2);
 float t = (f.b-.5)*.5*ro; col *= (1.+t)*mix(vec3(1.),vec3(1.06,.97,.84),clamp(-t*2.6,0.,1.));
 col *= 1.-.13*(1.-smoothstep(.003,.02,e))*nk; col = mix(col, diffuseColor.rgb*vColor.rgb*vec3(.3,.27,.22), jt*.8);
 vec4 b = 1.-smoothstep(vec4(0.),vec4(.03),ed); bump = (vec2(b.y-b.x,b.w-b.z)*.7*nk+(f.rg-.5)*1.2*ro)*(1.-jt); rough = -(f.b-.5)*.2;
+${NEAR(210, 'col *= 1.+((d.y-.5)*.22-.10*smoothstep(.3,.7,d.x))*nr*(1.-jt); bump += slope*1.5*nr*(1.-jt);')}
 col *= 1.+(we.r-.5)*.22+big*.2;
 ${FOOT}`,
   paint: /* glsl */ `
@@ -93,8 +103,9 @@ bump = (a.rg-.5)*.6;`,
   asphalt: /* glsl */ `
 q = vPlace.xz; vec2 u = q*.3333, u2 = mat2(.8,-.6,.6,.8)*u*.83+vec2(.37,.71); float bl = smoothstep(.38,.62,texture2D(tWear,q*.037).r);
 vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = texture2D(tBump,u).rgb;
-col = max(g+(g-vec3(.083,.079,.071))*.05, .012)*vec3(1.84,1.86,1.90)*(1.+(we.r-.5)*.1+big*.16); col *= 1.-.16*smoothstep(.55,.85,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
-bump = (n1.xy-.5)*1.5;`,
+col = max(g+(g-vec3(.083,.079,.071))*.05, .012)*vec3(1.96,1.90,1.82)*(1.+(we.r-.5)*.1+big*.16); col *= 1.-.16*smoothstep(.55,.85,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
+bump = (n1.xy-.5)*1.5;
+${NEAR(105, 'float st = smoothstep(.62,.2,d.x); col *= mix(1.,mix(.66,1.42,d.y)*mix(.6,1.08,st),nr*.8); col = mix(col,vec3(.30,.28,.25),step(.93,d.y)*st*nr*.55); bump += slope*2.2*nr; rough += (.5-d.y)*.16*nr;')}`,
   mark: /* glsl */ `
 float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); 
 // Rubber and court floors carry a mark in the fourth value: fine grain and dust instead of worn paint.
@@ -114,7 +125,8 @@ vec2 e2 = min(lo,sz-lo); float e = min(e2.x,e2.y), jn = 1.-smoothstep(.02,.02+ma
 c0 *= 1.+(fc.b-.5)*1.1; c0 = mix(c0, jo.rgb*.42, jn*.8);
 col = mix(avg*.95, c0, near)*1.22*(1.+(we.r-.5)*.36+big*.5);
 if(tp < .5) col = vec3(.42,.39,.35)*(1.+(we.r-.5)*.4);
-bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;`,
+bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;
+${NEAR(260, 'col *= 1.+(d.y-.5)*.30*nr; bump += slope*1.3*nr*tp;')}`,
   ground: /* glsl */ `
 q = vPlace.xz; vec2 cu = vec2(vPlace.x,-vPlace.z)/${COVER_SIZE}.; vec4 w = texture2D(tCover, cu); float pave = clamp(1.-w.x-w.y-w.z-w.w,0.,1.);
 float n0 = texture2D(tWear,q*.31).r-.5, n2 = texture2D(tWear,q*.11+.2).r-.5;
@@ -135,7 +147,7 @@ export class Surfaces {
   /** Ground kinds round the player, one texel per 2 m cell. It repeats every COVER_SIZE metres, and each tile writes over the one that lay there before. */
   readonly cover: THREE.DataTexture;
 
-  constructor(assets: Assets) {
+  constructor(assets: Assets, fine = false) {
     const t = assets.tex, w = COVER_SIZE / COVER_CELL;
     this.cover = new THREE.DataTexture(new Uint8Array(w * w * 4), w, w, THREE.RGBAFormat);
     this.cover.wrapS = this.cover.wrapT = THREE.RepeatWrapping;
@@ -147,12 +159,12 @@ export class Surfaces {
       paving: { tPalette: { value: palette() }, tBrick: { value: t.brick } },
       ground: { tCover: { value: this.cover }, tLawn: { value: t.lawn_c }, tDry: { value: t.dry_c }, tSoil: { value: t.soil_c }, tSand: { value: t.sand_c }, tBump: { value: t.lawn_n } },
     };
-    for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, { ...shared, ...more[name] });
+    for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, fine, { ...shared, ...more[name] });
     for (const k of ['mark', 'path', 'paving'] as const) { const m = this.material[k]; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
     // Its picture comes after the start.
     this.material.crack = new THREE.MeshStandardMaterial({ roughness: 0.92, transparent: true, depthWrite: false, visible: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.material.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.25, envMapIntensity: 1.25 });
-    inside(this.material.glass, 'glass', 'totalEmissiveRadiance += homes(vColor.a);');
+    inside(this.material.glass, 'glass', 'totalEmissiveRadiance += homes(vColor.a);', true);
     this.material.shop = new THREE.MeshStandardMaterial({ map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, roughness: 0.08, envMapIntensity: 0.8 }); shopLight(this.material.shop);
   }
 
@@ -167,9 +179,13 @@ export class Surfaces {
   }
 }
 
+/** Behind a pane hangs cloth, a hand's width deep in the room: folds that shift against the frame when you walk by. Slanted and flat glass has none. */
+const CURTAIN = /* glsl */ `
+{ vec3 n = normalize(vOut); if(abs(n.y) < .1){ vec3 e = normalize(vPane-cameraPosition); vec2 t = normalize(vec2(-n.z,n.x)); vec3 b = vPane+e*(.12/max(.2,abs(dot(e,n)))); float x = dot(b.xz,t), w = fwidth(x), s = fract(vColor.a*57.3)*20.;
+  float f = .5+.5*sin(x*46.+sin(x*11.+s)*1.9+s); diffuseColor.rgb *= mix(1.,mix(.52,1.16,f),1.-smoothstep(.012,.05,w)); } }`;
 /** Light from behind a pane. */
-function inside(m: THREE.MeshStandardMaterial, name: string, glow: string) {
-  m.onBeforeCompile = (s) => { lit(s); s.fragmentShader = HOMES + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + glow); };
+function inside(m: THREE.MeshStandardMaterial, name: string, glow: string, curtains = false) {
+  m.onBeforeCompile = (s) => { lit(s); if (curtains) { s.vertexShader = 'varying vec3 vPane, vOut;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = (modelMatrix*vec4(position,1.)).xyz; vOut = mat3(modelMatrix)*normal;'); s.fragmentShader = 'varying vec3 vPane, vOut;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + CURTAIN); } s.fragmentShader = HOMES + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + glow); };
   m.customProgramCacheKey = () => 'inside ' + name;
 }
 /** The rooms of shops are lit all day, and shine in the evening. */
@@ -189,8 +205,9 @@ function palette(): THREE.DataTexture {
   return t;
 }
 
-function surface(name: string, body: string, roughness: number, uniforms: Uniforms): THREE.MeshStandardMaterial {
+function surface(name: string, body: string, roughness: number, fine: boolean, uniforms: Uniforms): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
+  if (fine) m.defines = { ...m.defines, FINE: '' };
   const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => `uniform sampler2D ${k};`).join('\n');
   m.onBeforeCompile = (s) => {
     lit(s);
