@@ -1,5 +1,6 @@
 // The car: a solid body on four springs. Along the road it moves by White City's rules (drive.ts); up and down, over kerbs and
 // against walls it is a body like any other. Bends lean it and brakes dip its nose through the same springs.
+import { type Drives, Wheelman } from './wheelman.ts';
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import { type Actions, NO_ACTIONS } from '../input/actions.ts';
@@ -52,6 +53,9 @@ export class Car {
   private readonly gone = new Set<CarPart>();
   private broken = { lamps: false, glass: false };
   private inside = false;
+  /** Hands and feet of whoever sits at the wheel, and what they do now. */
+  readonly hands = new Wheelman();
+  private readonly does: Drives = { steer: 0, gas: 0, brake: false, hand: false, back: false, ahead: 0, aside: 0 };
   private lights: CarModel | null = null;
   private readonly sent = new THREE.Vector3();
   private sore = 0;
@@ -124,6 +128,7 @@ export class Car {
     const spin = THREE.MathUtils.clamp(this.w.dot(this.face) - m.yaw, -2.2, 2.2) * Math.exp(-CAR.calm * dt);
     m.ahead = was; m.aside = slip;
     drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt);
+    const does = this.does; does.gas = gas; does.hand = !!a && !this.stopping && hand; does.brake = !!a && (this.stopping || gas * was < -0.4 || (hand && Math.abs(was) < 0.3)); does.back = !!a && (was < -0.4 || (gas < 0 && was < 0.4) || (does.back && was < 0.4 && gas <= 0)); does.aside = m.yaw * m.ahead; does.ahead += ((m.ahead - was) / dt - does.ahead) * Math.min(1, dt * 10);
     this.braking = !!a && (hand || gas * was < -0.4);
     this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5);
     for (const w of this.wheels) { this.push.copy(w.normal).multiplyScalar(w.load * dt); if (w.hit) this.body.applyImpulseAtPoint(this.push, w.ground, true); if (!(hand && a)) w.roll = (w.roll + (m.ahead / this.tyreR) * dt) % (2 * Math.PI); }
@@ -284,7 +289,9 @@ export class Car {
     for (const [p, s] of this.swings) { s.v += THREE.MathUtils.clamp(s.to - s.v, -dt * s.rate, dt * s.rate); full?.setOpen(p, s.v * s.v * (3 - 2 * s.v)); if (!s.v && !s.to) this.swings.delete(p); }
     if (!full) return;
     const steered = this.inside || !!this.pilot || this.driven;
-    full.arrange(this.swings.keys(), steered, this.inside); if (steered) full.setSteer(-this.motion.steer * 5);
+    full.arrange(this.swings.keys(), steered, this.inside); if (!steered) return;
+    this.does.steer = this.motion.steer; if (this.wait || this.held) { this.does.gas = 0; this.does.hand = this.does.back = false; }
+    this.hands.step(dt, this.does); full.setSteer(this.hands.angle);
   }
 
   /** The part somebody stands at, or null: small things first, as in White City. `p` is in the world. */
@@ -324,6 +331,7 @@ export class Car {
   get steering() { return THREE.MathUtils.clamp(this.motion.steer / 0.55, -1, 1); }
 
   /** The player looks out from the driver's seat, or no longer. */
+  get seen() { return this.inside; }
   sitInside(on: boolean) { this.inside = on; this.look.full?.clear(on); }
 
   /** The instruments of the car you drive; every other car's are dark. Once a frame while driving. */
