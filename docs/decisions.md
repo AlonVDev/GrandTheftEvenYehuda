@@ -2,6 +2,7 @@
 
 One line each. Replace a line when it changes; git keeps the history.
 
+- The game is as accurate as possible to the real Even Yehuda (Alon, 2026-12-30).
 - Base map, models and look come from White City, corrected with GEY's map. Move as
   few old files as possible and rewrite the rest (Alon, 2026-12-25).
 - Map build and image tools: Python, with Rust only where a step is measured and
@@ -22,6 +23,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - The /map page lists every image and data source used for the map, in a section hidden at first (Alon, 2026-12-28).
 - A square picked on the /map page shows Google's own live Street View of it (Alon, 2026-12-28): inside the page once the
   site has a Google key, a link until then. The page keeps no picture from it.
+- Street names and the search on the /map page read the game's own files, so a change in the game shows there too (Alon, 2026-12-29).
 - Cars may come from CARLA (CC BY 4.0), with credit in the game (Alon, 2026-12-26).
 - Shops keep their real names. The map view shows only the major ones (Alon,
   2026-12-26). No logos: our reading, since Alon mentioned names only.
@@ -51,6 +53,9 @@ One line each. Replace a line when it changes; git keeps the history.
   playing the land still goes on (Alon, 2026-12-28).
 - Both maps can be 3D or flat, with a switch for each on the big map; 3D is the start value. A debug switch
   there, off at first, allows flying and teleporting; the border holds in debug mode too (Alon, 2026-12-28).
+- Hadassim comes first, for downloading aerial photos and for checking the map with them (Alon, 2026-12-30).
+- The game's big map (debug mode) and the /map page open each other at one satellite tile (Alon, 2026-12-30). Arriving
+  from the /map page turns debug mode on; an open game or map tab is used again (session, 2026-12-30).
 - Private interiors are not in the first version (Alon, 2026-12-26).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
 - Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple

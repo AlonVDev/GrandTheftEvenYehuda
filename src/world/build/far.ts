@@ -3,9 +3,8 @@
 import { type XY, signedArea } from '../geom.ts';
 import type { FarHouse, FarTown, WorldIndex } from '../schema.gen.ts';
 import { walls } from './house.ts';
-import { Meshes, type Part, type RGB, type V3, rgb } from './mesh.ts';
+import { Meshes, type Part, type RGB, type V3, rgb, unpack } from './mesh.ts';
 import { PARAPET, roof } from './roof.ts';
-import { bytes } from './mesh.ts';
 
 /** What a range of triangles shows; the game leaves the later ones out in the distance. */
 export const BODY = 0, WINDOWS = 1, WALLS = 2;
@@ -47,7 +46,7 @@ function house(m: Meshes, b: FarHouse) {
 
 /** Garden walls and hedges: one upright band per straight piece, seen from both sides. */
 function gardens(m: Meshes, f: FarTown, key: string, x0: number, y0: number) {
-  const w = f.walls[key] ? new Uint16Array(bytes(f.walls[key]).buffer) : [];
+  const w = f.walls[key] ? unpack(f.walls[key], 8) : [];
   for (let i = 0; i < w.length; i += 8) {
     const a: XY = [x0 + w[i] / 10, y0 + w[i + 1] / 10], b: XY = [x0 + w[i + 2] / 10, y0 + w[i + 3] / 10], za = w[i + 4] / 20 - WALL_BASE, zb = w[i + 5] / 20 - WALL_BASE, h = w[i + 6] / 20, c = rgb(f.wallColors[w[i + 7]]);
     m.face('hedge', [[a[0], a[1], za - 0.3], [b[0], b[1], zb - 0.3], [b[0], b[1], zb + h], [a[0], a[1], za + h]], c);
@@ -94,21 +93,21 @@ function join(tiles: { i: number; j: number; m: Meshes }[]): FarMesh {
 }
 
 function trees(f: FarTown, x0: number, y0: number, wide: number): Float32Array[] {
-  const t = new Uint16Array(bytes(f.trees).buffer), lists = new Map<string, number[]>();
+  const t = unpack(f.trees, 6), lists = new Map<string, number[]>();
   for (let i = 0; i < t.length; i += 6) {
     const x = t[i] / 10, y = t[i + 1] / 10, k = Math.floor(x / wide) + ',' + Math.floor(y / wide);
     let l = lists.get(k);
     if (!l) lists.set(k, (l = []));
-    l.push(x0 + x, t[i + 2] / 100 - TREE_BASE, -(y0 + y), t[i + 3], t[i + 4] / 1000, t[i + 5] / 1000);
+    l.push(x0 + x, t[i + 2] / 20 - TREE_BASE, -(y0 + y), t[i + 3], t[i + 4] / 100, t[i + 5] / 100);
   }
   return [...lists.values()].map((l) => new Float32Array(l));
 }
 
 /** The ground of the whole area and beyond, in blocks: a separate sheet for every tile, with sides that hang down. */
 function land(f: FarTown, index: Pick<WorldIndex, 'x0' | 'y0' | 'x1' | 'y1' | 'size'>, step: number): FarMesh[] {
-  const { x0, y0, x1, y1, size } = index, across = (x1 - x0) / size, up = (y1 - y0) / size, out: FarMesh[] = [];
+  const { x0, y0, x1, y1, size } = index, across = (x1 - x0) / size, up = (y1 - y0) / size, cm = new Int16Array(unpack(f.cm, f.nx).buffer), out: FarMesh[] = [];
   const add = (i0: number, j0: number, i1: number, j1: number, s: number) => {
-    for (let j = j0; j < j1; j += LAND_BLOCK) for (let i = i0; i < i1; i += LAND_BLOCK) out.push(sheet(f, x0, y0, size, s, i, j, Math.min(i1, i + LAND_BLOCK), Math.min(j1, j + LAND_BLOCK)));
+    for (let j = j0; j < j1; j += LAND_BLOCK) for (let i = i0; i < i1; i += LAND_BLOCK) out.push(sheet(f, cm, x0, y0, size, s, i, j, Math.min(i1, i + LAND_BLOCK), Math.min(j1, j + LAND_BLOCK)));
   };
   add(0, 0, across, up, step);
   add(-BEYOND, -BEYOND, across + BEYOND, 0, step * 2); add(-BEYOND, up, across + BEYOND, up + BEYOND, step * 2);
@@ -116,8 +115,8 @@ function land(f: FarTown, index: Pick<WorldIndex, 'x0' | 'y0' | 'x1' | 'y1' | 's
   return out;
 }
 
-function sheet(f: FarTown, x0: number, y0: number, size: number, step: number, i0: number, j0: number, i1: number, j1: number): FarMesh {
-  const cm = new Int16Array(bytes(f.cm).buffer), N = size / step, skip = step / f.step;
+function sheet(f: FarTown, cm: Int16Array, x0: number, y0: number, size: number, step: number, i0: number, j0: number, i1: number, j1: number): FarMesh {
+  const N = size / step, skip = step / f.step;
   const v = (i1 - i0) * (j1 - j0) * ((N + 1) ** 2 + 4 * (N + 1)), pos = new Float32Array(v * 3), nrm = new Int8Array(v * 4), idx: number[] = [], ranges: number[] = [];
   const back = (i: number, n: number) => { const k = Math.abs(i) % (2 * n - 2); return k < n ? k : 2 * n - 2 - k; }, z = (i: number, j: number) => cm[back(j, f.ny) * f.nx + back(i, f.nx)] / 100;
   let n = 0;

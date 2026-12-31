@@ -55,7 +55,8 @@ def shop_row(b, shops):
 
 
 # Facade -> width, height of its window and metres from one to the next. Used only where White City painted its windows on.
-PLAIN = {"ind": (2.7, 1.6, 4.4), "sch2": (1.7, 1.9, 2.7), "ais": (2.2, 2.0, 3.4), "kg": (1.7, 1.9, 2.8), "sch": (1.7, 1.9, 2.8), "pub": (1.7, 2.0, 3.0), "modp": (2.2, 1.5, 3.4), "house": (1.3, 1.35, 3.2), "res": (1.3, 1.35, 3.2)}
+PLAIN = {"ind": (2.7, 1.6, 4.4), "sch2": (1.7, 1.9, 2.7), "ais": (2.2, 2.0, 3.4), "kg": (1.7, 1.9, 2.8), "sch": (1.7, 1.9, 2.8), "pub": (1.7, 2.0, 3.0), "modp": (2.2, 1.5, 3.4), "house": (1.3, 1.35, 3.2), "res": (1.3, 1.35, 3.2), "mod": (1.3, 1.35, 3.2), "tus": (1.3, 1.35, 3.2),
+         "aptS": (1.6, 1.4, 3.3), "apt": (1.6, 1.4, 3.3)}  # new blocks of flats have no measured windows
 
 
 def rows(b, free):

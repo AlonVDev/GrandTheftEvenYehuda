@@ -119,6 +119,7 @@ FILES = [
     ("gey_crossings", "gey", "data/in/gey/crossings.json", "dot", lambda d: d),
     ("gey_bus_stops", "gey", "data/in/gey/bus_stops.json", "dot", lambda d: d),
     ("gey_playarea", "gey", "data/in/gey/playarea.json", "line", lambda d: [d["ring"] + d["ring"][:1]]),
+    ("gey_hadassim", "gey", "data/in/gey/hadassim.json", "line", lambda d: [d["ring"] + d["ring"][:1]]),
     ("fix_buildings", "fix", "data/fixes/buildings.json", "area", corrected_houses),
     ("fix_streets", "fix", "data/fixes/streets.json", "area", patches),
     ("fix_crossings", "fix", "data/fixes/crossings.json", "dot", lambda d: d["seen"]),

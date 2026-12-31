@@ -68,6 +68,8 @@ class Built:
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
         for q in read("data/fixes/built.json")["shift"]:
             self.shift(src[SOURCES.index(q["source"])], *q["at"], *q["by"])
+        for q in read("data/fixes/built.json")["again"]:
+            self.again(src[SOURCES.index(q["source"])], q)
         self.floors(src, keep_out, houses)
         raised = lambda q, x, y, z: round(z + (T.at(x, y) - q["land"] if q.get("land") is not None else 0), 2)
         self.signs = [{**{k: v for k, v in s.items() if k != "land"}, "z": raised(s, s["x"], s["y"], s["z"])} for d in src for s in d.get("signs", [])]
@@ -111,11 +113,25 @@ class Built:
                 up = self.T.at(s["x"] + dx, s["y"] + dy) - self.T.at(s["x"], s["y"])
                 s.update(x=s["x"] + dx, y=s["y"] + dy, z=s["z"] + up)
 
+    def again(self, d, q):
+        """One sports ground drawn again from the aerial: what stood inside its area goes. A mark is a ring, or a line with a width."""
+        area = poly([q["area"]])
+        out = lambda x, y: not area.covers(Point(x, y))
+        d["floors"] = [f for f in d["floors"] if out(*np.mean(f["ring"], 0))]
+        d["lines"] = [r for r in d["lines"] if out(*np.mean(r[0], 0))]
+        for name in d["props"]:
+            d["props"][name] = [p for p in d["props"][name] if out(p[0], p[1])]
+        for name, items in q["props"].items():
+            d["props"].setdefault(name, []).extend(items)
+        for m in q["marks"]:
+            shape = poly([m["ring"]]) if "ring" in m else LineString(m["line"]).buffer(m["width"] / 2, quad_segs=2, join_style=2)
+            d["floors"].append({"kind": "floor", "color": m["color"], "shape": shape})
+
     def floors(self, src, keep_out, houses):
         """What was laid last lies on top; everything below is cut away, so nothing flickers."""
         top, by, self.pond = [], {}, []
         for d in src:
-            items = [(f["kind"], f["color"], poly([f["ring"]])) for f in d.get("floors", [])] + [("floor", "#eceae2", poly(r)) for r in d.get("lines", [])]
+            items = [(f["kind"], f["color"], f["shape"] if "shape" in f else poly([f["ring"]])) for f in d.get("floors", [])] + [("floor", "#eceae2", poly(r)) for r in d.get("lines", [])]
             for kind, color, p in reversed(items):
                 free = p.difference(union([q for q in top if q.intersects(p)])).difference(union([keep_out.near(p), houses.near(p)]))
                 top.append(p)

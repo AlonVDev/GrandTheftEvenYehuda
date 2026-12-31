@@ -125,6 +125,13 @@ export function arrow(g: CanvasRenderingContext2D, x: number, y: number, angle: 
 }
 
 /** The pin of a chosen place; its tip is at x, y. */
+/** The outline of a picked square, through its corners on the screen. */
+export function square(g: CanvasRenderingContext2D, corners: (readonly [number, number])[]) {
+  g.beginPath(); for (const [x, y] of corners) g.lineTo(x, y); g.closePath();
+  g.fillStyle = '#f0a93b40'; g.fill(); g.lineJoin = 'round';
+  g.strokeStyle = '#10262e'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#f0a93b'; g.lineWidth = 2.5; g.stroke();
+}
+
 export function pin(g: CanvasRenderingContext2D, x: number, y: number) {
   g.fillStyle = '#10262e40'; g.beginPath(); g.ellipse(x, y, 9, 4, 0, 0, 7); g.fill();
   g.fillStyle = '#e5392d'; g.strokeStyle = '#fff'; g.lineWidth = 2.5;

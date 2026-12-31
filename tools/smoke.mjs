@@ -120,11 +120,12 @@ const streets = async () => {
   for (let i = 0; i < 3000 && !(t.tiles.complete && t.tiles.under(815, 281)); i++) { t.tiles.step(); await wait(5); }
   t.me.place(815, t.world.ground(815, 200, -281, 300) + 0.1, -281);
   const went = new Map(); let cars = 0, people = 0;
-  for (let i = 0; i < 1500; i++) { t.frame(1 / 60, {}); if (i % 25 === 0) await wait(4); for (const { car } of L.traffic.pilots) went.set(car, (went.get(car) ?? 0) + Math.abs(car.speed) / 60); cars = Math.max(cars, L.traffic.pilots.length); people = Math.max(people, L.crowd.walkers.length); }
+  // Cars turn up by chance: 25 seconds are nearly always enough, and four times that always.
+  for (let i = 0; i < 1500 || (i < 6000 && (cars < 2 || people < 2)); i++) { t.frame(1 / 60, {}); if (i % 25 === 0) await wait(4); for (const { car } of L.traffic.pilots) went.set(car, (went.get(car) ?? 0) + Math.abs(car.speed) / 60); cars = Math.max(cars, L.traffic.pilots.length); people = Math.max(people, L.crowd.walkers.length); }
   Object.assign(out, { cars, people, went: Math.max(0, ...went.values()) });
   // Stolen from its left side, on the crossing of a straight street.
   L.traffic.most = 0; const V = t.me.position.constructor, h = -1.93, at = new V(806, 0, -272.4); at.y = t.world.ground(at.x, 200, at.z, 300) + 0.05;
-  for (const c of [...t.garage.live]) if (c.position.distanceTo(at) < 25) { c.pilot = null; c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); }
+  const clear = () => { for (const c of [...t.garage.live]) if (c !== t.ride && c.position.distanceTo(at) < 40) { c.pilot = null; t.garage.remove(c); } }; clear();
   const c = t.garage.make('micra', 0x5f7890, at, h); c.pilot = () => ({ moveX: 0, moveY: 0, jumpHeld: true }); c.driver = L.crowd.hire();
   const p = at.clone().set(1.5, 0, -0.6).applyQuaternion(c.turn).add(at); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z); t.frame(1 / 60, {});
   t.use(); Object.assign(out, { stolen: t.ride === c && c.driven && !c.pilot, thrown: L.crowd.walkers.some((w) => w.mode !== 'walk') });
@@ -135,8 +136,8 @@ const streets = async () => {
   // The nearest lamp: the car stands before it and drives into it.
   let lamp = null, least = 1e9; t.town.field.near({ lamp_green: 1, lamp_modern: 1 }, at.x, at.z, 150, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (d < least) { least = d; lamp = [l[i], l[i + 1], l[i + 2]]; } });
   if (lamp) { const n = L.debris.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.debris.count - n; }
-  // As battered as it gets, it still drives; then its boot is opened from outside, and looked into out of the walker's own eyes.
-  c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
+  // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile is out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
+  clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
   for (let i = 0; i < 200 && Math.abs(c.speed) > 0.2; i++) t.frame(1 / 60, { jumpHeld: true });
   t.use(); out.left = !t.ride.driven && !t.me.busy;
   const tail = at.clone().set(0, 0, c.shape.bb[2] - 0.45).applyQuaternion(c.turn).add(c.position); t.me.place(tail.x, t.world.ground(tail.x, 200, tail.z, 300) + 0.05, tail.z); t.frame(1 / 60, {});
@@ -178,9 +179,11 @@ const debug = async () => {
   const gap = (p) => p.y - (t.world.ground(p.x, p.y + 1, p.z, 60) ?? -99);
   t.frame(1 / 60, { fly: true }); out.off = t.me.flying;
   el('#mini').click(); el('[data-switch=debug]').click();
-  const go = async (x, z) => { if (el('#map').hidden) el('#mini').click(); const page = t.hud.map.page; page.x = x; page.y = z; do await wait(50); while (t.hud.map.waiting); /* a pin lands where the last drawn picture looks */ t.hud.map.accept(); el('[data-do=go]').click(); await settle(); };
+  const go = async (x, z) => { if (el('#map').hidden) el('#mini').click(); const page = t.hud.map.page; page.x = x; page.y = z; do await wait(50); while (t.hud.map.waiting); /* a pin lands where the last drawn picture looks */ t.hud.map.accept(); out.link = el('.go').hidden ? '' : el('.go a').href; el('[data-do=go]').click(); await settle(); };
   const away = (p, x, z) => Math.hypot(p.x - x, p.z - z);
   await go(600, -900); out.foot = [away(t.me.position, 600, -900), gap(t.me.position)];
+  // A tile sent by the data map: the middle of the one round 810 east, 274 north.
+  location.hash = '#tile=625908/424889'; await wait(50); await settle(); out.sent = [away(t.me.position, 810, -274), gap(t.me.position), location.hash];
   await go(4000, -900); out.beyond = t.world.toEdge(t.me.position.x, -t.me.position.z);
   const m = t.me, start = m.position.clone();
   t.frame(1 / 60, { fly: true }); out.flying = m.flying;
@@ -239,12 +242,21 @@ async function play(b, url, size) {
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
-      ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
+      ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a pin links to its tile on the data map', /\/map\/#tile=\d+\/\d+$/.test(pins.link), pins.link], ['a tile sent by the data map is a place to go to', pins.sent[0] < 60 && Math.abs(pins.sent[1]) < 0.3 && !pins.sent[2], pins.sent], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);
     for (const l of bad) console.log('  ' + l);
     return !bad.length;
   } finally { await g.close(); }
+}
+
+/** The search of the /map page: a shop by a part of its name, a street, and a house by its number. */
+async function searching(page) {
+  const top = (text) => page.fill('#find', text).then(() => page.textContent('#hits [role=option] span')), picture = () => page.evaluate(() => document.getElementById('map').toDataURL());
+  const before = await picture(), shop = await top('סטופ'), street = await top('השומרון'), house = await top('השומרון 6');
+  await page.press('#find', 'Enter');
+  await page.waitForTimeout(500);
+  return { shop: shop === 'סטופמרקט', street: street === 'השומרון', house: house === 'השומרון 6' && (await page.textContent('#found')) === house, moved: (await picture()) !== before };
 }
 
 /** "Images and data" on the /map page, with one made-up photo: a tap on its name brings the map there, a switch draws its file. */
@@ -254,6 +266,7 @@ async function usedSection(page) {
   await page.click('#used > summary');
   await page.waitForSelector('#used .photos button');
   await page.click('#used .photos button');
+  await page.click('#fit'); // the search before this left the map close to one house, where no tree may be
   await page.waitForTimeout(400);
   const before = await picture();
   await page.click('#used details:nth-of-type(2) > summary');
@@ -283,8 +296,11 @@ async function map(b, url) {
       const ui = await page.evaluate(() => ({ dir: document.documentElement.dir, facts: document.querySelectorAll('#facts dt').length, failed: !document.getElementById('failed').hidden, street: document.getElementById('street_link').href }));
       await page.click('#lang');
       const en = await page.evaluate(() => document.documentElement.dir + document.querySelector('h1').textContent);
-      const used = await usedSection(page);
-      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['a tap offers Street View of that place', /map_action=pano&viewpoint=32\.\d+,34\.\d+$/.test(ui.street), ui.street], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
+      await page.evaluate(() => { location.hash = '#tile=625908/424889'; });
+      await page.waitForTimeout(200);
+      const sent = await page.evaluate(() => ({ facts: document.getElementById('facts').textContent, link: document.getElementById('game_link').href, hash: location.hash }));
+      const found = await searching(page), used = await usedSection(page);
+      bad.push(...wanted([['map draws', shades > 20, shades], ['a tap tells about the square', ui.facts >= 4, ui.facts], ['Hebrew is right to left', ui.dir === 'rtl', ui.dir], ['English is left to right', en === 'ltrData map', en], ['a tap offers Street View of that place', /map_action=pano&viewpoint=32\.\d+,34\.\d+$/.test(ui.street), ui.street], ['a tile sent by the game is picked, with a way back', sent.facts.includes('20/625908/424889.jpg') && sent.link === `${url}#tile=625908/424889` && !sent.hash, JSON.stringify(sent)], ['search finds a shop, a street and a house', found.shop && found.street && found.house && found.moved, JSON.stringify(found)], ['images and data: closed, then lists, draws and finds a photo', used.closed && used.files > 30 && used.sources > 5 && used.drawn && used.picked, JSON.stringify(used)], ['no failure note', !ui.failed, ui.failed], [photos ? 'asks for the photos' : 'asks once for photos that are not there', photos ? asked > 1 : asked === 1, asked], ['no errors on the map page', !errors.length, errors.slice(0, 3).join(' | ')]]));
     } finally { await ctx.close(); }
   }
   console.log(`${bad.length ? 'FAIL' : 'PASS'} map page`);

@@ -8,5 +8,6 @@ export class Settings {
   onChange: (s: Switch) => void = () => {};
   constructor() { for (const s of Object.keys(START) as Switch[]) { const v = localStorage.getItem(key(s)); if (v) this.on[s] = v === '1'; } }
   get(s: Switch) { return this.on[s]; }
+  set(s: Switch, on: boolean) { if (this.on[s] !== on) this.flip(s); }
   flip(s: Switch) { this.on[s] = !this.on[s]; localStorage.setItem(key(s), this.on[s] ? '1' : '0'); this.onChange(s); }
 }

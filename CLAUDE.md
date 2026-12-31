@@ -3,6 +3,9 @@
 ## The game
 - A free web game in the real town of Even Yehuda, by Alon and Amit, for us and
   a few friends. Walk, drive, get chased, fight (cartoon style, no blood).
+- The goal: as accurate as possible to the real Even Yehuda. This covers everything in town: streets,
+  buildings, heights, shops, trees, signs, colours. When there is a choice, take the one closer to
+  the real place. Where the truth isn't known, find it out or mark it as a guess, never invent it silently.
 - Look: White City's. Speed and structure: GEY's (Grand Even Yehuda).
 - Desktop, phone (touch) and gamepad. Hebrew (right to left) and English.
 - Zero spending beyond our Claude plans.

@@ -24,6 +24,7 @@ PICTURES = ROOT / "public" / "map" / "photos"
 JPEG_END = b"\xff\xd9"
 LAYER, ZOOM, WIDEST = "orto2026me", 20, 15
 IN_THE_GROUND = ("manhole", "drain")
+SAME_PLACE = 60  # metres
 TREES = ("palm", "ey_cypress")
 
 
@@ -146,13 +147,19 @@ def town():
     layout, street = (json.loads((built / f"{name}.json").read_text(encoding="utf-8")) for name in ("2_layout", "5_street"))
     border = [tuple(p) for p in read("gey/playarea.json")["ring"]]
     near = lambda points: any(inside(border, p[0], p[1]) for p in points)
-    trees, objects = [], []
+    trees, objects, homes, places = [], [], {}, []
     for f in sorted((ROOT / "public" / "world").glob("t_*.json")):
         tile = json.loads(f.read_text(encoding="utf-8"))
         trees += tile["trees"]
         for kind, items in tile["props"].items():
             if not kind.startswith(IN_THE_GROUND):
                 (trees if kind.startswith(TREES) else objects).extend(items)
+        for p in tile["plates"]:
+            homes.setdefault(p["street"], []).append([p["number"], p["x"], p["y"]])
+        for s in tile["shops"]:
+            # A sign has two sides, and some are single letters.
+            if len(s["name"]) > 1 and not any(q["name"] == s["name"] and math.dist((q["x"], q["y"]), (s["x"], s["y"])) < SAME_PLACE for q in places):
+                places.append({k: s[k] for k in ("name", "sub", "category", "x", "y")})
     # Street areas are few and long, so they are all kept: the page cuts them at the border.
     areas = lambda polygons: [[pack(ring) for ring in p] for p in polygons]
     rings = lambda items: [[pack(i["ring"])] for i in items if near(i["ring"])]
@@ -171,6 +178,8 @@ def town():
     size = save("town.json", {"border": pack(border), "queue": queue(), "rank": packed(), "layers": [{"id": k, "kind": kind, "items": items} for k, (kind, items) in layers.items()]})
     counts = ", ".join(f"{len(items) // (2 if kind == 'dot' else 1)} {k}" for k, (kind, items) in layers.items())
     print(f"PASS town.json {size:.1f} MB: {counts}")
+    save("find.json", {"homes": homes, "places": places})
+    print(f"PASS find.json: {sum(map(len, homes.values()))} house numbers in {len(homes)} streets, {len(places)} places")
     map_sources.write(OUT, pack)
 
 

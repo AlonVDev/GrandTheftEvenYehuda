@@ -15,9 +15,9 @@ const LOOK: Record<string, { fill?: string; line?: string; width?: number; metre
   crossings: { fill: '#ffffff', metres: 3 },
   objects: { fill: '#c79bff', metres: 1.2 },
 };
-export const COLOUR: Record<string, string> = { photos: '#2a7fb8', squares: '#ffd84d', ...Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v.line && !v.fill ? v.line : v.fill!.slice(0, 7)])) };
+export const COLOUR: Record<string, string> = { photos: '#2a7fb8', street_names: '#f2efe9', squares: '#ffd84d', ...Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v.line && !v.fill ? v.line : v.fill!.slice(0, 7)])) };
 /** Photos still to come: the sooner, the brighter. */
-export const TURN = ['#f0653a', '#a84f38', '#66413a', '#3b3439'];
+export const TURN = ['#f7a23b', '#f0653a', '#a84f38', '#66413a', '#3b3439'];
 /** Photos to correct the map from: the more important, the stronger. The last one is for finished photos. */
 export const RANK = ['#ffd21f', '#3db8ff', '#b06bd6', '#6f7a86', '#37d67a'];
 const OUTSIDE = '#12181d', INSIDE = '#1f2a2f', MISSING = '#ffffff24', BORDER = '#f0a93b', PICKED = '#ffffff';
@@ -34,13 +34,13 @@ export class View {
   readonly waiting: Waiting;
   readonly ranking: Ranking;
   readonly layers: { id: string; kind: Kind; blocks: Block[] }[];
-  readonly on = new Set(['rank', 'photos', 'queue', 'sidewalks', 'streets', 'buildings']);
+  readonly on = new Set(['street_names', 'rank', 'photos', 'queue', 'sidewalks', 'streets', 'buildings']);
   picked: { photo: [number, number] | null; square: [number, number] | null } = { photo: null, square: null };
   squares: GameSquares | null = null;
   /** Space the panel covers, in screen pixels: the town is fitted beside it. */
   cover = { left: 0, right: 0, bottom: 0 };
   /** Drawn over the map's own layers, in metres; px is the size of a screen pixel. */
-  over: ((ctx: CanvasRenderingContext2D, seen: Box, px: number) => void) | null = null;
+  readonly over: ((ctx: CanvasRenderingContext2D, seen: Box, px: number) => void)[] = [];
   private readonly ctx: CanvasRenderingContext2D;
   private readonly border = new Path2D();
   private readonly borderBox: Box;
@@ -76,11 +76,14 @@ export class View {
   toScreen(x: number, y: number): [number, number] { return [(x - this.x) * this.scale + innerWidth / 2, (this.y - y) * this.scale + innerHeight / 2]; }
 
   /** Bring a place to the middle of what the panel leaves free, close enough to see the houses. */
-  goTo(x: number, y: number) {
-    const { left, right, bottom } = this.cover;
-    this.scale = Math.max(this.scale, 2);
-    this.x = x - (left - right) / 2 / this.scale;
-    this.y = y - bottom / 2 / this.scale;
+  goTo(x: number, y: number) { this.show([x, y, x, y], Math.max(this.scale, 2)); }
+
+  /** Fit a part of the map into what the panel leaves free, at most this close. */
+  show([x0, y0, x1, y1]: Box, closest: number) {
+    const { left, right, bottom } = this.cover, w = innerWidth - left - right, h = innerHeight - bottom;
+    this.scale = Math.max(this.least, Math.min(closest, (w / (x1 - x0)) * 0.75, (h / (y1 - y0)) * 0.75));
+    this.x = (x0 + x1) / 2 - (left - right) / 2 / this.scale;
+    this.y = (y0 + y1) / 2 - bottom / 2 / this.scale;
     this.redraw();
   }
 
@@ -164,8 +167,8 @@ export class View {
     }
     ctx.strokeStyle = BORDER; ctx.lineWidth = 3 * px; ctx.lineJoin = 'round';
     ctx.stroke(this.border);
-    this.over?.(ctx, seen, px);
     this.drawPicked(px);
+    for (const draw of this.over) draw(ctx, seen, px);
   }
 
   private photoBox(i: number, j: number, wide = 1): Box {

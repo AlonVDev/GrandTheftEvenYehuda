@@ -1,10 +1,12 @@
 // The whole town on the full screen, in 3D or as a flat drawing. The game stands still while it is open.
-// Fingers, mouse, keys and gamepad move it; in debug mode a pin on it is a place to go to at once.
+// Fingers, mouse, keys and gamepad move it; in debug mode a tap picks a place to go to
+// at once, and the satellite tile it lies in, which the data map (/map) can show.
+import { TAB, mapLink, tileAt, tileRing } from '../map/link.ts';
 import { FlatMap } from './flatmap.ts';
 import { type GestureActions, gestures } from './gestures.ts';
 import type { Player } from './minimap.ts';
 import { ModelMap } from './modelmap.ts';
-import { type PlanDrawing, pin } from './plandraw.ts';
+import { type PlanDrawing, pin, square } from './plandraw.ts';
 import type { Settings, Switch } from './settings.ts';
 import type { Text } from './text.ts';
 import type { TownModel } from './townmodel.ts';
@@ -21,7 +23,7 @@ export interface MapPage {
   drag: GestureActions['drag'];
   pinch: GestureActions['pinch'];
   zoom(by: number, px: number, py: number): void;
-  /** The place in the town under a point of the screen, and the other way round. */
+  /** The place in the town under a point of the screen, and the other way round. The answer is good until the next question. */
   pick(px: number, py: number): Place | null;
   place(x: number, y: number): Place | null;
   /** True when the picture is not finished and must be drawn again. */
@@ -44,10 +46,13 @@ export class BigMap {
   private plan: PlanDrawing | null = null;
   private player: Player | null = null;
   private pin: Place | null = null;
+  /** The satellite tile under the pin: its corners. */
+  private tile: Place[] = [];
   private waiting = false;
   private readonly fingers: ReturnType<typeof gestures>;
 
   constructor(private readonly root: HTMLElement, private readonly canvas: HTMLCanvasElement, text: Text, private readonly settings: Settings) {
+    root.querySelector<HTMLAnchorElement>('.go a')!.target = TAB.map;
     this.g = canvas.getContext('2d')!;
     this.flat = new FlatMap(text);
     this.button('in', () => this.zoom(1.5)); this.button('out', () => this.zoom(1 / 1.5));
@@ -99,14 +104,19 @@ export class BigMap {
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-switch]')) b.ariaPressed = String(this.settings.get(b.dataset.switch as Switch));
     const model = this.page === this.model;
     this.root.classList.toggle('model', model); document.body.classList.toggle('model-map', model && this.open);
-    this.root.querySelector<HTMLElement>('[data-do=go]')!.hidden = !this.pin;
+    this.root.querySelector<HTMLElement>('.go')!.hidden = !this.pin;
     this.root.querySelector<HTMLElement>('.how')!.hidden = !this.settings.get('debug') || !!this.pin;
   }
 
   private drop(px: number, py: number) {
     if (!this.settings.get('debug')) return;
     const at = this.page.pick(px, py);
-    this.pin = at && [at[0], at[1]]; this.dress(); this.redraw();
+    this.pin = at && [at[0], at[1]];
+    if (at) {
+      const tile = tileAt(at[0], -at[1]);
+      this.tile = tileRing(tile).map(([x, y]) => [x, -y]); this.root.querySelector<HTMLAnchorElement>('.go a')!.href = mapLink(import.meta.env.BASE_URL, tile);
+    }
+    this.dress(); this.redraw();
   }
   private travel() { const to = this.pin; if (to) { this.close(); this.onTravel(to[0], to[1]); } }
 
@@ -128,8 +138,13 @@ export class BigMap {
   private draw(): boolean {
     const r = Math.min(2, devicePixelRatio);
     if (!this.plan) return false; // the empty map keeps its land colour
-    const more = this.page.draw(this.g, r, this.plan, this.player!), at = this.pin && this.page.place(this.pin[0], this.pin[1]);
-    if (at) pin(this.g, at[0], at[1]);
+    const more = this.page.draw(this.g, r, this.plan, this.player!);
+    if (this.pin) {
+      const corners = this.tile.flatMap(([x, y]) => { const c = this.page.place(x, y); return c ? [[c[0], c[1]] as const] : []; });
+      if (corners.length === 4) square(this.g, corners);
+      const at = this.page.place(this.pin[0], this.pin[1]);
+      if (at) pin(this.g, at[0], at[1]);
+    }
     return more;
   }
 }

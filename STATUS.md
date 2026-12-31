@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-28.
+Updated 2026-12-30.
 
 - Play: https://alonvdev.github.io/GrandTheftEvenYehuda/ (`?fps` shows the frame rate,
   `?quality=desktop`, `strong` or `phone` forces a version, `?lang=en` starts in English).
@@ -16,8 +16,10 @@ Updated 2026-12-28.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, the ones still to come by priority, and the game's own map, built again with every publish).
   A closed section lists every image and data file the map is made from, and draws them on the map.
-  A tapped square offers Google's Street View of the place. New photos
-  are added after each night's download, houses first. Alon will make the
+  A tapped square offers Google's Street View of the place, and teleporting there in the game. In debug mode a tap on
+  the game's big map picks the satellite tile there, which opens in the data map.
+  Street names come from the game's own map file, and a search finds streets, houses by number, shops and places. New photos
+  are added after each night's download, Hadassim first, then houses. Alon will make the
   repository private once the running work is finished.
 - The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
   Clouds drift, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
@@ -26,14 +28,17 @@ Updated 2026-12-28.
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
 - Next: the gaps below, then the other menus.
-- To look at by eye: 78 houses whose GovMap correction is over 4 m or lands on a road
+- To look at by eye: 57 houses whose GovMap correction is over 4 m or lands on a road
   (data/report/moves.json).
-- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). Every photo saved
-  so far was looked at once: 692 house outlines redrawn, 231 false houses removed (pools, lawns, shade sails, parked
-  things) and 96 added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
+- The map is fixed from GovMap's aerial photos, in the order on the /map page (tools/photo_rank.py). 5,227 photos
+  are done, about 1,900 saved ones are still to do: 1,120 house outlines redrawn, 335 false houses removed (pools, lawns, shade sails, parked
+  things) and 367 added that were missing (data/fixes/buildings.json, "add": their floors are estimates); streets,
   junctions, roundabouts, car parks and medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The
-  Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 2,152
+  Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 3,105
   houses and went through every redrawn or added one again. New photos arrive daily until early January.
+  Hadassim goes first: all its photos are done, with the new flats south of it (17 blocks, 4 floors is a
+  guess) and the sports ground north of it (data/fixes/built.json, "again"). Still open there:
+  the shed over the path from Amit's walk video (map 489, 2117), whose steps stand under its roof.
   Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
 - Known gaps: awnings. The strong
   version was not run on a real phone or graphics card here.
