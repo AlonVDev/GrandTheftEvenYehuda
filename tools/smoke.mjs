@@ -247,11 +247,12 @@ const ownEyes = async () => {
   const t = window.__test, c = t.camera, v = t.view, was = v.inside, real = t.renderer.render, car = t.ride, out = { jump: 0, turn: 0, bob: 0, off: 0, left: 0, doors: 0, seat: 0, back: false };
   const P = c.position.clone(), Q = c.quaternion.clone(), side = c.position.clone().set(2.1, 0, -0.8).applyQuaternion(car.turn).add(car.position);
   t.renderer.render = () => {}; v.inside = true;
-  // The square of the map may have gone while the player was elsewhere: wait for it.
-  for (let i = 0; i < 1500 && !(t.tiles.complete && i > 30); i++) { t.me.place(side.x, car.position.y + 0.2, side.z); t.frame(1 / 60, {}); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 10)); }
+  // The square of the map may have gone while the player was elsewhere: wait for it, and for the car to stand on it.
+  let still = 0;
+  for (let i = 0; i < 1500 && !(t.tiles.complete && i > 30 && still > 20); i++) { still = Math.abs(car.position.y - (t.world.ground(car.position.x, car.position.y + 1, car.position.z, 300) ?? -99)) < 0.6 && car.velocity.length() < 0.05 ? still + 1 : 0; side.set(2.1, 0, -0.8).applyQuaternion(car.turn).add(car.position); t.me.place(side.x, car.position.y + 0.2, side.z); t.frame(1 / 60, {}); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 10)); }
   t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z);
-  const go = (n, a = {}, see = () => {}) => { for (let i = 0; i < n; i++) { P.copy(c.position); Q.copy(c.quaternion); t.frame(1 / 60, a); const d = P.distanceTo(c.position), move = t.ride.driven ? Math.abs(t.ride.speed) / 60 : t.me.speed / 60; if (d - move > out.jump) { out.jump = d - move; out.where = `${v.doing} ${i}`; } out.turn = Math.max(out.turn, Q.angleTo(c.quaternion)); see(); } };
-  t.frame(1 / 60, {}); t.frame(1 / 60, {}); go(30);
+  const go = (n, a = {}, see = () => {}) => { for (let i = 0; i < n; i++) { P.copy(c.position); Q.copy(c.quaternion); t.frame(1 / 60, a); const d = P.distanceTo(c.position), move = t.ride.driven ? Math.abs(t.ride.speed) / 60 : t.me.speed / 60; if (d - move > out.jump) { out.jump = d - move; out.where = `${v.doing} ${i} of ${n}, at ${[P, c.position, t.me.position, t.ride.position].map((q) => q.toArray().map((x) => x.toFixed(2)).join(" ")).join(" | ")}, ${t.ride.kind}`; } out.turn = Math.max(out.turn, Q.angleTo(c.quaternion)); see(); } };
+  t.frame(1 / 60, {}); t.frame(1 / 60, {}); v.jump(); t.frame(1 / 60, {}); go(30);
   // Both hands stay on the rim, and the wheel turns the way the car does.
   const wheel = c.position.clone(), hand = c.position.clone(), hold = () => { const r = t.ride, m = r.dressed.full?.rim, h = r.hands; if (!m) return; out.left = Math.max(out.left, h.angle * Math.sign(r.steering)); wheel.copy(m.middle).applyQuaternion(r.turn).add(r.position); for (const [i, b] of [[0, 6], [1, 9]]) if (h.hands[i].k === 1 && h.lever === 0) { const d = hand.setFromMatrixPosition(t.me.figure.bones[b].matrixWorld).distanceTo(wheel); if (h.reach < 0.45 && t.ride.driven) out.off = Math.max(out.off, Math.abs(d - m.far[0])); } };
   let lo = 9, hi = -9; go(25, { moveY: -1 }); go(50, { moveY: -1 }, () => { const y = c.position.y - t.me.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }); out.bob = hi - lo;

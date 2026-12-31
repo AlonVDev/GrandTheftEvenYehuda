@@ -250,13 +250,20 @@ export class Boarding {
       if (this.t > 0.58) this.sat(c);
       return;
     }
-    if (this.stage === 'leave') { this.sitting(me.figure, c, smooth(this.t, 0, 0.2)); if (this.t > 0.32) this.go('out'); return; }
+    if (this.stage === 'leave') { this.sitting(me.figure, c, smooth(this.t, 0, 0.2)); if (this.t > 0.32) { this.go('out'); this.start.copy(me.model.position); this.tilt.copy(me.model.quaternion); me.figure.bones.forEach((b, i) => (this.sat0[i] ??= new THREE.Quaternion()).copy(b.quaternion)); } return; }
     const end = OUT.t[OUT.t.length - 1];
-    this.place(me.figure, c, m, OUT, Math.min(this.t, end)); this.hand(me.figure, true, this.edge(c, m, Q), at(OUT, 'ho', this.t));
-    me.position.copy(me.model.position); me.heading = me.model.rotation.y;
+    this.place(me.figure, c, m, OUT, Math.min(this.t, end));
+    // The body gets up from the way it sat, with no jerk: a car on a slope had it tilted.
+    const k = 1 - smooth(this.t, 0, 0.3), way = me.model.rotation.y;
+    if (k > 0) { me.model.position.lerp(this.start, k); me.model.quaternion.slerp(this.tilt, k); me.figure.bones.forEach((b, i) => b.quaternion.slerp(this.sat0[i], k)); me.model.updateMatrixWorld(true); }
+    this.hand(me.figure, true, this.edge(c, m, Q), at(OUT, 'ho', this.t));
+    me.position.copy(me.model.position); me.heading = way;
     if (this.t >= end) { this.stage = null; c.wait = false; c.door('FL', false, 1.6); this.free(); }
   }
 
+  /** How the bones lay when the driver began to get up. */
+  private readonly sat0: THREE.Quaternion[] = [];
+  private readonly tilt = new THREE.Quaternion();
   /** The first moment of a move starts from where the body stood. */
   private soften(k: number) {
     const o = this.me.model, p = this.me.position;
