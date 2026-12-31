@@ -1,9 +1,11 @@
-// Third-person camera for walking and driving. It never goes through walls.
+// The camera behind somebody who walks or drives, which never goes through walls, and the view out of one's own eyes.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import type { Actions } from '../input/input.ts';
 import type { Physics } from '../world/physics.ts';
 import { VIEW, WALK } from './config.ts';
+import type { Figure } from './figure.ts';
+import { eyeFov, Head } from './head.ts';
 
 export interface Chased { heading: number; speed: number; velocity: THREE.Vector3; size: { long: number; high: number }; position: THREE.Vector3; turn: THREE.Quaternion; shape: { eye: readonly number[]; bb: readonly number[] } }
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -30,6 +32,22 @@ export class ChaseCamera {
   /** Speed of the walker, and how far the eyes are ahead of the feet for it. */
   pace = 0;
   private bent = VIEW.ahead[0];
+  /** The body whose eyes these are, and the speed of a fall that has just ended. */
+  body: Figure | null = null;
+  fell = 0;
+  readonly nods = new Head();
+  /** 0 open to 1 shut: a hard knock makes one blink. */
+  lids = 0;
+  /** What one did last, seen from inside; what is left of the way from there to the new place of the eyes, and for how long. */
+  private doing: 'foot' | 'door' | 'seat' | null = null;
+  private readonly left = new THREE.Vector3();
+  private readonly last = new THREE.Vector3();
+  private going = 0;
+  private readonly at = new THREE.Vector3();
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly level = new THREE.Quaternion();
+  private hurt = 0;
+  private settle = false;
   private neck = { yaw: 0, pitch: 0 };
   private readonly spin = new THREE.Quaternion();
   private readonly nod = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -43,8 +61,18 @@ export class ChaseCamera {
   behind(heading: number) { this.yaw = heading + Math.PI; this.fresh = true; }
 
   update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: Chased | null, through = false, walking = false) {
-    if (car && this.inside) { this.seat(dt, a, car); return; }
-    if (walking && this.inside) { this.eyes(dt, a, target); return; }
+    if (this.inside && !through) {
+      const now = car ? 'seat' : walking ? 'foot' : 'door', c = this.camera, was = this.doing, f = eyeFov(VIEW.seat.fov, c.aspect);
+      if (c.near !== VIEW.seat.near || Math.abs(c.fov - f) > 0.01) { c.near = VIEW.seat.near; c.fov = f; c.updateProjectionMatrix(); this.fresh = true; }
+      if (was !== now) { this.nods.rest(); this.up.set(0, 1, 0); this.settle = was !== null; if (car) this.neck.yaw = was ? THREE.MathUtils.clamp(turn(this.yaw - car.heading - Math.PI), -VIEW.seat.yaw, VIEW.seat.yaw) : 0; if (was === 'door' || now === 'door') this.neck.pitch = car ? -this.pitch : 0; if (was === 'seat') this.pitch = -this.neck.pitch; }
+      if (car) this.seat(dt, a, car); else if (walking) this.eyes(dt, a, target); else this.doors(dt, a);
+      // From one place to the next the eyes go, they don't jump.
+      if (was && was !== now) { this.left.subVectors(this.last, c.position); this.going = this.left.length() < 1.2 ? 1 : 0; }
+      if (this.going > 0) { this.going = Math.max(0, this.going - dt / 0.4); c.position.addScaledVector(this.left, THREE.MathUtils.smoothstep(this.going, 0, 1)); }
+      this.last.copy(c.position); this.doing = now; c.getWorldDirection(this.look);
+      return;
+    }
+    this.doing = null; this.lids = 0;
     if (this.camera.near !== VIEW.near) { this.camera.near = VIEW.near; this.camera.updateProjectionMatrix(); this.fresh = true; }
     const v = car ? VIEW.car : VIEW.foot;
     this.yaw -= a.lookX;
@@ -70,28 +98,49 @@ export class ChaseCamera {
 
   /** On foot, out of the walker's eyes. */
   private eyes(dt: number, a: Actions, feet: THREE.Vector3) {
-    const S = VIEW.seat, c = this.camera;
+    const c = this.camera, h = this.nods;
     this.yaw -= a.lookX; this.pitch = THREE.MathUtils.clamp(this.pitch + a.lookY, -1.3, 1.35);
-    if (c.near !== S.near || c.fov !== S.fov) { c.near = S.near; c.fov = S.fov; c.updateProjectionMatrix(); this.fresh = true; }
     if (this.fresh) { this.smooth.copy(feet); this.fresh = false; }
     this.smooth.x = feet.x; this.smooth.z = feet.z; this.smooth.y += (feet.y - this.smooth.y) * Math.min(1, dt * VIEW.pull);
-    c.position.copy(this.smooth); c.position.y += VIEW.eyes; 
+    // The clip knows how a head goes with the steps: sideways, up and down. How far forward it leans is `bent`.
+    if (this.body) { this.body.head(this.at); this.at.set(-this.at.x, this.at.y, 0); h.walk(dt, this.at, this.fell); }
+    this.fell = 0; this.lids = 0;
     this.bent += (VIEW.ahead[0] + VIEW.ahead[1] * Math.min(1, this.pace / WALK.run) - this.bent) * Math.min(1, dt * 6);
-    c.position.x -= Math.sin(this.yaw) * this.bent; c.position.z -= Math.cos(this.yaw) * this.bent;
-    c.quaternion.setFromEuler(this.nod.set(-this.pitch, this.yaw, 0)); c.getWorldDirection(this.look);
+    const s = Math.sin(this.yaw), k = Math.cos(this.yaw);
+    c.position.set(this.smooth.x - s * this.bent + k * h.off.x, this.smooth.y + VIEW.eyes + h.off.y, this.smooth.z - k * this.bent - s * h.off.x);
+    c.quaternion.setFromEuler(this.nod.set(-this.pitch + h.pitch, this.yaw + h.yaw, h.roll));
   }
 
-  /** The driver's own view: moves with the car, and the head turns as far as a neck can. */
+  /** Getting in and out: the eyes are where the body's head is, and look where it goes. */
+  private doors(dt: number, a: Actions) {
+    const b = this.body, c = this.camera, S = VIEW.seat;
+    if (!b) return;
+    const to = b.model.rotation.y + Math.PI, k = 1 - Math.exp(-dt * 5.5);
+    this.yaw += turn(to - this.yaw) * k - a.lookX; this.pitch = THREE.MathUtils.clamp(this.pitch + (0.24 - this.pitch) * k * 0.7 + a.lookY, -S.up, -S.down);
+    b.model.updateMatrixWorld(true); this.at.set(0, 0, 0); b.bones[3].localToWorld(this.at);
+    // The bone ends where the neck begins: the eyes are over it and in front.
+    c.position.copy(this.at); c.position.y += VIEW.bone[0]; c.position.x -= Math.sin(this.yaw) * VIEW.bone[1]; c.position.z -= Math.cos(this.yaw) * VIEW.bone[1];
+    c.quaternion.setFromEuler(this.nod.set(-this.pitch, this.yaw, 0)); this.lids = 0; this.fresh = true;
+  }
+
+  /** The driver's own view: the head sits loosely in the car, holds itself upright and turns as far as a neck can. */
   private seat(dt: number, a: Actions, car: Chased) {
-    const h = this.neck, S = VIEW.seat, c = this.camera, e = car.shape.eye, roof = car.shape.bb[4];
-    this.idle = a.lookX || a.lookY ? 0 : this.idle + dt;
+    const h = this.neck, S = VIEW.seat, c = this.camera, e = car.shape.eye, roof = car.shape.bb[4], n = this.nods;
+    if (a.lookX || a.lookY) { this.idle = 0; this.settle = false; } else this.idle += dt;
     h.yaw = THREE.MathUtils.clamp(h.yaw - a.lookX, -S.yaw, S.yaw); h.pitch = THREE.MathUtils.clamp(h.pitch - a.lookY, S.down, S.up);
-    if (this.idle > 1.6 && Math.abs(car.speed) > 2) { const k = Math.exp(-dt * 3); h.yaw *= k; h.pitch *= k; }
-    if (c.near !== S.near || c.fov !== S.fov) { c.near = S.near; c.fov = S.fov; c.updateProjectionMatrix(); }
+    if (this.settle || (this.idle > 1.6 && Math.abs(car.speed) > 2)) { const k = Math.exp(-dt * 3); h.yaw *= k; h.pitch *= k; if (Math.abs(h.yaw) + Math.abs(h.pitch) < 0.01) this.settle = false; }
+    // Speed in the car's own frame, where left is x.
+    const v = this.at.copy(car.velocity).applyQuaternion(this.spin.copy(car.turn).invert()), rate = turn(car.heading - this.faced) / Math.max(dt, 1e-3); v.x = -v.x;
+    if (this.fresh) { this.faced = car.heading; this.hurt = v.length(); this.up.set(0, 1, 0).applyQuaternion(car.turn); n.rest(); this.fresh = false; }
+    n.drive(dt, v, this.faced === car.heading ? 0 : THREE.MathUtils.clamp(rate, -2.5, 2.5)); this.faced = car.heading;
+    const knock = Math.abs(v.length() - this.hurt); this.hurt = v.length();
+    this.lids = knock > S.knock ? 1 : Math.max(0, this.lids - dt * 5);
     // The file's point is the crown of the head in a low car, and the eyes in a high one.
-    c.position.set(e[0], roof - e[1] > 0.75 ? e[1] + 0.1 : roof - 0.21, e[2] + 0.02).applyQuaternion(car.turn).add(car.position);
-    c.quaternion.copy(car.turn).multiply(this.spin.setFromEuler(this.nod.set(h.pitch, h.yaw + Math.PI, 0)));
-    c.getWorldDirection(this.look); this.yaw = car.heading + Math.PI + h.yaw; this.pitch = VIEW.car.pitch;
+    c.position.set(e[0] - n.off.x, (roof - e[1] > 0.75 ? e[1] + 0.1 : roof - 0.21) + Math.min(0.03, n.off.y), e[2] + 0.02 + n.off.z).applyQuaternion(car.turn).add(car.position);
+    // Bumps shake the car more than the head: it follows the lean of the car a little later.
+    const own = this.dir.set(0, 1, 0).applyQuaternion(car.turn); this.up.lerp(own, 1 - Math.exp(-dt * 9)).normalize();
+    c.quaternion.copy(this.level.setFromUnitVectors(own, this.up)).multiply(car.turn).multiply(this.spin.setFromEuler(this.nod.set(h.pitch + n.pitch, h.yaw + Math.PI + n.yaw + n.bend * (1 - Math.min(1, Math.abs(h.yaw))), n.roll)));
+    this.yaw = car.heading + Math.PI + h.yaw; this.pitch = VIEW.car.pitch;
   }
 
   /** The view follows where the car goes rather than where it points, gently at once and firmly when nobody looks around. */

@@ -34,9 +34,11 @@ export const CROWD = { near: 22, far: 62, scare: 9 };
 
 export const VIEW = {
   /** From the driver's seat: how far the head turns and nods, radians. */
-  seat: { near: 0.08, fov: 62, yaw: 2.1, down: -0.75, up: 0.4 },
+  seat: { near: 0.08, fov: 62, yaw: 2.1, down: -0.75, up: 0.4, /** Metres per second lost at once that make one shut the eyes. */ knock: 3.5 },
   /** Metres from the ground to the eyes of somebody who walks. */
   eyes: 1.64,
+  /** Metres from the bone of the head up and forward to the eyes. */
+  bone: [0.1, 0.1],
   /** Metres that the eyes are in front of the middle of the body, standing, and how much more at a run, when it leans forward. */
   ahead: [0.15, 0.16],
   foot: { fov: 50, distance: 3.9, height: 1.5, side: 0.32, pitch: 0.16 },

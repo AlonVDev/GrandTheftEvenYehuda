@@ -52,6 +52,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Cars never stop working: damage shows and smokes, but every car keeps driving, and none tips over (Amit, 2026-12-28).
 - Every door, bonnet, boot, fuel flap and glovebox opens with E (X on a gamepad). N is first person, at the wheel and on
   foot, with your own body in view (Amit, 2026-12-28).
+- First person is an eye, not a camera (src/game/head.ts, src/render/retina.ts): no dark corners, no sharpening, but focus, pupil, night sight and a moving head. The
+  head moves less than a real one and the pupil's blur is half as strong again, both by eye; a device set to less movement gets a calm head (Amit, 2026-12-31).
 - Shade is as bright and as grey as in White City, compared at the same spot on HaDekel (Amit asked, 2026-12-28).
   Every car near you has a soft dark patch under it, one draw call for all.
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's

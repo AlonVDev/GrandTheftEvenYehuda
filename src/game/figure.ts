@@ -42,6 +42,9 @@ export class Figure {
     this.clips = CLIPS.map((c, i) => { const a = this.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, c)!); a.play(); a.setEffectiveWeight(i ? 0 : 1); a.time = Math.random(); return a; });
   }
 
+  /** Where the pose has the head, in the body's own frame: left, up, forward. The model must stand in its place. */
+  head(out: THREE.Vector3) { this.model.updateMatrixWorld(true); return this.model.worldToLocal(out.setFromMatrixPosition(this.bones[3].matrixWorld)); }
+
   /** Stand, walk or run on, by speed in metres per second; `back`: with steps backwards. */
   walk(dt: number, s: number, back = false) {
     const walk = Math.min(1, s / 0.9), run = THREE.MathUtils.smoothstep(s, WALK.walk * 1.15, WALK.run * 0.8), k = Math.min(1, dt * 8);

@@ -95,7 +95,9 @@ async function start() {
   const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
   const garage = new Garage(physics, world, scene, ride, await spots, (x, y) => tiles.under(x, y));
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
-  view.behind(me.heading);
+  view.behind(me.heading); view.body = me.figure;
+  // Who asked their device for less movement gets a calmer head.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) view.nods.much = 0.2;
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
   const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   // The browser tests need the same light every time, so there the clock stands.
@@ -169,7 +171,7 @@ async function start() {
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
-    if (post) { post.reach.value = homes.within ? 0.6 : 1.7; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || homes.within ? 0 : sky.rays }); } else renderer.render(scene, camera);
+    if (post) { post.reach.value = homes.within ? 0.6 : 1.7; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || homes.within ? 0 : sky.rays }, EYES.value && !ends ? { dt, dark: sky.dark, lids: view.lids, fresh: travel.busy } : null); } else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
     renderer, camera, far, built, index, quality: q, landmark: town.centre, land, border,
@@ -217,7 +219,7 @@ async function start() {
     const beside = ride.driven || me.busy || me.flying ? null : garage.nearest(me.position, CAR.enter), name = ride.driven ? ride.glovebox : beside?.partAt(me.position) ?? null;
     near = beside !== null; part = name && { car: beside ?? ride, name };
     if (!ride.driven && !me.busy) me.model.visible = true;
-    EYES.value = view.inside && !me.flying && (ride.driven || !me.busy) ? 1 : 0;
+    EYES.value = view.inside && !me.flying ? 1 : 0; view.fell = me.landed();
     view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);

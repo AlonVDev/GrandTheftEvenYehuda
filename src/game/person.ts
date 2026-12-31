@@ -7,13 +7,14 @@ import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import { FLY, WALK } from './config.ts';
 import { Figure } from './figure.ts';
+import { bodyUnder } from './head.ts';
 
 export class Person {
   readonly figure: Figure;
   readonly model: THREE.Object3D;
   /** Something else moves the body now: getting into a car, or sitting in one. */
   busy = false;
-  /** Out of one's own eyes the body turns with the look, not with the way; null from outside. */
+  /** Out of one's own eyes the body turns with the look, not with the way: where the look goes, null from outside. */
   facing: number | null = null;
   /** Feet, Three.js frame, smoothed between physics steps. */
   readonly position = new THREE.Vector3();
@@ -26,6 +27,10 @@ export class Person {
   private readonly to = new THREE.Vector3();
   private readonly v = { x: 0, y: 0, z: 0 };
   private grounded = true;
+  private turning = false;
+  /** Metres a second of the fall that has just ended, until somebody asks. */
+  private fell = 0;
+  landed() { const f = this.fell; this.fell = 0; return f; }
   /** Debug mode: through the air and through walls. */
   flying = false;
   private readonly half = WALK.height / 2 - WALK.radius;
@@ -81,7 +86,8 @@ export class Person {
     if (this.v.y > 0) this.control.disableSnapToGround(); else this.control.enableSnapToGround(WALK.snap);
     this.control.computeColliderMovement(this.collider, { x: mx, y: this.v.y * dt, z: -my });
     const m = this.control.computedMovement();
-    this.grounded = this.control.computedGrounded();
+    const air = !this.grounded; this.grounded = this.control.computedGrounded();
+    if (air && this.grounded) this.fell = Math.max(0, -this.v.y);
     this.body.setNextKinematicTranslation({ x: t.x + m.x, y: t.y + m.y, z: t.z + m.z });
     this.speed = Math.hypot(m.x, m.z) / dt;
     this.from.copy(this.to);
@@ -99,7 +105,7 @@ export class Person {
     if (this.busy) return;
     this.position.lerpVectors(this.from, this.to, alpha);
     this.model.position.copy(this.position);
-    if (this.facing !== null) { const d = this.facing - this.heading; this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14); }
+    if (this.facing !== null) { const b = bodyUnder(this.facing, this.heading, this.v.x, this.v.z, this.turning), d = b.to - this.heading; this.turning = b.turning; this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * (this.speed > 0.3 ? 11 : 6)); }
     this.model.rotation.set(0, this.heading, 0);
     this.figure.walk(dt, this.speed, this.facing !== null && this.v.x * Math.sin(this.heading) + this.v.z * Math.cos(this.heading) < -0.3);
   }

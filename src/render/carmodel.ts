@@ -224,7 +224,7 @@ export class CarModel {
   }
 
   /** From the driver's seat the windows are clear; from outside they are dark. */
-  clear(on: boolean) { this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
+  clear(on: boolean) { this.glass.depthWrite = !on; this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
 
   /** drop: how far the wheel hangs below its place in the file; steer and roll in radians. */
   setWheel(i: number, key: keyof CarShape['wheels'], drop: number, steer: number, roll: number) {
