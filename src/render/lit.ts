@@ -14,6 +14,8 @@ export const LIT = {
   /** Clouds in front of the sun, seen from above, and the place of that picture; last, how much of the sun a cloud takes. */
   tShade: { value: empty() },
   uShadeAt: { value: new THREE.Vector4(0, 0, 0.001, 0) },
+  /** Sunlight that the ground throws back up at walls and the undersides of things. */
+  uBounce: { value: new THREE.Color(0, 0, 0) },
   /** Share of windows with light behind them, how bright they are, and how bright shop rooms are. */
   uHomes: { value: new THREE.Vector3(0, 0, 0.28) },
   /** Seconds, strength, and direction x, z. */
@@ -30,10 +32,19 @@ export const MOVING = new WeakMap<THREE.Material, THREE.Material>();
 export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT); }
 
 export const LIT_HEAD = /* glsl */ `
-uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor;
+uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce;
+/** How much of the sun reaches the bottom of a joint or a dent; surfaces with a depth of their own set it. */
+float carved = 1.;
 /** World place of a point in the frame of the camera. */
 vec3 worldOf(vec3 p){ return cameraPosition+p*mat3(viewMatrix); }
 float cloudShade(vec3 w){ return 1.-uShadeAt.w*texture2D(tShade,(w.xz-uShadeAt.xy)*uShadeAt.z+.5).r; }
+`;
+
+/** After the sun: what the ground throws back, less where it lies in the shade itself. `sunny` is the share of the sun that arrives here. */
+export const BOUNCE_LIGHT = /* glsl */ `
+#if defined( RE_IndirectDiffuse )
+irradiance += uBounce*(.5-.5*(vec4(geometryNormal,0.)*viewMatrix).y)*mix(.35,1.,sunny);
+#endif
 `;
 
 /** After the sun: all lamps near a point as one light, in the middle of them. */

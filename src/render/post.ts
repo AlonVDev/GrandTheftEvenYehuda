@@ -25,7 +25,7 @@ void main(){
     vec3 v = place(at+o)-p; float vv = dot(v,v), vn = dot(v,n)-.012+p.z*.0009;
     sum += max(vn,0.)/(vv+.05)*smoothstep(reach*reach*1.6,0.,vv)*(.35+k);
   }
-  gl_FragColor = vec4(vec3(mix(clamp(1.-sum*${(2.1 / samples).toFixed(4)},0.,1.),1.,smoothstep(90.,160.,-p.z))),1.);
+  gl_FragColor = vec4(vec3(mix(clamp(1.-sum*${(2.6 / samples).toFixed(4)},0.,1.),1.,smoothstep(90.,160.,-p.z))),1.);
 }`;
 const BLUR = DEPTH + /* glsl */ `
 uniform sampler2D tShade; uniform vec2 dir;
@@ -41,7 +41,7 @@ void main(){
   float a = texture2D(tShade,vUv).r, l = dot(c,vec3(.25,.6,.15));
   // Sunlit places keep most of their light: only the sky's share is blocked in a corner.
   c *= mix(vec3(1.), pow(vec3(a),vec3(1.,1.04,1.1)), mix(1.,.5,smoothstep(.25,.9,l)));
-  c += texture2D(tGlow,vUv).rgb*.05;
+  c += texture2D(tGlow,vUv).rgb*.075;
   #ifdef RAYS
   c += texture2D(tRays,vUv).rgb*sunAt.z;
   #endif

@@ -20,6 +20,17 @@ export function styleOf(seed: number): Style {
 }
 export const wallOf = (st: Style, r: Room, i: number): RGB => r.wall ?? (r.use === 'kids' ? st.kids : r.use === 'master' && i % 2 ? st.accent : r.open ? st.walls[0] : pick(st.walls, i * 0.37));
 
+/** One wall of many living rooms and main bedrooms is clad in stone or battens: the longest without an opening. Houses whose rooms are known have what they really have. */
+export function clad(p: Plan, st: Style, seed: number): Map<Face, Stuff> {
+  const out = new Map<Face, Stuff>();
+  p.rooms.forEach((r, i) => {
+    const x = (seed * 23.7 + i * 0.41) % 1; if (r.wall || (r.use !== 'living' && r.use !== 'master') || x > 0.72) return;
+    const f = p.faces.filter((q) => q.room === i && !q.high && !q.holes.length && q.l > 2.4 && q.l < 7).sort((a, b) => b.l - a.l)[0]; if (!f) return;
+    out.set(f, r.use === 'living' && x < 0.45 ? { c: rgb(pick(['#efe6d6', '#d9d3c8', '#c9bca8', '#b9b6b0'], seed * 29.3)), look: 'cladding' } : { c: st.wood, look: 'slats' });
+  });
+  return out;
+}
+
 type Poly = XY[];
 /** The part of a convex shape on one side of a line u = at or v = at. */
 function half(p: Poly, axis: 0 | 1, at: number, above: boolean): Poly {
@@ -52,7 +63,7 @@ export class Body {
   }
 }
 
-export function shell(p: Plan, st: Style, paint: Paint, body: Body, fine: boolean) {
+export function shell(p: Plan, st: Style, paint: Paint, body: Body, fine: boolean, own: Map<Face, Stuff> = new Map()) {
   const step = fine ? GRID.fine : GRID.coarse, pts = p.ring.map(([u, v]) => new Vector2(u, v)), tris = ShapeUtils.triangulateShape(pts, []).map((t) => t.map((i) => p.ring[i]) as Poly).map((t) => (ShapeUtils.area(t.map(([x, y]) => new Vector2(x, y))) < 0 ? [...t].reverse() : t));
   const high = p.storey - HOME.slab;
   p.rooms.forEach((r, i) => {
@@ -65,7 +76,7 @@ export function shell(p: Plan, st: Style, paint: Paint, body: Body, fine: boolea
     for (const t of tris) pieces(t, rect, 99, (q) => { if (!core || r.k === 0) for (let j = 1; j < q.length - 1; j++) body.quad([...q[0], z], [...q[j], z], [...q[j + 1], z], [...q[j + 1], z]); });
   });
   for (const r of p.rooms) if (r.vault) vault(r, p, st, paint, high);
-  for (const f of p.faces) { const r = p.rooms[f.room]; if (f.k < p.floors && r.use !== 'void') wall(f, p, r, wallOf(st, r, f.room), paint, body, step, Math.min(high, f.high ?? high)); }
+  for (const f of p.faces) { const r = p.rooms[f.room]; if (f.k < p.floors && r.use !== 'void') wall(f, p, r, wallOf(st, r, f.room), paint, body, step, Math.min(high, f.high ?? high), own.get(f)); }
   // Walls between two rooms are as thick as they look, and doorways have a frame.
   for (const w of p.partitions) if (w.k < p.floors) {
     const z = w.k * p.storey, top = z + (w.high ?? high), cut = [w.from, ...w.doors.filter((d) => d.z0 < 0.3).flatMap((d) => [d.t - d.w / 2, d.t + d.w / 2]).sort((a, b) => a - b), w.to];
@@ -149,7 +160,7 @@ function flights(p: Plan, st: Style, paint: Paint, body: Body, high: number) {
   }
 }
 
-function wall(f: Face, p: Plan, r: Room, tone: RGB, paint: Paint, body: Body, step: number, high: number) {
+function wall(f: Face, p: Plan, r: Room, tone: RGB, paint: Paint, body: Body, step: number, high: number, own?: Stuff) {
   const z = f.k * p.storey, at = (t: number, up: number, out = 0): V => [f.u + f.du * t + f.nu * out, f.v + f.dv * t + f.nv * out, z + up], n: V = [f.nu, f.nv, 0], wet = r.use === 'bath';
   paint.room = f.room;
   const holes = f.holes.map((q) => ({ ...q, a: Math.max(0, q.t - q.w / 2), b: Math.min(f.l, q.t + q.w / 2) })).filter((q) => q.b - q.a > 0.01 && q.z0 < high);
@@ -160,7 +171,7 @@ function wall(f: Face, p: Plan, r: Room, tone: RGB, paint: Paint, body: Body, st
     const nt = Math.max(1, Math.ceil((ts[i + 1] - ts[i]) / step)), m = (ts[i] + ts[i + 1]) / 2;
     for (let j = 0; j < levels.length - 1; j++) {
       const z0 = levels[j], z1 = levels[j + 1]; if (z1 - z0 < 0.004 || holes.some((q) => m > q.a && m < q.b && (z0 + z1) / 2 > q.z0 && (z0 + z1) / 2 < q.z1)) continue;
-      const nz = Math.max(1, Math.ceil((z1 - z0) / step)), stuff: Stuff = wet && z1 <= 2.11 ? { c: rgb('#e8ecea'), look: 'small', gloss: 0.35 } : { c: tone, look: 'plaster' };
+      const nz = Math.max(1, Math.ceil((z1 - z0) / step)), stuff: Stuff = wet && z1 <= 2.11 ? { c: rgb('#e8ecea'), look: 'small', gloss: 0.35 } : own ?? { c: tone, look: 'plaster' };
       for (let a = 0; a < nt; a++) for (let b = 0; b < nz; b++) quad(ts[i] + ((ts[i + 1] - ts[i]) * a) / nt, ts[i] + ((ts[i + 1] - ts[i]) * (a + 1)) / nt, z0 + ((z1 - z0) * b) / nz, z0 + ((z1 - z0) * (b + 1)) / nz, stuff);
     }
     // Skirting, but not across a doorway.

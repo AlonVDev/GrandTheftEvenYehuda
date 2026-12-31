@@ -4,7 +4,7 @@ import { type FarTown, SHADOW_LAYER } from './far.ts';
 import { MIRROR_LAYER } from './mirror.ts';
 import { heightOfSun, homesAt, lampsAt, newTone, sunAt, toneAt } from './daylight.ts';
 import { INDOOR, LIGHT } from './light.ts';
-import { LAMP_LIGHT, LIT, LIT_HEAD, litByDefault } from './lit.ts';
+import { BOUNCE_LIGHT, LAMP_LIGHT, LIT, LIT_HEAD, litByDefault } from './lit.ts';
 import type { Quality } from './quality.ts';
 
 /** How much a cloud hides in a direction: the panorama of tools/clouds.py, drifting round with the wind. */
@@ -76,26 +76,47 @@ const SHADE = { wide: 1600, points: 160, every: 0.25 };
 
 // Two shadow maps for one sun: a sharp one round the camera and a still one of the wider surroundings, blended at the sharp one's edge.
 const SUN_LOOP = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
-export function patchLights() {
+const NEAR = { from: 1, to: 320 }, FAR = { from: 1, to: 900 };
+/** Metres that the edge of a shadow is wide for each metre to what throws it: a branch overhead is blurred, a shoe on the ground sharp. Wider than under a clear sky, as in thin haze. */
+const SPREAD = 0.028;
+/** A shadow with such an edge. First the distance to what stands in the way is felt out in four steps, then the edge is drawn that wide. `m`: share of the map per metre, and of its depth. */
+const softShadow = (feel: number, taps: number) => /* glsl */ `
+float softShadow(sampler2DShadow map, vec4 c, float bias, vec2 m){
+  vec3 p = c.xyz/c.w; p.z += bias; if(p.x < 0. || p.y < 0. || p.x > 1. || p.y > 1. || p.z > 1.) return 1.;
+  float turn = interleavedGradientNoise(gl_FragCoord.xy)*PI2; vec4 far = vec4(.12,.6,2.2,7.), wide = vec4(.05,.14,.2,.26), hit = vec4(0.);
+  for(int j = 0; j < 4; j++) for(int i = 0; i < ${feel}; i++) hit[j] += 1.-texture(map,vec3(p.xy+vogelDiskSample(i,${feel},turn+float(j))*wide[j]*m.x,p.z-far[j]*m.y));
+  hit /= ${feel}.; float most = max(max(hit.x,hit.y),max(hit.z,hit.w));
+  float away = most > 0. ? dot(hit,vec4(.12,.48,1.6,4.8))/most : 0., r = clamp(away*${SPREAD},.022,.2), sum = 0.;
+  // The wider the edge, the further from the surface it is looked for: a slope must not shade itself.
+  for(int i = 0; i < ${taps}; i++){ vec2 o = vogelDiskSample(i,${taps},turn)*r; sum += texture(map,vec3(p.xy+o*m.x,p.z-max(length(o)-.03,0.)*1.6*m.y)); }
+  return sum/${taps}.;
+}`;
+export function patchLights(q: Quality) {
   litByDefault();
+  const soft = !q.phone, map = (wide: number, d: { from: number; to: number }) => `vec2(${(1 / (2 * wide)).toFixed(7)},${(1 / (d.to - d.from)).toFixed(7)})`;
   THREE.ShaderChunk.lights_pars_begin = LIT_HEAD + THREE.ShaderChunk.lights_pars_begin;
+  if (soft) THREE.ShaderChunk.shadowmap_pars_fragment += `\n#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF )\n${softShadow(q.tier === 'desktop' ? 4 : 2, q.tier === 'desktop' ? 12 : 7)}\n#endif\n`;
+  const near = soft ? `softShadow(directionalShadowMap[0], nearAt, d1.shadowBias, ${map(q.shadow.radius, NEAR)})` : 'getShadow(directionalShadowMap[0], d1.shadowMapSize, d1.shadowIntensity, d1.shadowBias, d1.shadowRadius, nearAt)';
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(SUN_LOOP, (loop) => `
+float sunny = 1.;
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2 && defined( RE_Direct )
   getDirectionalLightInfo( directionalLights[0], directLight );
   if(receiveShadow){
     vec4 nearAt = vDirectionalShadowCoord[0]; vec2 edge = abs(nearAt.xy-.5)*2.; float out1 = smoothstep(.8,.97,max(edge.x,edge.y)), s1 = 1., s2 = 1.;
     DirectionalLightShadow d1 = directionalLightShadows[0], d2 = directionalLightShadows[1];
-    if(out1 < 1.) s1 = getShadow(directionalShadowMap[0], d1.shadowMapSize, d1.shadowIntensity, d1.shadowBias, d1.shadowRadius, nearAt);
+    if(out1 < 1.) s1 = ${near};
     if(out1 > 0.) s2 = getShadow(directionalShadowMap[1], d2.shadowMapSize, d2.shadowIntensity, d2.shadowBias, d2.shadowRadius, vDirectionalShadowCoord[1]);
-    directLight.color *= mix(s1, s2, out1);
+    sunny = mix(s1, s2, out1);
   }
-  directLight.color *= cloudShade(worldOf(geometryPosition));
+  sunny *= cloudShade(worldOf(geometryPosition)); directLight.color *= sunny*carved;
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #else
 ${loop}
-#endif` + LAMP_LIGHT);
+#endif` + LAMP_LIGHT) + BOUNCE_LIGHT;
 }
 
+/** Share of the light that streets, stones and dry gardens throw back. */
+const BOUNCE = new THREE.Color().setRGB(0.5, 0.42, 0.31, THREE.LinearSRGBColorSpace);
 /** Cosine of the angle the light may turn before the still shadows are drawn again: a degree and a half. */
 const TURNED = Math.cos(0.026);
 const LIT_TIME = { value: 0 };
@@ -159,11 +180,11 @@ export class Sky {
     this.sun.castShadow = true;
     const s = this.sun.shadow, c = s.camera;
     s.mapSize.set(q.shadow.size, q.shadow.size);
-    c.left = c.bottom = -this.radius; c.right = c.top = this.radius; c.near = 1; c.far = 320;
-    s.bias = -0.0004; s.normalBias = this.texel * 1.6; s.radius = q.phone ? 1.5 : 2.2;
+    c.left = c.bottom = -this.radius; c.right = c.top = this.radius; c.near = NEAR.from; c.far = NEAR.to;
+    s.bias = -0.0004; s.normalBias = this.texel * 1.6; s.radius = q.phone ? 2.1 : 2.2;
     const f = (this.far = new THREE.DirectionalLight(0xffffff, 0)), fs = f.shadow, reach = (this.reach = q.shadow.reach);
     f.castShadow = true; fs.autoUpdate = false; fs.mapSize.set(q.shadow.far, q.shadow.far);
-    fs.camera.left = fs.camera.bottom = -reach; fs.camera.right = fs.camera.top = reach; fs.camera.near = 1; fs.camera.far = 900;
+    fs.camera.left = fs.camera.bottom = -reach; fs.camera.right = fs.camera.top = reach; fs.camera.near = FAR.from; fs.camera.far = FAR.to;
     fs.bias = -0.0006; fs.normalBias = ((reach * 2) / q.shadow.far) * 1.5; fs.radius = 1.6;
     f.layers.enable(SHADOW_LAYER); this.nowhere.layers.set(SHADOW_LAYER); this.nowhere.position.y = 5000; this.nowhere.updateMatrixWorld();
     for (const o of [this.sun, f, this.dome]) o.layers.enable(MIRROR_LAYER);
@@ -200,6 +221,7 @@ export class Sky {
     if (night) dir.copy(MOON); else { dir.copy(u.toSun.value); const low = Math.sin((LOWEST * Math.PI) / 180); if (dir.y < low) { dir.y = 0; dir.normalize().multiplyScalar(Math.sqrt(1 - low * low)); dir.y = low; } }
     put(this.sun.color, t.sun); this.sun.intensity = night ? t.sunPower * THREE.MathUtils.smoothstep(CHANGE - height, 0, 3) : t.sunPower;
     put(INDOOR.day, t.fillHorizon).multiplyScalar(t.skyPower); put(INDOOR.sun, t.sun).multiplyScalar(height < 1 ? 0 : t.sunPower); INDOOR.lamps = lampsAt(height - 6);
+    LIT.uBounce.value.copy(this.sun.color).multiplyScalar(this.sun.intensity * dir.y).multiply(BOUNCE);
     this.right.set(dir.z, 0, -dir.x).normalize(); this.up.crossVectors(dir, this.right);
     // What falls on a tree or a wall now, beside the morning in which the pictures of distant trees are taken.
     const all = this.mix.copy(this.sun.color).multiplyScalar(this.sun.intensity * 0.5 * Math.max(0.15, dir.y)).add(put(this.sum, t.fillHorizon).multiplyScalar(t.skyPower * 0.62));

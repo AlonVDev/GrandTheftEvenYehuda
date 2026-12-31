@@ -6,20 +6,36 @@ import { FEEL, LOOKS } from '../world/home/paint.ts';
 import { INDOOR, LIGHT } from './light.ts';
 import { looks } from './looks.ts';
 
-const LOOK = { day: 1.8, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8', sun: 0.42, glow: 2.6 };
+const LOOK = { day: 2.3, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8', sun: 0.42, glow: 2.6, /** The patch of sun on the floor as a lamp, and dust in its beams. */ bounce: 0.3, dust: 0.075 };
 
 const VERTEX = /* glsl */ `
 attribute vec4 aCol, aLight; attribute vec3 aMap; varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
 void main(){ vCol = aCol; vLight = aLight; vMap = aMap; vAt = position; vN = normal; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`;
 const N = LOOKS.length, list = (f: (k: (typeof LOOKS)[number]) => number) => LOOKS.map((k) => f(k).toFixed(5)).join();
+const DEEPEST = [LOOKS.indexOf('cladding'), LOOKS.indexOf('slats')];
+/** Stones and battens on a wall stand out of it: the eye's ray is followed to where it meets them. */
+const SUNK = /* glsl */ `  if(k == ${DEEPEST[0]} || k == ${DEEPEST[1]}){
+    float most = k == ${DEEPEST[0]} ? ${(FEEL.cladding.deep / 1000).toFixed(3)} : ${(FEEL.slats.deep / 1000).toFixed(3)}; vec2 ax = dFdx(at), ay = dFdy(at); vec3 px = dFdx(vAt), py = dFdy(vAt), r1 = cross(py,n), r2 = cross(n,px); float det = dot(px,r1), into = -dot(normalize(vAt-cameraPosition),n);
+    if(abs(det) > 1e-12 && into > .02){
+      vec3 tx = (ax.x*r1+ay.x*r2)/det, ty = (ax.y*r1+ay.y*r2)/det, e = normalize(vAt-cameraPosition)*most/max(into,.2); vec2 run = vec2(dot(e,tx),dot(e,ty)); float a = 0., gap = 0.;
+      for(int i = 0; i <= 12; i++){ a = float(i)/12.; float g = 1.-textureGrad(tLook,vec3(at+run*a,float(k)),ax,ay).a-a; if(g <= 0.){ if(i > 0) a -= -g/max(gap-g,1e-5)/12.; break; } gap = g; }
+      at += run*a; dent = mix(1.,.5,smoothstep(.3,.9,a));
+    }
+  }
+`;
+/** Dust in the air shows where the sun comes in. */
+const BEAMS = /* glsl */ `  { vec3 way = vAt-cameraPosition; float len = length(way), upto = min(len,9.), start = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum = 0.; way /= len;
+    for(int i = 0; i < uCount; i++){ if(uOpen[i] <= 0. || abs(uPane[i].w-vLight.z*255.) > .5) continue; for(int j = 0; j < 10; j++) sum += through(i,cameraPosition+way*upto*(float(j)+start)/10.,uToSun,.03)*uOpen[i]; }
+    float to = max(dot(way,uToSun),0.); col += uSun*(sum*upto/10.*${LOOK.dust}*(.6+1.6*to*to*to)); }
+`;
 const FRAGMENT = (most: number, fine: boolean) => /* glsl */ `
 precision highp sampler2DArray;
-uniform sampler2DArray tLook; uniform vec3 uDay, uLamp, uSun, uToSun; uniform float uOn; uniform vec4 uWin[${most}], uPane[${most}]; uniform float uOpen[${most}]; uniform int uCount;
+uniform sampler2DArray tLook; uniform vec3 uDay, uLamp, uSun, uToSun; uniform float uOn, uFloor; uniform vec4 uWin[${most}], uPane[${most}]; uniform float uOpen[${most}]; uniform int uCount;
 varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
-/** Where a ray meets the window: 1 in the middle of the glass, 0 beside it. */
-float through(int i, vec3 d, float soft){
+/** Where a ray from a point meets the window: 1 in the middle of the glass, 0 beside it. */
+float through(int i, vec3 at, vec3 d, float soft){
   vec4 w = uWin[i], p = uPane[i]; float n = d.x*p.x+d.z*p.y; if(n > -.02) return 0.;
-  vec3 to = w.xyz-vAt; float t = (to.x*p.x+to.z*p.y)/n; if(t < 0.) return 0.;
+  vec3 to = w.xyz-at; float t = (to.x*p.x+to.z*p.y)/n; if(t < 0.) return 0.;
   vec3 h = d*t-to; float a = abs(-h.x*p.y+h.z*p.x), b = abs(h.y), s = .012+soft*t;
   float bar = w.w > .5 ? smoothstep(.02,.03+s,a) : 1.;
   return (1.-smoothstep(w.w-s,w.w+s,a))*(1.-smoothstep(p.z-s,p.z+s,b))*bar;
@@ -27,8 +43,9 @@ float through(int i, vec3 d, float soft){
 void main(){
   vec3 n = normalize(vN), c = vCol.rgb*vCol.rgb; int k = int(vMap.z+.5);
   float size[${N}] = float[${N}](${list((k) => FEEL[k].size)}), pile[${N}] = float[${N}](${list((k) => (FEEL[k].cloth ? 1 : 0))});
-  vec2 at = vMap.xy*size[k]; vec4 look = texture(tLook,vec3(at,float(k)));
-  c *= look.rgb*(k == 9 ? 1. : 1.25);
+  vec2 at = vMap.xy*size[k]; vec4 look; float dent = 1.;
+${fine ? SUNK : ''}  look = texture(tLook,vec3(at,float(k)));
+  c *= look.rgb*(k == 9 ? 1. : 1.25)*dent;
   vec3 light = uDay*(vLight.x*2.)+uLamp*(vLight.y*2.*uOn), sun = vec3(0.), sky = vec3(0.), see = normalize(vAt-cameraPosition), flat_ = n;
 ${fine ? `  // Threads, grain and folds stand out: the surface turns with the height in the picture, most where the window's light comes from the side.
   float deep[${N}] = float[${N}](${list((k) => FEEL[k].deep / 1000)}), d = deep[k];
@@ -44,8 +61,11 @@ ${fine ? `  // Threads, grain and folds stand out: the surface turns with the he
   float up = dot(n,uToSun), gloss = vCol.a; vec3 back = reflect(see,n);
   for(int i = 0; i < uCount; i++){
     if(abs(uPane[i].w-vLight.z*255.) > .5) continue;
-    if(up > 0. && uOpen[i] > 0.) sun += through(i,uToSun,.006)*uOpen[i]*up;
-    if(gloss > .1) sky += through(i,back,.05);
+    if(up > 0. && uOpen[i] > 0.) sun += through(i,vAt,uToSun,.02)*uOpen[i]*up;
+    if(gloss > .1) sky += through(i,vAt,back,.05);
+    // The patch of sun on the floor lights up the room round it.
+    float low = -(uToSun.x*uPane[i].x+uToSun.z*uPane[i].y);
+    if(uOpen[i] > 0. && low > .02){ float high = clamp((uWin[i].y-uFloor)/max(uToSun.y,.12),.3,4.5); vec3 to = uWin[i].xyz-uToSun*high-vAt; float far = dot(to,to)+.6; light += uSun*vec3(1.,.9,.76)*(uWin[i].w*uPane[i].z*4.*low*uOpen[i]*${LOOK.bounce}*(.35+.65*max(dot(n,to)/sqrt(far),0.))/far); }
   }
   vec3 col = c*(light+uSun*sun);
   if(gloss > .02){
@@ -54,7 +74,7 @@ ${fine ? `  // Threads, grain and folds stand out: the surface turns with the he
     col = mix(col, room+uDay*sky*1.1, f);
   }
   col += c*vLight.a*${LOOK.glow.toFixed(1)}*(.12+.88*uOn);
-  gl_FragColor = vec4(col,1.);
+${fine ? BEAMS : ''}  gl_FragColor = vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -75,7 +95,7 @@ export class Rooms {
   constructor(private readonly scene: THREE.Scene, private readonly phone: boolean) {
     this.most = phone ? 8 : 16;
     const list = () => Array.from({ length: this.most }, () => new THREE.Vector4());
-    this.material = new THREE.ShaderMaterial({ glslVersion: null, vertexShader: VERTEX, fragmentShader: FRAGMENT(this.most, !phone), uniforms: { tLook: { value: null }, uDay: { value: new THREE.Color() }, uLamp: { value: new THREE.Color(LOOK.lampColor).multiplyScalar(LOOK.lamp) }, uSun: { value: new THREE.Color() }, uToSun: { value: LIGHT.toSun }, uOn: { value: 0 }, uWin: { value: list() }, uPane: { value: list() }, uOpen: { value: new Float32Array(this.most) }, uCount: { value: 0 } } });
+    this.material = new THREE.ShaderMaterial({ glslVersion: null, vertexShader: VERTEX, fragmentShader: FRAGMENT(this.most, !phone), uniforms: { tLook: { value: null }, uDay: { value: new THREE.Color() }, uLamp: { value: new THREE.Color(LOOK.lampColor).multiplyScalar(LOOK.lamp) }, uSun: { value: new THREE.Color() }, uFloor: { value: 0 }, uToSun: { value: LIGHT.toSun }, uOn: { value: 0 }, uWin: { value: list() }, uPane: { value: list() }, uOpen: { value: new Float32Array(this.most) }, uCount: { value: 0 } } });
   }
 
   add(b: BuiltHome): RoomView {
@@ -97,7 +117,7 @@ export class Rooms {
     const on = (k: number) => Math.abs(eye.y - v.base - k * v.storey - EYE) < v.storey * 0.7, ends = v.storeys; let last = 1; for (let k = 1; k < ends.length - 1; k++) if (on(k)) last = k + 1;
     const from = on(0) || eye.y < v.base ? 0 : ends[0]; v.inside.setDrawRange(from, ends[last] - from);
     const u = this.material.uniforms, w = v.suns, order = this.order, away = (i: number) => Math.hypot(w[i * 9] - eye.x, (w[i * 9 + 1] - eye.y) * 3, w[i * 9 + 2] - eye.z);
-    (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day).multiply(this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = INDOOR.lamps;
+    (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day).multiply(this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = INDOOR.lamps; u.uFloor.value = v.base + v.storey * Math.max(0, Math.round((eye.y - v.base - EYE) / v.storey));
     order.length = 0; for (let i = 0; i < w.length / 9; i++) order.push(i);
     if (order.length > this.most) order.sort((a, b) => away(a) - away(b));
     const n = (u.uCount.value = Math.min(order.length, this.most)); this.material.uniformsNeedUpdate = true;
