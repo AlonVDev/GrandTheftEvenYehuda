@@ -1,6 +1,9 @@
 // The light of the day: every system that needs a colour of the sky or the direction of the sun reads it here. daylight.ts holds the colours by the hour.
 import * as THREE from 'three';
 
+/** For rooms: light of the sky that comes in through a window, of the sun behind it, and how far the lamps are lit. */
+export const INDOOR = { day: new THREE.Color(1, 1, 1), sun: new THREE.Color(1, 1, 1), lamps: 0 };
+
 export const LIGHT = {
   /** The hour at which the game starts: the morning sun stands in the south east. */
   start: 9.5,

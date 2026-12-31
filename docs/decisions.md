@@ -34,9 +34,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite (Alon, 2026-12-26,
   with the plan).
 - White City is copied only at v191, commit 491586d, its last update, and GEY only at acd86b3
-  (Alon, 2026-12-27).
-- One house on Irus HaArgaman has its walls, gate and frame colours from White City v193 (choice 4,
-  coordinator, 2026-12-27). To undo it, delete entry 2796 under "replace" in data/fixes/buildings.json.
+  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 4 (building 2799, White City v194) and HaHadarim 78 (1220 and its wing 210483, v165) have
+  their doors, windows and rooms from there, within the aerial's outline. v193 had taken the corner house, 2796, for number 4 (Amit, 2026-12-31).
 - White City's tone curve is used on every device, with less brightening of shade and less added
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
 - The day goes round in about 20 minutes and starts at half past nine (src/render/daylight.ts holds its colours). Night is yellow, and its light comes
@@ -56,7 +55,9 @@ One line each. Replace a line when it changes; git keeps the history.
 - Hadassim comes first, for downloading aerial photos and for checking the map with them (Alon, 2026-12-30).
 - The game's big map (debug mode) and the /map page open each other at one satellite tile (Alon, 2026-12-30). Arriving
   from the /map page turns debug mode on; an open game or map tab is used again (session, 2026-12-30).
-- Private interiors are not in the first version (Alon, 2026-12-26).
+- Every house can be entered (Amit, 2026-12-31; was: not in the first version, Alon, 2026-12-26). The outside stays as it is. Rooms and
+  furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 4
+  and HaHadarim 78 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
 - Origin: 32.2680 N, 34.8800 E. x is east, y is north, z is up, in metres (session, 2026-12-26).
 - Three versions: desktop, strong phone (the desktop files and look, 25 MB at most) and simple
   phone (its own small files, `_s`). src/render/quality.ts picks one and steps down when the

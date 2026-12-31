@@ -112,6 +112,24 @@ const carPark = async () => {
 };
 
 /** Others drive and walk about; a driven car is stolen, crashed into a wall of its own and dented, a lamp falls, the driver's own view works. */
+/** A visit: up to the nearest front door, in, and out again; the door opens and shuts by itself. */
+const visit = async () => {
+  const t = window.__test, wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = t.renderer.render; t.renderer.render = () => {};
+  if (t.ride.driven) { t.use(); for (let i = 0; i < 300 && t.ride.driven; i++) t.frame(1 / 60, {}); }
+  // Squares of the map come and go after a jump: wait for them, or the house chosen may be on its way out.
+  for (let i = 0; i < 1500 && !(t.tiles.complete && i > 30); i++) { t.frame(1 / 60, {}); if (i % 3 === 0) await wait(10); }
+  const p = t.me.position, H = t.homes, far = (h) => Math.hypot(h.x - p.x, h.y + p.z), h = [...H.all()].sort((a, b) => far(a) - far(b))[0], out = { homes: [...H.all()].length, id: h?.id }, seen = t.view.inside;
+  const place = (d) => { t.me.place(h.x + h.nx * d, h.base + 0.3, -(h.y + h.ny * d)); t.view.behind(Math.atan2(-h.nx, h.ny)); };
+  place(0.75); for (let i = 0; i < 1200 && H.state.ready !== h.id; i++) { t.frame(1 / 60, {}); await wait(10); }
+  for (let i = 0; i < 60; i++) t.frame(1 / 60, {}); out.door = H.state.turn; out.rooms = H.state.rooms.length;
+  for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 0.7 });
+  out.inside = H.within?.id === h.id; out.eyes = t.view.inside; out.floor = p.y - h.base;
+  t.renderer.render = real; t.frame(1 / 60, {}); out.calls = t.renderer.info.render.calls; t.renderer.render = () => {};
+  t.view.behind(Math.atan2(h.nx, -h.ny)); for (let i = 0; i < 110; i++) t.frame(1 / 60, { moveY: 0.7 });
+  out.left = !H.within && t.view.inside === seen; place(8); for (let i = 0; i < 90; i++) t.frame(1 / 60, {}); out.shut = H.state.turn;
+  t.renderer.render = real; return out;
+};
+
 const streets = async () => {
   const t = window.__test, L = t.life, real = t.renderer.render, wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {}; t.renderer.render = () => {};
   if (t.ride.driven) t.use();
@@ -265,7 +283,9 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), life = await page.evaluate(streets), sky = await page.evaluate(daylight);
+    // Playwright sometimes never lets a worker that starts later have its file while it listens in.
+    await page.context().unroute('**/world/t_*.json');
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
@@ -276,6 +296,7 @@ async function play(b, url, size) {
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
+      ['a house opens its door', home.door === 1 && home.rooms > 0, JSON.stringify(home)], ['one walks in and sees with his own eyes', home.inside && home.eyes && Math.abs(home.floor) < 0.2, JSON.stringify(home)], ['one walks out and the door shuts', home.left && home.shut === 0, JSON.stringify(home)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a pin links to its tile on the data map', /\/map\/#tile=\d+\/\d+$/.test(pins.link), pins.link], ['a tile sent by the data map is a place to go to', pins.sent[0] < 60 && Math.abs(pins.sent[1]) < 0.3 && !pins.sent[2], pins.sent], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);
     console.log(`${bad.length ? 'FAIL' : 'PASS'} ${size}: walked ${r.walk.toFixed(1)} m, ran ${r.run.toFixed(1)} m, drove ${r.drive.toFixed(0)} m to ${(r.speed * 3.6).toFixed(0)} km/h, over kerbs ${over.join(" ")} m`);

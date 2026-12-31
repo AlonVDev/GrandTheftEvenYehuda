@@ -83,6 +83,8 @@ export class PropField {
     l[i + 1] = -9999; this.dirty = true;
     return out;
   }
+  /** Take an object away for a while, or put it back at its height. */
+  move(l: Float32Array, i: number, y: number) { l[i + 1] = y; this.dirty = true; }
   /** Draw only what stands in the places for which `within` holds (Three.js x and z); null for everything. */
   only(within: ((x: number, z: number) => boolean) | null) { if (within !== this.within) { this.within = within; this.dirty = true; } }
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { type FarTown, SHADOW_LAYER } from './far.ts';
 import { MIRROR_LAYER } from './mirror.ts';
 import { heightOfSun, homesAt, lampsAt, newTone, sunAt, toneAt } from './daylight.ts';
-import { LIGHT } from './light.ts';
+import { INDOOR, LIGHT } from './light.ts';
 import { LAMP_LIGHT, LIT, LIT_HEAD, litByDefault } from './lit.ts';
 import type { Quality } from './quality.ts';
 
@@ -199,6 +199,7 @@ export class Sky {
     const night = height < CHANGE, dir = LIGHT.toSun;
     if (night) dir.copy(MOON); else { dir.copy(u.toSun.value); const low = Math.sin((LOWEST * Math.PI) / 180); if (dir.y < low) { dir.y = 0; dir.normalize().multiplyScalar(Math.sqrt(1 - low * low)); dir.y = low; } }
     put(this.sun.color, t.sun); this.sun.intensity = night ? t.sunPower * THREE.MathUtils.smoothstep(CHANGE - height, 0, 3) : t.sunPower;
+    put(INDOOR.day, t.fillHorizon).multiplyScalar(t.skyPower); put(INDOOR.sun, t.sun).multiplyScalar(height < 1 ? 0 : t.sunPower); INDOOR.lamps = lampsAt(height - 6);
     this.right.set(dir.z, 0, -dir.x).normalize(); this.up.crossVectors(dir, this.right);
     // What falls on a tree or a wall now, beside the morning in which the pictures of distant trees are taken.
     const all = this.mix.copy(this.sun.color).multiplyScalar(this.sun.intensity * 0.5 * Math.max(0.15, dir.y)).add(put(this.sum, t.fillHorizon).multiplyScalar(t.skyPower * 0.62));

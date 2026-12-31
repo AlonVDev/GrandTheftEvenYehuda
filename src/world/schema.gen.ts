@@ -87,6 +87,10 @@ export interface Building {
   panels?: (number | string)[][];
   /** A pergola stands in front of the door */
   pergola?: boolean;
+  /** Another building that is part of this house inside */
+  with?: number;
+  /** Stretches without a wall, where a part of the same house stands: edge, from, to, height above the floor where the wall begins */
+  joined?: Numbers[];
   posSource: string;
   annex?: boolean;
   /** Colour of the window frames where they are not the usual ones */

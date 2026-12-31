@@ -2,12 +2,16 @@
 import type { BuiltTile } from './build/tile.ts';
 import type { WorldIndex } from './schema.gen.ts';
 import type { BuiltFar } from './build/far.ts';
-import type { FarRequest, TileRequest } from './worker.ts';
+import type { BuiltHome } from './home/home.ts';
+import type { Home } from './home/plan.ts';
+import type { FarRequest, HomeRequest, TileRequest } from './worker.ts';
 
 /** Metres a tile may lie beyond the loading distance before it is dropped, so that turning round doesn't load it again. */
 const SLACK = 60;
 /** Seconds before a tile that could not be fetched is asked for again, and how often that happens before a start without a town is given up. */
 const AGAIN = 2, TRIES = 4;
+/** Seconds the rooms of a house may take; they are ready within one, also on a phone. */
+const PATIENCE = 4;
 
 export class Tiles {
   private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -23,6 +27,9 @@ export class Tiles {
   /** Gives back the work of putting the tile into the game, in parts. */
   onTile: (t: BuiltTile) => (() => void)[] = () => [];
   onDrop: (key: string) => void = () => {};
+  /** Rooms have a worker of their own from the first house on: behind the squares of the map somebody would wait at a shut door. */
+  private rooms: Worker | null = null;
+  private readonly insides = new Map<number, (b: BuiltHome | null) => void>();
   private onFar: (f: BuiltFar) => void = () => {};
   /** Loading before the start failed for good. Later failures are only tried again. */
   onError: (message: string) => void = () => {};
@@ -45,6 +52,22 @@ export class Tiles {
     this.worker.postMessage({ url: this.url('far'), far: { index: this.index, block, land } } satisfies FarRequest);
     return new Promise((done) => { this.onFar = done; });
   }
+
+  /** The rooms of a house; null when they could not be made. */
+  inside(home: Home, fine: boolean): Promise<BuiltHome | null> {
+    this.rooms ??= this.decorator();
+    this.rooms.postMessage({ home, fine } satisfies HomeRequest);
+    // A worker can fail to start, or never answer at all: the next house gets a new one, so that no door stays shut for good.
+    const late = setTimeout(() => this.dismiss(), PATIENCE * 1000);
+    return new Promise((done) => { this.insides.set(home.id, (b) => { clearTimeout(late); done(b); }); });
+  }
+  private decorator(): Worker {
+    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<{ inside?: BuiltHome; closed?: number; error?: string }>) => { const id = e.data.inside?.id ?? e.data.closed!; if (e.data.error) console.error(e.data.error); const done = this.insides.get(id); this.insides.delete(id); done?.(e.data.inside ?? null); };
+    w.onerror = () => { if (this.rooms === w) this.dismiss(); };
+    return w;
+  }
+  private dismiss() { this.rooms?.terminate(); this.rooms = null; const all = [...this.insides.values()]; this.insides.clear(); for (const done of all) done(null); }
 
   private url(name: string) { return new URL(`${this.base}world/${name}.json`, location.href).href; }
 

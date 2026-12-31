@@ -108,10 +108,10 @@ function bodyMaterial(picture: THREE.Texture, rows: THREE.Texture): THREE.MeshSt
 
 const PLANT_SWAY = `
 #ifdef USE_INSTANCING
-transformed += sway(position, instanceMatrix[3].xyz, clamp(position.y,0.,3.)*1.6);
+transformed += sway(position, instanceMatrix[3].xyz, clamp(position.y,0.,3.)*1.6); transformed += outside(transformed, instanceMatrix);
 #endif
 #ifdef USE_BATCHING
-transformed += sway(position, batchingMatrix[3].xyz, clamp(position.y,0.,3.)*1.6);
+transformed += sway(position, batchingMatrix[3].xyz, clamp(position.y,0.,3.)*1.6); transformed += outside(transformed, batchingMatrix);
 #endif`;
 
 /** Leaf shoots and flowers from the plant picture (`any`: one shape for all kinds, which finds its leaves through the row); thick leaves, stems and pots carry their own colour. */

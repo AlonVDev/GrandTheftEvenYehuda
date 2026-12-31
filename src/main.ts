@@ -7,6 +7,7 @@ import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Clock } from './game/clock.ts';
 import { Travel } from './game/travel.ts';
+import { Homes } from './game/homes.ts';
 import { Life } from './game/life.ts';
 import { Dash } from './render/dash.ts';
 import type { CarPart } from './render/carmodel.ts';
@@ -25,6 +26,7 @@ import { Governor, pickQuality } from './render/quality.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
 import { LIGHT } from './render/light.ts';
 import { Mirror } from './render/mirror.ts';
+import { Rooms } from './render/rooms.ts';
 import { Sky, patchLights } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
 import { Town } from './render/town.ts';
@@ -72,8 +74,9 @@ async function start() {
   const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area);
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
-  tiles.onTile = (t) => [() => { town.add(t); if (map) map.stale = true; }, ...physics.addTile(t)];
-  tiles.onDrop = (k) => { town.drop(k); physics.dropTile(k); };
+  const homes = new Homes(physics, town, new Rooms(scene, q.phone), scene, (h) => tiles.inside(h, q.tier === 'desktop'));
+  tiles.onTile = (t) => [() => { town.add(t); if (map) map.stale = true; }, ...physics.addTile(t), () => homes.add(t.key, t.homes)];
+  tiles.onDrop = (k) => { homes.drop(k); town.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
   const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
@@ -128,6 +131,9 @@ async function start() {
   hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
   const dash = new Dash(q.phone); let keyed: Car | null = null;
+  // Rooms are too small to look over somebody's shoulder: inside, one sees with one's own eyes, and outside again as before.
+  let before = false;
+  homes.onStep = (inside) => { if (inside) before = view.inside; view.inside = inside || before; view.jump(); };
   const swap = () => {
     if (life.boarding.busy) return;
     if (ride.driven) {
@@ -161,7 +167,7 @@ async function start() {
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
-    if (post) post.render(scene, camera, ends, { dir: sky.toSun, rays: ends ? 0 : sky.rays }); else renderer.render(scene, camera);
+    if (post) { post.reach.value = homes.within ? 0.4 : 1.5; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || homes.within ? 0 : sky.rays }); } else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
     renderer, camera, far, built, index, quality: q, landmark: town.centre, land, border,
@@ -213,6 +219,7 @@ async function start() {
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
     clock.tick(dt); sky.set(clock.hour); air.update(dt, at, sky.height);
+    homes.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying);
     test.pose?.(camera, view.look);
     show(at, dt);
     hud.where(where());
@@ -222,7 +229,7 @@ async function start() {
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, mirror, clock, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, mirror, clock, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
