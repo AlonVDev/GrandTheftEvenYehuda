@@ -55,7 +55,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Hadassim comes first, for downloading aerial photos and for checking the map with them (Alon, 2026-12-30).
 - The game's big map (debug mode) and the /map page open each other at one satellite tile (Alon, 2026-12-30). Arriving
   from the /map page turns debug mode on; an open game or map tab is used again (session, 2026-12-30).
-- Every house can be entered (Amit, 2026-12-31; was: not in the first version, Alon, 2026-12-26). The outside stays as it is. Rooms and
+- Every house can be entered (Amit, with Alon's agreement as Amit reports it, 2026-12-31; was: not in the first version). The outside stays as it is. Rooms and
   furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 4
   and HaHadarim 78 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
 - Furniture is drawn for the storey the eye is on, with the halls and stairs, and from inside a house trees outside use their simpler models.
