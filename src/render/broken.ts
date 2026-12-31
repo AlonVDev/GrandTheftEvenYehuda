@@ -85,6 +85,34 @@ export function pull(group: THREE.Group, g: Gap, top: number): (Piece & { coping
   return out;
 }
 
+type P3 = [number, number, number];
+/** Takes the triangles that `mine` chooses by their corners and the upright share of their direction out of the named shapes of a tile. */
+export function pick(group: THREE.Object3D, names: Set<string>, mine: (a: P3, b: P3, c: P3, up: number) => boolean): (Piece & { name: string })[] {
+  const out: (Piece & { name: string })[] = [], c: [P3, P3, P3] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (const o of group.children) {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !names.has(m.name)) continue;
+    const g = m.geometry, idx = g.index, pos = g.getAttribute('position').array, nrm = g.getAttribute('normal') as THREE.BufferAttribute, col = g.getAttribute('color') as THREE.BufferAttribute | undefined, uv = g.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    if (!idx) continue;
+    const a = idx.array, s = soup(col?.itemSize ?? 3); let from = Infinity, to = 0;
+    for (let t = 0; t < a.length; t += 3) {
+      if (a[t] === a[t + 1]) continue;
+      for (let k = 0; k < 3; k++) { const v = a[t + k] * 3, p = c[k]; p[0] = pos[v]; p[1] = pos[v + 1]; p[2] = pos[v + 2]; }
+      if (!mine(c[0], c[1], c[2], nrm.getY(a[t]))) continue;
+      for (let k = t; k < t + 3; k++) {
+        const v = a[k]; s.pos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); s.nrm.push(nrm.getX(v), nrm.getY(v), nrm.getZ(v));
+        for (let i = 0; i < s.tones; i++) s.col.push(col ? col.getComponent(v, i) : 1);
+        if (uv) s.uv.push(uv.getX(v), uv.getY(v));
+      }
+      a[t + 1] = a[t + 2] = a[t]; from = Math.min(from, t); to = t + 3;
+    }
+    if (from === Infinity) continue;
+    idx.addUpdateRange(from, to - from); idx.needsUpdate = true;
+    out.push({ soup: s, material: m.material as THREE.Material, shadow: m.castShadow, name: m.name });
+  }
+  return out;
+}
+
 /** A hedge is pressed down where somebody drove through it. `behind`: metres it stands beside its line. */
 export function press(group: THREE.Group, g: Gap, behind: number) {
   const m = group.getObjectByName('hedge') as THREE.Mesh | undefined;

@@ -126,6 +126,7 @@ FILES = [
     ("fix_trees", "fix", "data/fixes/trees.json", "dot", lambda d: d["remove"] + d["add"]),
     ("fix_built", "fix", "data/fixes/built.json", "dot", lambda d: [s["at"] for s in d["shift"]]),
     ("fix_shops", "fix", "data/fixes/shops.json", None, lambda d: d["shops"]),
+    ("hadassim", "fix", "data/facts/hadassim.json", "area", lambda d: [[f["ring"]] for f in d["floors"] if "ring" in f]),
     ("karaso", "fix", "data/facts/karaso.json", "area", lambda d: [[d["ring"], d["pit"]]]),
     ("plants", "fix", "data/facts/plants.json", None, lambda d: d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))),
 ]

@@ -233,6 +233,9 @@ export class Car {
     all.forEach((b, i) => this.hurt(b.at, dir, lost, b.width, other, i > 0));
   }
 
+  /** What stopped it broke after all: some of the speed it lost comes back. `dir`: the way it was pushed, in the world. */
+  ease(dir: THREE.Vector3, back: number) { const v = this.body.linvel(); this.body.setLinvel({ x: v.x - dir.x * back, y: v.y, z: v.z - dir.z * back }, true); }
+
   /** Something in the street gave way to the car: `cost` is the share of its speed it lost; a hedge leaves no dents. */
   struck(at: THREE.Vector3, cost: number, width: number, dents = true) {
     const v = this.body.linvel(), lost = Math.hypot(v.x, v.z) * cost, k = 1 - cost, inv = this.turn.clone().invert();

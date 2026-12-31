@@ -11,9 +11,9 @@ const mix = (a: number[], i: number, j: number, n: number, out: number[]) => { f
 const take = (a: number[], i: number, n: number, out: number[]) => { for (let k = 0; k < n; k++) out.push(a[i * n + k]); };
 
 /** Cuts every edge longer than `most` metres in half until none is left. `where` picks the edges by their middle. Neighbours cut the same edge in the same place, so no gaps open when it bends. */
-export function split(s: Soup, most: number, where: (x: number, y: number, z: number, long: number) => boolean = () => true): Soup {
+export function split(s: Soup, most: number, where: (x: number, y: number, z: number, long: number) => boolean = () => true, rounds = 12): Soup {
   let from = s;
-  for (let round = 0; round < 12; round++) {
+  for (let round = 0; round < rounds; round++) {
     const out = soup(s.tones); let cut = false;
     const put = (list: number[], src: Soup) => { for (const i of list) { take(src.pos, i, 3, out.pos); take(src.nrm, i, 3, out.nrm); take(src.col, i, s.tones, out.col); if (src.uv.length) take(src.uv, i, 2, out.uv); } };
     for (let t = 0; t < from.pos.length / 9; t++) {

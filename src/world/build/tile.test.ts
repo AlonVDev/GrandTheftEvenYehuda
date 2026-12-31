@@ -45,7 +45,7 @@ test('plants stand inside their tile, near the ground, and have a kind', () => {
   let count = 0;
   for (const { f, t } of tiles.filter((_, i) => i % 7 === 0)) {
     const items = new Items();
-    plants(t, items);
+    plants(t, items, []);
     for (const [name, l] of items.lists) for (let i = 0; i < l.length; i += ITEM) {
       const x = l[i], y = -l[i + 2];
       assert.ok(x >= t.x0 - 0.02 && x <= t.x0 + t.size + 0.02 && y >= t.y0 - 0.02 && y <= t.y0 + t.size + 0.02, `${f} ${name}`);
@@ -86,7 +86,7 @@ test('the leaves of a bush stay on their side of a garden wall', () => {
   const bad: string[] = [];
   for (const { t } of tiles) {
     const items = new Items(), walls = t.fences.flatMap((f) => f.pts.slice(1).map((b, i) => [f.pts[i], b]));
-    plants(t, items);
+    plants(t, items, []);
     const l = items.lists.get('bush') ?? [];
     for (let i = 0; i < l.length; i += ITEM) {
       // Three.js frame, and the shortest leaves reach 1.17 times the width from the stem

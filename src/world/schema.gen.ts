@@ -69,15 +69,15 @@ export interface Building {
   low: number;
   base: number;
   top: number;
-  /** 0 flat, 1 hip, 4 rises from every edge, 5 made of wings */
-  roof: 0 | 1 | 4 | 5;
+  /** 0 flat, 1 hip, 4 rises from every edge, 5 made of wings, 6 a thin sheet over the walls */
+  roof: 0 | 1 | 4 | 5 | 6;
   facade: string;
   material: "plaster" | "stone" | "wood";
   wall: string;
   roofColor: string;
   /** Small things on the walls: edge, metres along and above the floor, which one (model part_*) */
   parts?: (number | string)[][];
-  /** edge, metres along it, centre above the floor, width, height, kit name or shop, how far the shutter is down 0..1 */
+  /** edge, metres along it, centre above the floor, width, height, kit name, shop, or open for a passage without a door, how far the shutter is down 0..1 */
   openings: (number | string)[][];
   /** Stair rooms on a flat roof: x, y, width, depth, direction */
   rooms?: Numbers[];
@@ -177,7 +177,7 @@ export interface FarHouse {
   ring: Numbers[];
   low: number;
   top: number;
-  roof: 0 | 1 | 4 | 5;
+  roof: 0 | 1 | 4 | 5 | 6;
   wall: string;
   roofColor: string;
   stone?: boolean;

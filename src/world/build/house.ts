@@ -8,9 +8,9 @@ import { PARAPET, roof } from './roof.ts';
 const LOOK = {
   glassDepth: 0.17, shutterDepth: 0.11, kitDepth: 0,
   balconyDepth: 1.35, stepRise: 0.17, stepRun: 0.3,
-  shopRooms: 5 * 7, roomColumns: 5, roomRows: 7,
+  shopRooms: 5 * 7, roomColumns: 5, roomRows: 7, passageDepth: 4,
 };
-const TRIM = rgb('#efece5'), PLINTH = rgb('#b8b0a0'), STEP = rgb('#cfc8ba'), FRAME = rgb('#33373a'), METAL = rgb('#4a4f53');
+const TRIM = rgb('#efece5'), PLINTH = rgb('#b8b0a0'), STEP = rgb('#cfc8ba'), FRAME = rgb('#33373a'), METAL = rgb('#4a4f53'), PASSAGE_FLOOR = rgb('#a98a76');
 const CURTAINS = ['#39434a', '#2f383e', '#4b5256', '#8c8372', '#a39c8d', '#30383a'].map(rgb);
 const SHUTTERS = ['#f1efe8', '#e6e1d6', '#d3cec2', '#f1efe8', '#c9b391'].map(rgb);
 const DOORS = ['#6b4a31', '#8a5a36', '#3f4a52', '#e9e6df', '#40594a', '#7b3b2f'].map(rgb);
@@ -49,11 +49,16 @@ export function house(b: Building, m: Meshes, items: Items, solid: Solid, shade:
     if (w.l < 0.03) return;
     const mine = openings.filter((o) => o.edge === i && o.t - o.w / 2 > 0.02 && o.t + o.w / 2 < w.l - 0.02 && o.y + o.h / 2 < b.top - 0.05);
     if (!film) wallWithHoles(m, b.material === 'wood' ? 'wood' : surface, w, b.low, b.top, mine, color);
-    for (const o of mine) opening(b, m, items, w, o, color, surface, shutter);
-    solid.quad([w.a[0], w.a[1], b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.top + PARAPET], [w.a[0], w.a[1], b.top + PARAPET]);
+    const passages = mine.filter((o) => o.kit === 'open');
+    for (const o of mine) if (o.kit === 'open') passage(m, solid, w, o, b.low, color, surface); else opening(b, m, items, w, o, color, surface, shutter);
+    const face = (t0: number, t1: number, z0: number, z1: number) => solid.quad([w.a[0] + w.ux * t0, w.a[1] + w.uy * t0, z0], [w.a[0] + w.ux * t1, w.a[1] + w.uy * t1, z0], [w.a[0] + w.ux * t1, w.a[1] + w.uy * t1, z1], [w.a[0] + w.ux * t0, w.a[1] + w.uy * t0, z1]);
+    let from = 0;
+    for (const o of passages.sort((p, q) => p.t - q.t)) { face(from, o.t - o.w / 2, b.low, b.top + PARAPET); from = o.t + o.w / 2; face(o.t - o.w / 2, from, o.y + o.h / 2, b.top + PARAPET); }
+    face(from, w.l, b.low, b.top + PARAPET);
     shade.quad([w.a[0], w.a[1], b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, b.low], [w.a[0] + w.ux * w.l, w.a[1] + w.uy * w.l, high], [w.a[0], w.a[1], high]);
     // The base course that takes the splashes, a little proud of the wall.
-    if (!b.annex && !film && w.l > 0.5) strip(m, 'paint', w, 0, w.l, b.low, b.base + 0.12, 0.025, PLINTH);
+    let foot = 0;
+    for (const o of [...passages, { t: w.l, w: 0 }]) { if (!b.annex && !film && o.t - o.w / 2 - foot > 0.5) strip(m, 'paint', w, foot, o.t - o.w / 2, b.low, b.base + 0.12, 0.025, PLINTH); foot = o.t + o.w / 2; }
     if (b.floors > 1 && b.material === 'stone' && w.l > 1) for (let f = 1; f < b.floors; f++) {
       const z = b.base + ((b.top - b.base) * f) / b.floors;
       if (!mine.some((o) => Math.abs(o.y - z) < o.h / 2 + 0.12)) strip(m, 'paint', w, 0, w.l, z - 0.09, z + 0.09, 0.05, TRIM);
@@ -109,6 +114,20 @@ function wallWithHoles(m: Meshes, s: 'plaster' | 'stone' | 'wood', w: Wall, z0: 
     }
   }
   flush(start, w.l, gaps);
+}
+
+/** A passage without a door: a room you can walk into, with a floor, a ceiling, three walls and a light. */
+function passage(m: Meshes, solid: Solid, w: Wall, o: Opening, low: number, wall: RGB, s: 'plaster' | 'stone') {
+  const t0 = o.t - o.w / 2, t1 = o.t + o.w / 2, z0 = o.y - o.h / 2, z1 = o.y + o.h / 2, d = LOOK.passageDepth, tone = shade(wall, 0.62);
+  const at = (t: number, v: number, z: number): V3 => [w.a[0] + w.ux * t - w.nx * v, w.a[1] + w.uy * t - w.ny * v, z];
+  const faces: ['plaster' | 'stone' | 'paint', V3[], V3, RGB][] = [
+    [s, [at(t0, 0, low), at(t0, d, low), at(t0, d, z1), at(t0, 0, z1)], [w.ux, w.uy, 0], tone],
+    [s, [at(t1, d, low), at(t1, 0, low), at(t1, 0, z1), at(t1, d, z1)], [-w.ux, -w.uy, 0], tone],
+    [s, [at(t0, d, low), at(t1, d, low), at(t1, d, z1), at(t0, d, z1)], [w.nx, w.ny, 0], tone],
+    [s, [at(t0, d, z1), at(t1, d, z1), at(t1, 0, z1), at(t0, 0, z1)], [0, 0, -1], tone],
+    ['paint', [at(t0, 0, z0), at(t1, 0, z0), at(t1, d, z0), at(t0, d, z0)], [0, 0, 1], PASSAGE_FLOOR],
+  ];
+  for (const [surface, q, n, c] of faces) { m.face(surface, q, c, n); solid.quad(q[0], q[1], q[2], q[3]); }
 }
 
 function opening(b: Building, m: Meshes, items: Items, w: Wall, o: Opening, wall: RGB, s: 'plaster' | 'stone', shutter: RGB) {

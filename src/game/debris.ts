@@ -5,8 +5,8 @@ import type { Physics } from '../world/physics.ts';
 
 /** Collision group of loose things: wheels don't stand on them. The high half is what a thing is, the low half what it touches. */
 export const LOOSE = 0x0002ffff, NOT_LOOSE = 0xfffffffd;
-const MOST = 24, LIFE = 45;
-interface Piece { body: Rapier.RigidBody; look: THREE.Object3D; middle: THREE.Vector3; t: number }
+const MOST = 40, LIFE = 45;
+interface Piece { body: Rapier.RigidBody; look: THREE.Object3D; middle: THREE.Vector3; t: number; life: number }
 
 export class Debris {
   private readonly pieces: Piece[] = [];
@@ -19,14 +19,17 @@ export class Debris {
     const { R, world } = this.physics, p = this.v.copy(middle).applyQuaternion(look.quaternion).add(look.position);
     const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation(look.quaternion).setLinvel(push.x, push.y, push.z).setAngvel(spin).setLinearDamping(0.2).setAngularDamping(0.8));
     world.createCollider(R.ColliderDesc.cuboid(Math.max(0.03, size.x / 2), Math.max(0.03, size.y / 2), Math.max(0.03, size.z / 2)).setMass(mass).setFriction(0.8).setRestitution(0.15).setCollisionGroups(LOOSE), body);
-    this.scene.add(look); this.pieces.push({ body, look, middle: middle.clone(), t: 0 });
+    this.scene.add(look); this.hold(look, body, middle.clone(), LIFE);
   }
+
+  /** Look after a body that somebody else made, for `life` seconds. */
+  hold(look: THREE.Object3D, body: Rapier.RigidBody, middle: THREE.Vector3, life: number) { this.pieces.push({ body, look, middle, t: 0, life }); }
 
   update(dt: number) {
     for (let i = this.pieces.length - 1; i >= 0; i--) {
       const p = this.pieces[i], b = p.body.translation(), r = p.body.rotation();
       p.t += dt;
-      if (p.t > LIFE || b.y < -20) { this.remove(p); continue; }
+      if (p.t > p.life || b.y < -20) { this.remove(p); continue; }
       p.look.quaternion.set(r.x, r.y, r.z, r.w); p.look.position.copy(p.middle).negate().applyQuaternion(p.look.quaternion); p.look.position.x += b.x; p.look.position.y += b.y; p.look.position.z += b.z;
     }
   }
