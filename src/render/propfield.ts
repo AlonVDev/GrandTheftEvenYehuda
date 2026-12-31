@@ -27,6 +27,7 @@ export class PropField {
   private readonly batches = new Map<string, Batch>();
   private readonly place = new Float32Array(16);
   private dirty = true;
+  private readonly bounds = new WeakMap<Float32Array, number[]>();
   private within: ((x: number, z: number) => boolean) | null = null;
   /** Distance of the object looked at last. */
   private d = 0;
@@ -60,9 +61,16 @@ export class PropField {
   remove(tile: string) { for (const m of this.models.values()) m.lists.delete(tile); for (const l of this.waiting.values()) l.delete(tile); this.dirty = true; }
   refresh() { this.dirty = true; }
 
+  /** Whether anything of a list can lie within reach: the box round it is kept, because objects never move aside. */
+  private close(l: Float32Array, x: number, z: number, reach: number): boolean {
+    let b = this.bounds.get(l);
+    if (!b) { b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < l.length; i += ITEM) { b[0] = Math.min(b[0], l[i]); b[1] = Math.min(b[1], l[i + 2]); b[2] = Math.max(b[2], l[i]); b[3] = Math.max(b[3], l[i + 2]); } this.bounds.set(l, b); }
+    return x > b[0] - reach && x < b[2] + reach && z > b[1] - reach && z < b[3] + reach;
+  }
+
   /** Every object of the named kinds within `reach` metres of a place (Three.js x and z). */
   near(names: Record<string, unknown>, x: number, z: number, reach: number, found: (name: string, list: Float32Array, i: number) => void) {
-    for (const name in names) for (const l of this.models.get(name)?.lists.values() ?? []) for (let i = 0; i < l.length; i += ITEM) if (Math.abs(l[i] - x) < reach && Math.abs(l[i + 2] - z) < reach) found(name, l, i);
+    for (const name in names) for (const l of this.models.get(name)?.lists.values() ?? []) if (this.close(l, x, z, reach)) for (let i = 0; i < l.length; i += ITEM) if (Math.abs(l[i] - x) < reach && Math.abs(l[i + 2] - z) < reach) found(name, l, i);
   }
 
   /** Take one object out of the street, to be bent or knocked over: its shape, where it stood and its colour. It stands there again when its tile is loaded anew. */
