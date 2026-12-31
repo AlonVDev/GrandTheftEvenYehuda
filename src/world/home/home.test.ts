@@ -51,3 +51,7 @@ test('nothing solid stands in the front door', () => {
     }
   }
 });
+
+test('what one storey shows is one stretch of the triangles', () => {
+  for (const h of homes.slice(0, 40)) { const b = buildHome(h, false); assert.equal(b.storeys.at(-1), b.inside.idx.length); b.storeys.forEach((n, i) => assert.ok(n >= (b.storeys[i - 1] ?? 0) && n % 3 === 0, `${h.id}: storey ${i}`)); }
+});

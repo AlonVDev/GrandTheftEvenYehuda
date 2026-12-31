@@ -61,7 +61,9 @@ ${fine ? `  // Threads, grain and folds stand out: the surface turns with the he
 const SOFT_V = 'attribute vec2 aAt; varying vec2 vUv; void main(){ vUv = aAt; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }';
 const SOFT_F = 'varying vec2 vUv; void main(){ vec2 d = smoothstep(vec2(1.),vec2(.55),abs(vUv)); gl_FragColor = vec4(0.,0.,0.,.42*d.x*d.y); }';
 
-export interface RoomView { group: THREE.Group; suns: Float32Array; /** Whether the sun reaches each window, 0 or 1. */ open: Float32Array; dispose(): void }
+/** Metres from the floor to the eye. */
+const EYE = 1.6;
+export interface RoomView { group: THREE.Group; inside: THREE.BufferGeometry; storeys: number[]; base: number; storey: number; suns: Float32Array; /** Whether the sun reaches each window, 0 or 1. */ open: Float32Array; dispose(): void }
 
 export class Rooms {
   private readonly most: number;
@@ -86,11 +88,14 @@ export class Rooms {
     const group = new THREE.Group(), room = new THREE.Mesh(g, this.material), soft = new THREE.Mesh(f, this.soft); room.name = 'rooms'; soft.name = 'room shadows';
     for (const m of [room, soft]) { m.matrixAutoUpdate = false; group.add(m); }
     group.visible = false; this.scene.add(group);
-    return { group, suns: b.suns, open: new Float32Array(b.suns.length / 9).fill(1), dispose: () => { this.scene.remove(group); g.dispose(); f.dispose(); } };
+    return { group, inside: g, storeys: b.storeys, base: b.base, storey: b.storey, suns: b.suns, open: new Float32Array(b.suns.length / 9).fill(1), dispose: () => { this.scene.remove(group); g.dispose(); f.dispose(); } };
   }
 
   /** Before a picture in which a house can be seen into: the hour, and the windows near the eye. */
   update(v: RoomView, eye: THREE.Vector3) {
+    // Furniture of a storey the eye is not on is left out; half way up the stairs both are there.
+    const on = (k: number) => Math.abs(eye.y - v.base - k * v.storey - EYE) < v.storey * 0.7, ends = v.storeys; let last = 1; for (let k = 1; k < ends.length - 1; k++) if (on(k)) last = k + 1;
+    const from = on(0) || eye.y < v.base ? 0 : ends[0]; v.inside.setDrawRange(from, ends[last] - from);
     const u = this.material.uniforms, w = v.suns, order = this.order, away = (i: number) => Math.hypot(w[i * 9] - eye.x, (w[i * 9 + 1] - eye.y) * 3, w[i * 9 + 2] - eye.z);
     (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day).multiply(this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = INDOOR.lamps;
     order.length = 0; for (let i = 0; i < w.length / 9; i++) order.push(i);

@@ -13,6 +13,10 @@ import { Body, shell, styleOf } from './shell.ts';
 export interface BuiltHome {
   id: number;
   inside: Soaked;
+  /** See Paint.storeys. */
+  storeys: number[];
+  base: number;
+  storey: number;
   /** Soft shadows under furniture: corners and the place in the shadow's picture. Three.js frame. */
   shadows: Float32Array;
   solid: { pos: Float32Array; idx: Uint32Array };
@@ -32,6 +36,7 @@ export function buildHome(h: Home, fine: boolean): BuiltHome {
   });
   const light = new RoomLight(p, lamps), paint = new Paint(p, h.base, light), body = new Body(p, h.base), q = new Maker(paint, fine), shadows: Shadow[] = [];
   shell(p, st, paint, body, fine);
+  paint.loose = true;
   const kit = { st, cloth: st.accent, second: st.accent, leg: S('#2a2b2d', undefined, 0.2), rnd: () => 0.5 };
   if (real) dress(p, real, q, kit, body, shadows); else furnish(p, h.seed, st, q, body, shadows);
   for (const l of lamps) { paint.room = l.room; q.stand({ u: l.u, v: l.v, nu: 0, nv: 1 }, p.rooms[l.room].k * p.storey); ceilingLamp(q, kit, high, l.kind); }
@@ -42,7 +47,7 @@ export function buildHome(h: Home, fine: boolean): BuiltHome {
   }
   for (const [u, v, hu, hv, du, dv, z] of shadows) { const c = ([[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const); for (const [a, b] of c) { const [x, y, zz] = body.at([u + du * hu * a - dv * hv * b, v + dv * hu * a + du * hv * b, z + 0.016]); soft.push(x, zz, -y, a, b); } }
   return {
-    id: h.id, inside: paint.pack(), shadows: new Float32Array(soft), solid: body.solid.pack(), suns: new Float32Array(suns),
+    id: h.id, inside: paint.pack(), storeys: paint.storeys, base: h.base, storey: p.storey, shadows: new Float32Array(soft), solid: body.solid.pack(), suns: new Float32Array(suns),
     rooms: p.rooms.filter((r) => r.k < p.floors && r.use !== 'void').map((r) => { const [x, y, z] = body.at([(r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, r.k * p.storey]); return { use: r.use, x, y, z, area: r.area }; }),
   };
 }

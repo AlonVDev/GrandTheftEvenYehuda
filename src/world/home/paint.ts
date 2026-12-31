@@ -17,15 +17,17 @@ export interface Stuff { c: RGB; look?: Look; gloss?: number; glow?: number }
 export interface Soaked { pos: Float32Array; nrm: Int8Array; col: Uint8Array; map: Float32Array; light: Uint8Array; idx: Uint32Array }
 
 export class Paint {
-  private readonly pos: number[] = []; private readonly nrm: number[] = []; private readonly col: number[] = []; private readonly map: number[] = []; private readonly glow: number[] = []; private readonly idx: number[] = [];
+  private readonly pos: number[] = []; private readonly nrm: number[] = []; private readonly col: number[] = []; private readonly map: number[] = []; private readonly glow: number[] = []; private readonly idx: number[][] = [[], []];
   room = 0;
+  /** What is drawn now stands in one room and can't be seen from another storey: furniture, but not that of halls, which the stairs look into. */
+  loose = false;
   private readonly l: [number, number] = [0, 0];
   private readonly p: Plan;
   private readonly base: number;
   readonly light: RoomLight;
   constructor(p: Plan, base: number, light: RoomLight) { this.p = p; this.base = base; this.light = light;}
 
-  get triangles() { return this.idx.length / 3; }
+  get triangles() { return this.idx.reduce((a, l) => a + l.length, 0) / 3; }
 
   /** One corner: plan frame, z above the floor of the house. */
   corner(q: V, n: V, m: Stuff, a: number, b: number, shade = 1): number {
@@ -41,7 +43,12 @@ export class Paint {
     this.glow.push(byte((this.l[0] * shade) / 2), byte((this.l[1] * shade) / 2), (p.rooms[this.room]?.zone ?? 0) % 255, byte(m.glow ?? 0));
     return i;
   }
-  tri(a: number, b: number, c: number) { this.idx.push(a, b, c); }
+  tri(a: number, b: number, c: number) {
+    const r = this.loose ? this.p.rooms[this.room] : undefined, part = !r || r.use === 'hall' || r.use === 'stairs' ? 1 : r.k ? r.k + 1 : 0;
+    (this.idx[part] ??= []).push(a, b, c);
+  }
+  /** Where the furniture of each storey ends in the list of corners: ground floor, then what is always seen, then the storeys above. So what one storey shows is always one stretch. */
+  get storeys(): number[] { let n = 0; return Array.from(this.idx, (l) => (n += l?.length ?? 0)); }
 
   /** A flat convex shape, counter-clockwise from its front; `map` gives the place in the picture, metres. */
   face(pts: readonly V[], m: Stuff, map?: (q: V) => readonly [number, number], n: V = normalOf(pts[0], pts[1], pts[2]), shade = 1) {
@@ -52,5 +59,5 @@ export class Paint {
     for (let i = 1; i < at.length - 1; i++) this.tri(at[0], at[i], at[i + 1]);
   }
 
-  pack(): Soaked { return { pos: new Float32Array(this.pos), nrm: new Int8Array(this.nrm), col: new Uint8Array(this.col), map: new Float32Array(this.map), light: new Uint8Array(this.glow), idx: new Uint32Array(this.idx) }; }
+  pack(): Soaked { return { pos: new Float32Array(this.pos), nrm: new Int8Array(this.nrm), col: new Uint8Array(this.col), map: new Float32Array(this.map), light: new Uint8Array(this.glow), idx: new Uint32Array(Array.from(this.idx, (l) => l ?? []).flat()) }; }
 }

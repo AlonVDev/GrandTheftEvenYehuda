@@ -3,7 +3,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { type RGB, Solid, rgb } from '../build/mesh.ts';
 import type { XY } from '../geom.ts';
 import type { Paint, Stuff, V } from './paint.ts';
-import { type Face, HOME, type Hole, type Partition, type Plan, type Room, type Use } from './plan.ts';
+import { type Face, HOME, type Hole, type Partition, type Plan, type Room, type Use, within } from './plan.ts';
 
 export interface Style { walls: RGB[]; accent: RGB; wood: RGB; floor: Stuff; wet: Stuff; kids: RGB }
 const WHITE = rgb('#f4f2ec'), TRIM = rgb('#f1eee6'), STONE = rgb('#d9d2c4'), CEILING = rgb('#f7f6f2'), SHUT = rgb('#d8d4ca');
@@ -124,6 +124,9 @@ function vault(r: Room, p: Plan, st: Style, paint: Paint, high: number) {
   for (const [u, n] of [[u0 + 0.004, 1], [u1 - 0.004, -1]]) paint.face([[u, at - half, z], [u, at + half, z], [u, at, up(0)]], { c: r.wall ?? st.walls[0], look: 'plaster' }, undefined, [n, 0, 0]);
 }
 
+/** How far the edge of a floor stands out from the line between two rooms to lie flush with the walls above and below it; an outer wall has no such line. */
+const flush = (p: Plan, u: number, v: number, nu: number, nv: number) => (within(p.ring, u - nu * 0.12, v - nv * 0.12) ? HOME.part / 2 : 0);
+
 /** Stairs as they are drawn: treads, risers, a slope to walk on, and the edge of the floor round the opening above. */
 function flights(p: Plan, st: Style, paint: Paint, body: Body, high: number) {
   const tread: Stuff = { c: STONE, look: 'marble', gloss: 0.35 }, white: Stuff = { c: WHITE, look: 'plaster' }, room = (k: number, u: number, v: number) => p.rooms.findIndex((r) => r.k === k && u > r.u0 && u < r.u1 && v > r.v0 && v < r.v1);
@@ -142,7 +145,7 @@ function flights(p: Plan, st: Style, paint: Paint, body: Body, high: number) {
   }
   for (const r of p.rooms) if (r.use === 'stairs' && r.k > 0) for (const [along, line, lo, hi, n] of [['v', r.u0, r.v0, r.v1, 1], ['v', r.u1, r.v0, r.v1, -1], ['u', r.v0, r.u0, r.u1, 1], ['u', r.v1, r.u0, r.u1, -1]] as const) {
     const q = (t: number, z: number): V => (along === 'v' ? [line, t, z] : [t, line, z]), N = Math.max(1, Math.round((hi - lo) / 0.25)), z = r.k * p.storey; paint.room = p.rooms.indexOf(r);
-    for (let i = 0; i < N; i++) { const a = lo + ((hi - lo) * i) / N, b = lo + ((hi - lo) * (i + 1)) / N, m = q((a + b) / 2, 0), o = room(r.k, m[0] - (along === 'v' ? n * 0.05 : 0), m[1] - (along === 'u' ? n * 0.05 : 0)); if (o >= 0 && p.rooms[o].use === 'stairs') continue; paint.face([q(a, z - p.storey + high), q(b, z - p.storey + high), q(b, z), q(a, z)], white, undefined, along === 'v' ? [n, 0, 0] : [0, n, 0]); }
+    for (let i = 0; i < N; i++) { const a = lo + ((hi - lo) * i) / N, b = lo + ((hi - lo) * (i + 1)) / N, m = q((a + b) / 2, 0), o = room(r.k, m[0] - (along === 'v' ? n * 0.05 : 0), m[1] - (along === 'u' ? n * 0.05 : 0)); if (o >= 0 && p.rooms[o].use === 'stairs') continue; const l = flush(p, m[0], m[1], along === 'v' ? n : 0, along === 'u' ? n : 0), e = (t: number, h: number): V => (along === 'v' ? [line + n * l, t, h] : [t, line + n * l, h]); paint.face([e(a, z - p.storey + high), e(b, z - p.storey + high), e(b, z), e(a, z)], white, undefined, along === 'v' ? [n, 0, 0] : [0, n, 0]); }
   }
 }
 
@@ -211,7 +214,8 @@ function stairs(p: Plan, st: Style, paint: Paint, body: Body) {
     // Nothing goes up from the top storey, and nothing comes up to the lowest.
     if (k === last) wallAt(0, L, 0, 0.08, z, z + high); if (k === 0) wallAt(L + S, wide, 0, 0.08, z, z + high);
     // The edge of the slab round the opening.
-    if (k < last) for (const [q, n] of [[[at(0, 0, z + high), at(0, s.long, z + high), at(0, s.long, z + p.storey), at(0, 0, z + p.storey)], dir(1, 0)], [[at(wide, 0, z + high), at(wide, s.long, z + high), at(wide, s.long, z + p.storey), at(wide, 0, z + p.storey)], dir(-1, 0)], [[at(0, s.long, z + high), at(wide, s.long, z + high), at(wide, s.long, z + p.storey), at(0, s.long, z + p.storey)], dir(0, -1)], [[at(0, 0, z + high), at(wide, 0, z + high), at(wide, 0, z + p.storey), at(0, 0, z + p.storey)], dir(0, 1)]] as [V[], V][]) face(q, n, white);
+    const edge = (a: number, b: number, a1: number, b1: number, n: V) => { const m = at((a + a1) / 2, (b + b1) / 2, 0), o = flush(p, m[0], m[1], n[0], n[1]), q = (c: number, d: number, h: number): V => { const v = at(c, d, h); return [v[0] + n[0] * o, v[1] + n[1] * o, h]; }; face([q(a, b, z + high), q(a1, b1, z + high), q(a1, b1, z + p.storey), q(a, b, z + p.storey)], n, white); };
+    if (k < last) { edge(0, 0, 0, s.long, dir(1, 0)); edge(wide, 0, wide, s.long, dir(-1, 0)); edge(0, s.long, wide, s.long, dir(0, -1)); face([at(0, 0, z + high), at(wide, 0, z + high), at(wide, 0, z + p.storey), at(0, 0, z + p.storey)], dir(0, 1), white); }
     if (k === last) continue;
     const rise = p.storey / 2 / s.steps, mid = z + p.storey / 2;
     for (let i = 0; i < s.steps; i++) for (const second of [false, true]) {
