@@ -5,6 +5,8 @@ import type { Building } from '../schema.gen.ts';
 import { type Meshes, type RGB, type V3, rgb } from './mesh.ts';
 
 const RIDGE = { half: 0.12, high: 0.09, pieces: 3 };
+/** The metal roof of a hut: how far it reaches over the wall, and its thickness. */
+const SHEET = { over: 0.3, thick: 0.14 };
 const EAVES = 0.45, MAX_RISE = 4.6;
 const TRIM = rgb('#efece5'), SOFFIT = rgb('#d9d4ca');
 export const PARAPET = 0.65;
@@ -198,6 +200,17 @@ export function roof(m: Meshes, b: Pick<Building, 'roof' | 'roofColor' | 'rect' 
       for (const f of [[p, q], [q, p]]) m.face('paint', [[...f[0], z - 0.14], [...f[1], z - 0.14], [...f[1], z + 0.03], [...f[0], z + 0.03]], TRIM);
     }
     cap(m, 'roof', inner, h, color);
+    return spots;
+  }
+  if (b.roof === 6) {
+    // A thin sheet that reaches over the walls, with no parapet.
+    const outer = inset(ring, -SHEET.over), up = z + SHEET.thick;
+    cap(m, 'paint', outer, up, color);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = outer[i], q = outer[j];
+      m.face('paint', [[...p, z], [...q, z], [...q, up], [...p, up]], color);
+      if (!plain) m.face('paint', [[...ring[i], z], [...ring[j], z], [...q, z], [...p, z]], SOFFIT, [0, 0, -1]);
+    }
     return spots;
   }
   cap(m, 'paint', ring, z + 0.02, color);

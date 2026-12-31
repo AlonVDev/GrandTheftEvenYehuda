@@ -37,10 +37,10 @@
       "properties": {
         "id": { "type": "number" }, "kind": { "type": "string" }, "floors": { "type": "number" }, "ring": { "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
         "low": { "type": "number" }, "base": { "type": "number" }, "top": { "type": "number" },
-        "roof": { "description": "0 flat, 1 hip, 4 rises from every edge, 5 made of wings", "enum": [0, 1, 4, 5] },
+        "roof": { "description": "0 flat, 1 hip, 4 rises from every edge, 5 made of wings, 6 a thin sheet over the walls", "enum": [0, 1, 4, 5, 6] },
         "facade": { "type": "string" }, "material": { "enum": ["plaster", "stone", "wood"] }, "wall": { "type": "string" }, "roofColor": { "type": "string" },
         "parts": { "description": "Small things on the walls: edge, metres along and above the floor, which one (model part_*)", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },
-        "openings": { "description": "edge, metres along it, centre above the floor, width, height, kit name or shop, how far the shutter is down 0..1", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },
+        "openings": { "description": "edge, metres along it, centre above the floor, width, height, kit name, shop, or open for a passage without a door, how far the shutter is down 0..1", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },
         "rooms": { "description": "Stair rooms on a flat roof: x, y, width, depth, direction", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
         "solar": { "description": "Solar panels on the roof: x, y, direction", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
         "panels": { "description": "Wood or stone on a stretch of wall: edge, from, to, surface, colour", "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } },

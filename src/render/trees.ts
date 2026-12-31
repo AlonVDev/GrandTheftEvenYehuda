@@ -11,7 +11,9 @@ import { LIGHT } from './light.ts';
 import { MOVING, SWAY, lit } from './lit.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
-const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347' };
+const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c' };
+/** Kinds that borrow the shape of another one. */
+const SHAPE: Record<string, string> = { plum: 'olive' };
 const LEAF_GAIN = 7.4;
 export const VIEWS = 8;
 /** Metres over which a tree's picture fades in behind its model. */
@@ -72,7 +74,7 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
     const tint = new THREE.Color(LEAF[kind]).multiplyScalar(LEAF_GAIN), list: Level[][] = [];
     loaded.forEach((g, i) => {
       const parts: Level[] = [];
-      g.scene.getObjectByName(kind)?.traverse((o) => {
+      g.scene.getObjectByName(SHAPE[kind] ?? kind)?.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const isLeaf = (mesh.material as THREE.Material).name === 'leaf';

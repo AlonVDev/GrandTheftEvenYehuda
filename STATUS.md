@@ -13,6 +13,8 @@ Updated 2026-12-30.
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
   switch there allows flying (V) and teleporting from the map; the border still holds.
+- The Hadassim school is built after Amit's walk video (data/facts/hadassim.json): paths, yards, steps, benches, planters, rails, trees, and the
+  houses along the way with their real windows, doors and colours. Places come from the aerial; heights and small things are estimates.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, the ones still to come by priority, and the game's own map, built again with every publish).
   A closed section lists every image and data file the map is made from, and draws them on the map.

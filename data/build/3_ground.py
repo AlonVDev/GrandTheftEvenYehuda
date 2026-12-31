@@ -1,5 +1,6 @@
 """Step 3: ground heights and what covers the ground, one grid for the whole area."""
 import numpy as np
+import hadassim
 from common import Ground, poly, read, step_in, step_out, union
 from shapely import contains_xy, prepare
 
@@ -35,6 +36,7 @@ def main():
     nx, ny = (a["x1"] - a["x0"]) // STEP + 1, (a["y1"] - a["y0"]) // STEP + 1
     east = lambda x: min(x, 2 * LAND_END - x)
     cm = [[round(g.at(east(a["x0"] + i * STEP), a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)]
+    hadassim.reshape(cm, a["x0"], a["y0"], STEP)
     src = read("data/in/wc/ground_classes.json")
     C, (ox, oy), s = cover_grid(src), src["origin"], src["cell"]
     cw, ch = (a["x1"] - a["x0"]) // COVER, (a["y1"] - a["y0"]) // COVER

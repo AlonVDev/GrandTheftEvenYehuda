@@ -1,6 +1,7 @@
 """Step 4: one compact record per building: floor heights, window kits, shutters, shop fronts, steps."""
 import math
 
+import hadassim
 from common import NEW_ID, Cells, Ground, noise, poly, read, step_in, step_out, union
 from scipy.spatial import cKDTree
 
@@ -166,5 +167,6 @@ def main():
             if b.get(k):
                 r[k] = b[k]
         out.append(r)
+    hadassim.houses(out)
     step_out("4_buildings", out)
     return f"{len(out)} buildings, {sum(kits.values())} openings, {kits.get('', 0)} without a kit"
