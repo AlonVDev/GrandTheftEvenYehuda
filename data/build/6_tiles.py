@@ -75,7 +75,7 @@ class Town:
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
         self.campus = Campus(self.T, self.buildings)
-        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), Cells(union([poly([b["ring"]]) for b in self.buildings])), self.campus)
+        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), self.buildings, self.campus)
         sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)])
         garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape, self.campus.area.shape]))
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)

@@ -19,6 +19,8 @@ SAIL = 6       # square metres: cloth larger than this is a shade sail
 TOUCH = 0.3    # pieces this close move up or down together
 CREASE = 0.75  # edges sharper than about 40 degrees stay sharp
 GATE_BACK = 9  # metres
+INDOORS = 0.35  # metres: a wall this far inside a house stands in its rooms
+STOREY = 2.6    # metres over the ground: what starts higher stands on a roof or a balcony
 NOISE = ("#cdbda4", "#a6a299")
 EDGES = {"cloth": -1, "heap": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
 
@@ -64,8 +66,11 @@ def cover_with(cover, shape, x0, y0, step, cls):
 
 
 class Built:
-    def __init__(self, T, keep_out, asphalt, houses, campus):
+    def __init__(self, T, keep_out, asphalt, buildings, campus):
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
+        houses, self.replaced = Cells(union([poly([b["ring"]]) for b in buildings])), {k for d in src for k in d.get("replaces", [])}
+        # a wall drawn before a house was corrected must not run through its rooms
+        self.rooms = Cells(union([poly([b["ring"]]).buffer(-INDOORS) for b in buildings if b["id"] not in self.replaced]))
         for q in read("data/fixes/built.json")["shift"]:
             self.shift(src[SOURCES.index(q["source"])], *q["at"], *q["by"])
         for q in read("data/fixes/built.json")["again"]:
@@ -88,7 +93,6 @@ class Built:
         self.roads = {int(k): v for p in paved for k, v in p["roads"].items()}
         self.pavements = [(q["style"], poly(q["shape"])) for p in paved for q in p["pavements"]]
         self.standing = {k: v for d in src for k, v in d.get("standing", {}).items()}
-        self.replaced = {k for d in src for k in d.get("replaces", [])}
         self.boxes, self.shells, self.props, self.block = {}, {}, {}, Polygon()
         self.sails, self.noises = [], []
         for d in src:
@@ -194,6 +198,8 @@ class Built:
 
     def set_down(self, rows, gap):
         for (s, b), up in zip(rows, gap):
+            if b[2] + up < self.T.at(b[0], b[1]) + STOREY and self.rooms.has(b[0], b[1]):
+                continue
             self.boxes.setdefault(self.tile(b[0], b[1]), {}).setdefault(s, []).append([round(b[0], 2), round(b[1], 2), round(b[2] + up, 2), b[4], b[5], b[6], b[7], *b[8:]])
 
     def rest(self, rows):

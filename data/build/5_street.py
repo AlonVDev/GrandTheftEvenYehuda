@@ -174,14 +174,14 @@ def main():
     # ways without asphalt stay free for a car
     ways = [LineString(r["pts"]).buffer(1.2) for r in d["wc"]["roads"] if r["class"] in DRIVE or r["class"] == "service"]
     # a door that has no room for its steps moves, and the gate and the path go with it
-    changed, _ = tidy.doors(B, tidy.walls(fences(lay["plots"], B, paving, T, a, types)[0], tar, deep)[0], tar, walks, lay["poles"], ways, T)
+    changed, _ = tidy.doors(B, tidy.walls(fences(lay["plots"], B, paving, T, a, types)[0], tar, deep, B)[0], tar, walks, lay["poles"], ways, T)
     for b in B:
         tidy.put_door(b, changed.get(b["id"], ()))
     F, gates, paths = fences(lay["plots"], B, paving, T, a, types)
     for q in read("data/fixes/buildings.json")["replace"].values():
         F += [{**f, "pts": [[x, y, round(T.at(x, y), 2)] for x, y in f["pts"]]} for f in q.get("fences", [])]
         gates += [{**g, "at": [*g["at"], round(T.at(*g["at"]), 2)]} for g in q.get("gates", [])]
-    F, on_road, double = tidy.walls(F, tar, deep)
+    F, on_road, double = tidy.walls(F, tar, deep, B)
     last, stairs = tidy.doors(B, F, tar, walks, lay["poles"], ways, T)
     changed.update(last)
     none = sum(q is not None and q[1][5] == 2 for q in changed.values())
@@ -194,4 +194,4 @@ def main():
     step_out("5_street", {"paint": painted, "bumps": [[*b, round(T.at(b[0], b[1]), 2)] for b in bumps], "crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
                           "paths": [rings(q) for q in pieces(walk, 0.2)], "wires": details.cables(lay["poles"], lay["spans"], B, Cells(asphalt), T),
                           "plants": plants, "doors": changed, "steps": [rings(q) for s in stairs for q in pieces(s)], "cracks": details.stand_apart(d["wc"]["details"]["cracks"], Cells(asphalt.difference(pit)), [c[:2] for c in used])})
-    return f"{len(used)} crossings, {len(isles)} islands, {len(bumps)} speed bumps, {sum(map(len, painted.values()))} painted shapes ({unpainted} had no room), {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut + again + none_left} had no room, {aside} moved or cut to stay behind their wall), {on_road} wall bays were on a road, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"
+    return f"{len(used)} crossings, {len(isles)} islands, {len(bumps)} speed bumps, {sum(map(len, painted.values()))} painted shapes ({unpainted} had no room), {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut + again + none_left} had no room, {aside} moved or cut to stay behind their wall), {on_road} wall bays were on a road or in a house, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"

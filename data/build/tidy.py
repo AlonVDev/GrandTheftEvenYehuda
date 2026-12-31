@@ -9,12 +9,14 @@ DOUBLE = 2.4  # metres: two walls closer than this along each other are one wall
 ORDER = {"front": 0, "side": 1, "rear": 2}
 LANDING, RISE, RUN, MOST = 1.15, 0.17, 0.3, 14  # the same steps as src/world/build/house.ts
 HIGH, SIDE = 1.5, 1.1  # metres above the ground from which a door looks for a lower place; free wall on both sides of it
+INDOORS = 0.35  # metres: a wall this far inside a house stands in its rooms
 LOOSE = 1.6  # metres: a piece of wall shorter than this that touches nothing goes
 
 
-def walls(fences, asphalt, sidewalk):
-    """Fence records without the bays that stand on asphalt, well inside a pavement or beside another wall, and without loose ends."""
-    bays = []
+def walls(fences, asphalt, sidewalk, buildings):
+    """Fence records without the bays that stand on asphalt, well inside a pavement, in a house or beside another wall, and without loose ends."""
+    bays, rooms = [], [poly([b["ring"]]).buffer(-INDOORS) for b in buildings]
+    houses = STRtree(rooms)
     for k, f in enumerate(fences):
         for i, (a, b) in enumerate(zip(f["pts"], f["pts"][1:])):
             bays.append((k, i, LineString([a[:2], b[:2]]), math.atan2(b[1] - a[1], b[0] - a[0]) % math.pi, f.get("h", 0) + f.get("ph", 0) + f.get("hedge", 0)))
@@ -23,7 +25,7 @@ def walls(fences, asphalt, sidewalk):
     place, tree, drop, on_road = {n: r for r, n in enumerate(rank)}, STRtree([b[2] for b in bays]), set(), 0
     for n in rank:
         k, i, line, turn, _ = bays[n]
-        if any(asphalt.has(*line.interpolate(t, normalized=True).coords[0]) for t in (0.1, 0.5, 0.9)) or sidewalk.has(*line.interpolate(0.5, normalized=True).coords[0]):
+        if any(asphalt.has(*line.interpolate(t, normalized=True).coords[0]) for t in (0.1, 0.5, 0.9)) or sidewalk.has(*line.interpolate(0.5, normalized=True).coords[0]) or any(rooms[h].intersection(line).length > 0.1 for h in houses.query(line)):
             drop.add((k, i))
             on_road += 1
             continue
