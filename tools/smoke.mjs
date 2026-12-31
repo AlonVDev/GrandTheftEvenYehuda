@@ -28,7 +28,7 @@ const vanished = () => {
 const border = async ([x, y, dx, dy]) => {
   const t = window.__test, before = [...t.town.tiles.keys()], real = t.renderer.render;
   t.renderer.render = () => {};
-  t.tiles.around(x, y);
+  t.me.place(x, 60, -y); t.tiles.around(x, y); // the town loads round the player, so the player goes first
   for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(); await new Promise((r) => setTimeout(r, 5)); }
   const loaded = t.tiles.complete;
   t.frame(1 / 60, {});
