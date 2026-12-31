@@ -5,8 +5,9 @@ import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import type { Car } from './car.ts';
 import type { Figure } from './figure.ts';
-import { DRAGGED, IN, KICK, KICKED, type Move, OUT, at, pose, reach, sit } from './moves.ts';
+import { DRAGGED, IN, KICK, KICKED, type Move, OUT, at, pose, reach, sit, wrist } from './moves.ts';
 import type { Person } from './person.ts';
+import { type Rim, rimAt } from './wheelman.ts';
 
 type Stage = 'walk' | 'open' | 'grab' | 'step' | 'in' | 'kick' | 'slide' | 'leave' | 'out';
 interface Thrown { who: Figure; car: Car; move: Move; side: number; t: number }
@@ -16,6 +17,7 @@ interface Side { side: number; wide: number; seatX: number; seatZ: number; feet:
 /** From the crown of the head to the soles, and how far below the roof the head stays. */
 const TALL = 1.8, UNDER = 0.08, PACE = 1.15;
 const lerp = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep, P = new THREE.Vector3(), Q = new THREE.Vector3(), F = new THREE.Vector3(), pole = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+const ways = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], from = new THREE.Matrix4(), to = new THREE.Matrix4(), held = new THREE.Quaternion();
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Boarding {
@@ -67,9 +69,9 @@ export class Boarding {
   private go(s: Stage) { this.stage = s; this.t = 0; }
 
   private measures(c: Car, side: number): Side {
-    const s = c.shape, door = c.doorway(side), eye = s.eye, tall = s.bb[4] - eye[1] > 0.75, wide = Math.min(s.bb[3], Math.abs(s.wheels.fl[0]) + 0.17), z = eye[2] + 0.09;
+    const s = c.shape, door = c.doorway(side), eye = s.eye, wide = Math.min(s.bb[3], Math.abs(s.wheels.fl[0]) + 0.17), z = eye[2] + 0.09;
     const rear = door ? door.min.z : z - 0.55, front = c.hinge(side)?.z ?? z + 0.55;
-    return { side, wide, seatX: Math.abs(eye[0]), seatZ: z, feet: (tall ? eye[1] + 0.22 : s.bb[4] - UNDER) - TALL, rear, middle: (rear + front) / 2, handle: new THREE.Vector3(side * wide, Math.min(s.bb[4] * 0.6, eye[1] * 0.72), rear + 0.13) };
+    return { side, wide, seatX: Math.abs(eye[0]), seatZ: z, feet: Math.min(eye[1] + 0.22, s.bb[4] - UNDER) - TALL, rear, middle: (rear + front) / 2, handle: new THREE.Vector3(side * wide, Math.min(s.bb[4] * 0.6, eye[1] * 0.72), rear + 0.13) };
   }
 
   private out(c: Car, x: number, y: number, z: number, o: THREE.Vector3) { return o.set(x, y, z).applyQuaternion(c.turn).add(c.position); }
@@ -96,7 +98,7 @@ export class Boarding {
     const x = at(S, 'x', t), side = x <= 1 ? m.seatX + (m.wide - m.seatX) * x : m.wide + x - 1, e = at(S, 'e', t);
     this.out(c, m.side * side + over, 0, m.seatZ + at(S, 'z', t), P);
     const g = this.ground(c, P.x, P.z);
-    who.still();
+    who.still(); who.hold(false);
     who.model.position.set(P.x, lerp(P.y + m.feet, g, e) + at(S, 'u', t), P.z);
     who.model.rotation.set(0, c.heading + m.side * at(S, 'a', t), 0);
     pose(who.bones, S, t, m.side); who.model.updateMatrixWorld(true);
@@ -146,15 +148,48 @@ export class Boarding {
 
   /** Somebody at the wheel; `door` 0..1 is how much the left hand reaches for the open door. */
   sitting(who: Figure, c: Car, door = 0) {
-    const m = this.measures(c, 1);
+    const m = this.measures(c, 1), w = c.hands, own = who === this.me.figure && c.seen, b = who.bones, rim = c.dressed.full?.rim;
     if (!c.hinge(1)) door = 0; // nothing to pull shut
-    who.still(); this.out(c, m.seatX, m.feet, m.seatZ, who.model.position); who.model.quaternion.copy(c.turn);
-    sit(who.bones, c.steering); who.model.updateMatrixWorld(true);
-    // Feet on the floor of the car, not below it.
-    pole.set(0, 1, 0.35).applyQuaternion(c.turn); for (const l of [1, -1]) reach(who.bones, l > 0 ? 10 : 13, this.out(c, m.seatX + l * 0.12, m.feet + 0.72, m.seatZ + 0.7, F), pole, 1);
-    const s = c.shape.steer, turn = THREE.MathUtils.clamp(-c.steering * 1.6, -0.75, 0.75), by = Math.abs(c.shape.eye[0]) < 0.1 ? 0.6 : 1; // a narrow car with one seat has a small wheel
-    if (s) for (const l of [1, -1]) { const a = turn + (l > 0 ? 0.25 : Math.PI - 0.25); this.out(c, s[0] + Math.cos(a) * 0.17 * by, s[1] + Math.sin(a) * 0.155 * by, s[2] - Math.sin(a) * 0.07 * by - 0.03, Q); this.hand(who, l > 0, Q, l > 0 ? 1 - door : 1); }
+    who.still(); who.hold(!!rim); this.out(c, m.seatX, m.feet, m.seatZ + 0.3 * w.reach, who.model.position); who.model.quaternion.copy(c.turn);
+    // Out of one's own eyes the camera looks round, not the shoulders.
+    const seat = { look: THREE.MathUtils.clamp(w.angle * 0.2, -0.45, 0.45), behind: own ? 0 : w.behind, lean: w.reach + w.bow, sway: w.sway };
+    sit(b, seat); who.model.updateMatrixWorld(true);
+    // The heels stay on the floor; the right foot goes from the gas to the brake and presses.
+    pole.set(0, 1, 0.35).applyQuaternion(c.turn);
+    const over = lerp(-0.045, 0.07, w.brake), press = Math.max(w.gas * (1 - w.brake), w.brake);
+    reach(b, 10, this.out(c, m.seatX + 0.14, m.feet + 0.72, m.seatZ + 0.68, F), pole, 1);
+    reach(b, 13, this.out(c, m.seatX - 0.12 + over, m.feet + 0.72 + 0.012 * press, m.seatZ + 0.69 + 0.035 * press, F), pole, 1);
+    b[12].rotation.x -= 0.12; b[15].rotation.x += lerp(-0.22, 0.2, press); b[12].updateMatrixWorld(true); b[15].updateMatrixWorld(true);
+    if (!rim || !who.holds) return;
+    // Short arms or a far wheel: the back leaves the seat a little. From one picture to the next, so nothing jerks.
+    let far = -1;
+    for (const l of [0, 1] as const) far = Math.max(far, this.holdRim(who, c, rim, l, l ? w.lever : door));
+    w.reach = THREE.MathUtils.clamp(w.reach + THREE.MathUtils.clamp((far + 0.004) * 0.5, -0.008, 0.03), 0, 0.5);
+    if (w.lever > 0) {
+      // Between the seats; where the car has only one, beside it. A guess: the files don't say where the lever is.
+      const s = rim.middle, mid = Math.abs(s.x) < 0.1 ? -0.27 : s.x - Math.min(0.36, Math.abs(s.x) - 0.03), pull = w.pull;
+      this.hand(who, false, this.out(c, mid, s.y - 0.3 + 0.07 * pull, s.z - 0.2 - 0.1 * pull, Q), smooth(w.lever, 0, 1));
+    }
     if (door > 0.02) this.hand(who, true, this.pull(c, m, Q), door);
+  }
+
+  /** One hand on the rim, or on its way to another place of it. Returns how much too far that is for the arm: over 0 too far. */
+  private holdRim(who: Figure, c: Car, rim: Rim, l: 0 | 1, away: number): number {
+    const b = who.bones, i = l ? 7 : 4, h = who.holds![l], { place, off } = c.hands.at(l), [r, high] = rimAt(rim, place), rest = l ? Math.PI : 0;
+    // The hand goes round with the rim, but the wrist gives way.
+    const a = rest + (place - rest) * 0.72, R = P.copy(rim.left).multiplyScalar(Math.cos(a)).addScaledVector(rim.up, Math.sin(a)), T = F.crossVectors(rim.out, R).multiplyScalar(l ? 1 : -1);
+    // Palm from outside and from the driver's side, fingers over it and round the back, thumb along the rim upwards.
+    ways[1].copy(R).multiplyScalar(-0.72).addScaledVector(rim.out, -0.69); ways[0].copy(R).multiplyScalar(0.69).addScaledVector(rim.out, -0.72).addScaledVector(T, 0.22); ways[2].copy(T).addScaledVector(ways[0], -T.dot(ways[0])).normalize();
+    ways[0].addScaledVector(ways[1], -ways[0].dot(ways[1])).normalize(); ways[2].crossVectors(ways[0], ways[1]).multiplyScalar(l ? 1 : -1);
+    from.makeBasis(h.fingers, h.palm, h.thumb).transpose(); to.makeBasis(ways[0], ways[1], ways[2]).multiply(from); held.setFromRotationMatrix(to);
+    // The bone of the hand is at the wrist.
+    Q.copy(rim.middle).addScaledVector(rim.left, Math.cos(place) * (r - 0.014)).addScaledVector(rim.up, Math.sin(place) * (r - 0.014)).addScaledVector(rim.out, high + off).sub(pole.copy(h.rod).applyQuaternion(held));
+    this.out(c, Q.x, Q.y, Q.z, Q); held.premultiply(c.turn);
+    const A = P.setFromMatrixPosition(b[i].matrixWorld), long = b[i + 1].position.length() + b[i + 2].position.length(), far = A.distanceTo(Q) - long * 0.95, s = l ? -1 : 1;
+    if (away > 0.98) return -1;
+    reach(b, i, Q, pole.set(s * 0.6, -0.85, -0.25).applyQuaternion(c.turn), 1);
+    wrist(b, i, held);
+    return far;
   }
 
   private play(dt: number) {
@@ -215,13 +250,20 @@ export class Boarding {
       if (this.t > 0.58) this.sat(c);
       return;
     }
-    if (this.stage === 'leave') { this.sitting(me.figure, c, smooth(this.t, 0, 0.2)); if (this.t > 0.32) this.go('out'); return; }
+    if (this.stage === 'leave') { this.sitting(me.figure, c, smooth(this.t, 0, 0.2)); if (this.t > 0.32) { this.go('out'); this.start.copy(me.model.position); this.tilt.copy(me.model.quaternion); me.figure.bones.forEach((b, i) => (this.sat0[i] ??= new THREE.Quaternion()).copy(b.quaternion)); } return; }
     const end = OUT.t[OUT.t.length - 1];
-    this.place(me.figure, c, m, OUT, Math.min(this.t, end)); this.hand(me.figure, true, this.edge(c, m, Q), at(OUT, 'ho', this.t));
-    me.position.copy(me.model.position); me.heading = me.model.rotation.y;
+    this.place(me.figure, c, m, OUT, Math.min(this.t, end));
+    // The body gets up from the way it sat, with no jerk: a car on a slope had it tilted.
+    const k = 1 - smooth(this.t, 0, 0.3), way = me.model.rotation.y;
+    if (k > 0) { me.model.position.lerp(this.start, k); me.model.quaternion.slerp(this.tilt, k); me.figure.bones.forEach((b, i) => b.quaternion.slerp(this.sat0[i], k)); me.model.updateMatrixWorld(true); }
+    this.hand(me.figure, true, this.edge(c, m, Q), at(OUT, 'ho', this.t));
+    me.position.copy(me.model.position); me.heading = way;
     if (this.t >= end) { this.stage = null; c.wait = false; c.door('FL', false, 1.6); this.free(); }
   }
 
+  /** How the bones lay when the driver began to get up. */
+  private readonly sat0: THREE.Quaternion[] = [];
+  private readonly tilt = new THREE.Quaternion();
   /** The first moment of a move starts from where the body stood. */
   private soften(k: number) {
     const o = this.me.model, p = this.me.position;
@@ -232,5 +274,5 @@ export class Boarding {
   private fall(who: Figure, car: Car, side: number, move = DRAGGED, t = 0) { this.thrown.push({ who, car, move, side, t }); }
   /** No room for a scene: the driver is simply outside. */
   private evict(c: Car) { const d = c.driver; c.pilot = null; if (!d) return; c.driver = null; this.fall(d, c, 1); }
-  private sat(c: Car) { this.evict(c); this.stage = null; c.wait = false; this.shut = 0; this.me.setPresent(false); this.seated(c); }
+  private sat(c: Car) { this.evict(c); c.hands.rest(); this.stage = null; c.wait = false; this.shut = 0; this.me.setPresent(false); this.seated(c); }
 }

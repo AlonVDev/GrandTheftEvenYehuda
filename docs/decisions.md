@@ -52,6 +52,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Cars never stop working: damage shows and smokes, but every car keeps driving, and none tips over (Amit, 2026-12-28).
 - Every door, bonnet, boot, fuel flap and glovebox opens with E (X on a gamepad). N is first person, at the wheel and on
   foot, with your own body in view (Amit, 2026-12-28).
+- First person is an eye, not a camera (src/game/head.ts, src/render/retina.ts): no dark corners, no sharpening, but focus, pupil, night sight and a moving head. The
+  head moves less than a real one and the pupil's blur is half as strong again, both by eye; a device set to less movement gets a calm head (Amit, 2026-12-31).
 - Shade is as bright and as grey as in White City, compared at the same spot on HaDekel (Amit asked, 2026-12-28).
   Every car near you has a soft dark patch under it, one draw call for all.
 - The map's edge follows GEY's play area. The mini-map and big map follow White City's
@@ -101,6 +103,8 @@ One line each. Replace a line when it changes; git keeps the history.
   bigger" gets a no, because it would break the model (Alon, 2026-12-28).
 - Cars drive by White City's rules and numbers (src/game/drive.ts, carspecs.ts), not like real ones; `npm run smoke -- handling` compares
   the car in the game with what White City's own code gives (Amit, 2026-12-28). Rapier still does springs, kerbs and walls.
+- Hands hold the steering wheel's real rim, measured from each car's file (src/game/wheelman.ts, src/render/grip.ts); the wheel shown turns 4 times as far as the road wheels, no faster than hands can.
+  Where the gear lever stands is a guess, and the Cybertruck's wheel is our own shape: its file has none (Amit, 2026-12-31).
 - Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,
   nobody bleeds and everybody gets up again.
 - Everything a car hits breaks with enough force, and nothing can be driven or walked through (Amit, 2026-12-31): garden walls, fences and hedges open, lamps,

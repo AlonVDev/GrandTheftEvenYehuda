@@ -234,10 +234,33 @@ const daylight = () => {
 // Clouds: a whole map of the sky is painted, with clouds and with gaps, and the wind moves them on.
 const clouds = () => {
   const t = window.__test, k = t.sky.clouds, eye = t.camera.position.clone(), sun = t.sky.toSun, from = k.wind.x;
+  // Other tests let time pass without drawing: paint a new one, quickly.
+  k.hurry = true; k.row = 0;
   for (let i = 0; i < 90; i++) k.update(1 / 30, eye, sun, sun, false, false);
   const moved = k.wind.x - from, m = k.uniforms.tNew.value, size = m.image.width, target = { ...k.maps }[1].target, px = new Uint8Array(size * size * 4);
   t.renderer.readRenderTargetPixels(target, 0, 0, size, size, px); let sum = 0; for (let i = 3; i < px.length; i += 4) sum += px[i] > 128;
   return { cover: sum / (size * size), moved };
+};
+
+// Out of one's own eyes: standing, walking, getting into a car, driving, getting out. The head moves, a little, and the eyes never jump.
+const ownEyes = async () => {
+  const t = window.__test, c = t.camera, v = t.view, was = v.inside, real = t.renderer.render, car = t.ride, out = { jump: 0, turn: 0, bob: 0, off: 0, left: 0, doors: 0, seat: 0, back: false };
+  const P = c.position.clone(), Q = c.quaternion.clone(), side = c.position.clone().set(2.1, 0, -0.8).applyQuaternion(car.turn).add(car.position);
+  t.renderer.render = () => {}; v.inside = true;
+  // The square of the map may have gone while the player was elsewhere: wait for it, and for the car to stand on it.
+  let still = 0;
+  for (let i = 0; i < 1500 && !(t.tiles.complete && i > 30 && still > 20); i++) { still = Math.abs(car.position.y - (t.world.ground(car.position.x, car.position.y + 1, car.position.z, 300) ?? -99)) < 0.6 && car.velocity.length() < 0.05 ? still + 1 : 0; side.set(2.1, 0, -0.8).applyQuaternion(car.turn).add(car.position); t.me.place(side.x, car.position.y + 0.2, side.z); t.frame(1 / 60, {}); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 10)); }
+  t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z);
+  const go = (n, a = {}, see = () => {}) => { for (let i = 0; i < n; i++) { P.copy(c.position); Q.copy(c.quaternion); t.frame(1 / 60, a); const d = P.distanceTo(c.position), move = t.ride.driven ? Math.abs(t.ride.speed) / 60 : t.me.speed / 60; if (d - move > out.jump) { out.jump = d - move; out.where = `${v.doing} ${i} of ${n}, at ${[P, c.position, t.me.position, t.ride.position].map((q) => q.toArray().map((x) => x.toFixed(2)).join(" ")).join(" | ")}, ${t.ride.kind}`; } out.turn = Math.max(out.turn, Q.angleTo(c.quaternion)); see(); } };
+  t.frame(1 / 60, {}); t.frame(1 / 60, {}); v.jump(); t.frame(1 / 60, {}); go(30);
+  // Both hands stay on the rim, and the wheel turns the way the car does.
+  const wheel = c.position.clone(), hand = c.position.clone(), hold = () => { const r = t.ride, m = r.dressed.full?.rim, h = r.hands; if (!m) return; out.left = Math.max(out.left, h.angle * Math.sign(r.steering)); wheel.copy(m.middle).applyQuaternion(r.turn).add(r.position); for (const [i, b] of [[0, 6], [1, 9]]) if (h.hands[i].k === 1 && h.lever === 0) { const d = hand.setFromMatrixPosition(t.me.figure.bones[b].matrixWorld).distanceTo(wheel); if (h.reach < 0.45 && t.ride.driven) out.off = Math.max(out.off, Math.abs(d - m.far[0])); } };
+  let lo = 9, hi = -9; go(25, { moveY: -1 }); go(50, { moveY: -1 }, () => { const y = c.position.y - t.me.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }); out.bob = hi - lo;
+  t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); t.frame(1 / 60, {}); t.frame(1 / 60, {}); t.frame(1 / 60, {});
+  go(1, { use: true }); go(500, {}, () => { if (v.doing === 'door') out.doors++; }); out.in = t.ride.driven; out.kind = v.doing;
+  go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); }); go(60, { moveY: -1 }); go(120); go(1, { use: true }); go(400);
+  out.back = !t.ride.driven && v.doing === 'foot'; v.inside = was; t.renderer.render = real; v.jump(); t.frame(1 / 60, {});
+  return out;
 };
 
 const debug = async () => {
@@ -300,7 +323,7 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), above = size === 'phone' ? await page.evaluate(clouds) : null;
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null;
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
@@ -310,6 +333,8 @@ async function play(b, url, size) {
       ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp bends', life.fell > 0, life.fell], ['a tree falls, a thing flies apart and a house gets a crater', life.broke.every((k) => k > 0), life.broke.join(' ')], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, JSON.stringify(life.how)], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
+      ['own eyes go with the steps, into a car and out again without a jump', own.bob > 0.008 && own.bob < 0.12 && own.doors > 40 && own.in && own.seat > 0.004 && own.back && own.jump < 0.1 && own.turn < 0.2, JSON.stringify(own)],
+      ['the driver holds the rim, and the wheel turns the way the car does', own.off > 0 && own.off < 0.13 && own.left > 0.3, JSON.stringify(own)],
       ['clouds stand in the sky, with gaps, and the wind moves them', !above || (above.cover > 0.05 && above.cover < 0.8 && above.moved > 5), JSON.stringify(above)],
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
       ['a house opens its door', home.door === 1 && home.rooms > 0, JSON.stringify(home)], ['one walks in and sees with his own eyes', home.inside && home.eyes && Math.abs(home.floor) < 0.2, JSON.stringify(home)], ['a key opens and shuts the door', String(home.key) === '0,true,1,0', JSON.stringify(home)], ['one walks out and the door shuts', home.left && home.shut === 0, JSON.stringify(home)],

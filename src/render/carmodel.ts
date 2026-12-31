@@ -4,6 +4,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bake } from './assets.ts';
 import { type Dash, handheld, lining, panel } from './dash.ts';
+import { measureRim, type Rim } from '../game/wheelman.ts';
 import { Dents } from './dent.ts';
 import { lit } from './lit.ts';
 
@@ -17,7 +18,7 @@ export type CarPart = 'boot2' | 'fuel' | 'box' | 'RR' | 'RL' | 'boot' | 'hood' |
 /** What moves most often comes last: only the parts from the first one that is open are drawn on their own. */
 const PARTS: (CarPart | 'steer')[] = ['boot2', 'fuel', 'box', 'RR', 'RL', 'boot', 'hood', 'FR', 'FL', 'steer'], WHOLE = PARTS.length, STEER = PARTS.indexOf('steer');
 /** From White City's files: first triangle point and count of each part of a shape, and where parts turn: place, axis, angle when open. */
-interface Extras extends CarShape { parts?: Record<string, [string, number, number][]>; hinge?: Record<string, number[]>; steerAxis?: [number, number, number] }
+interface Extras extends CarShape { parts?: Record<string, [string, number, number][]>; hinge?: Record<string, number[]>; steerAxis?: [number, number, number]; ownWheel?: boolean }
 interface Piece { g: THREE.BufferGeometry; part: Uint8Array }
 interface Joined { mesh: THREE.Mesh; from: number[] }
 
@@ -30,6 +31,15 @@ export function grown(s: CarShape, by: number): CarShape {
 /** How bright the day lights are: low enough that the glass still shows. */
 const DAY = 0.3;
 const WHITE = [1, 1, 1], CHANNEL = { day: 3, tail: 5, brake: 6, reverse: 7 };
+
+/** A steering wheel for a file without one: flat above and below, 37 x 33 cm. */
+function standIn(at: readonly number[], axis: readonly number[]): THREE.BufferGeometry {
+  const g = new THREE.TorusGeometry(0.17, 0.014, 8, 48), p = g.getAttribute('position'), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = Math.atan2(v.y, v.x), k = (Math.abs(Math.cos(a)) ** 4 + Math.abs(Math.sin(a)) ** 4) ** -0.25; p.setXYZ(i, v.x * k, v.y * k * 0.88, v.z); }
+  g.computeVertexNormals();
+  const bar = new THREE.BoxGeometry(0.33, 0.045, 0.022).translate(0, -0.005, -0.012), hub = new THREE.CylinderGeometry(0.055, 0.06, 0.035, 24).rotateX(Math.PI / 2).translate(0, 0, -0.008), all = merge([g, bar, hub].map((q) => { q.deleteAttribute('uv'); tint(q, [0.022, 0.022, 0.024]); return q; }));
+  return all.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v.set(0, 0, 1), new THREE.Vector3(...(axis as [number, number, number])).normalize())).translate(at[0], at[1], at[2]);
+}
 
 export class CarModel {
   readonly group = new THREE.Group();
@@ -49,6 +59,8 @@ export class CarModel {
   private readonly lost = new Set<CarPart>();
   private readonly dents = new Dents();
   private readonly file: Extras;
+  /** The steering wheel's rim, for hands; where a file has no wheel, the place where one would be. */
+  readonly rim: Rim;
   /** The first part that is drawn on its own. */
   private apart = WHOLE;
   /** Everything that mirrors the street. */
@@ -65,11 +77,14 @@ export class CarModel {
   constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture, private readonly scale = 1) {
     const file = gltf.parser.json as { extras?: Extras; asset?: { extras?: Extras } };
     this.file = (file.extras ?? file.asset?.extras)!;
+    // The Cybertruck's file has no steering wheel, the real one has: a rounded box of a rim with a bar across, our own shape.
+    const own = detail === 'full' && !this.file.steer; if (own) { const e = this.file.eye; this.file.steer = [e[0], e[1] - 0.4, e[2] + 0.42]; this.file.steerAxis = [0, 0.36, -0.933]; }
     this.shape = grown(this.file, scale);
     this.group.scale.setScalar(scale);
     // Wheels are stored with a radius of one.
     this.size = new THREE.Vector3().setScalar(this.shape.tireR / scale);
     gltf.scene.updateMatrixWorld(true);
+    const ring: number[] = [];
     const paint = this.paint = new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.02, reflectivity: 0.6, vertexColors: true, envMap, envMapIntensity: 0.85, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
     // Plain parts (rubber, plastic, metal) differ only in colour: one material, colour in the points.
     const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), bright = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.8, envMap, envMapIntensity: 0.85 });
@@ -90,11 +105,19 @@ export class CarModel {
       if (src.name === 'scr') this.screened = true;
       const mat = src.name === 'scr' ? this.panel : name.startsWith('body_paint') ? paint : name === 'glass_win' ? glass : name.startsWith('glass_x') ? lens : name.startsWith('body_lampx') ? lamps : textured ? src : src.metalness > 0.5 ? bright : plain;
       const g = bake(mesh, gltf.scene), c = mat === paint || textured ? WHITE : src.color.toArray();
+      if (name.startsWith('steer_')) {
+        // White City's trucks keep their wheel at the middle of the file and hang it in its place when they are drawn.
+        g.computeBoundingBox(); const s = this.file.steer, mid = g.boundingBox!.getCenter(this.at);
+        if (s && mid.distanceTo(this.axis.set(...s)) > 0.5) g.translate(s[0], s[1], s[2]);
+        for (const v of g.getAttribute('position').array) ring.push(v * scale);
+      }
       if (mat !== lamps) tint(g, c);
       if (!textured && mat !== lamps) g.deleteAttribute('uv');
       if (textured) g.deleteAttribute('color');
       if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else groups.set(mat, [...(groups.get(mat) ?? []), { g, part: this.partsOf(o.name, g) }]);
     });
+    if (own || this.file.ownWheel) { this.file.ownWheel = true; const g = standIn(this.file.steer!, this.file.steerAxis!); for (const v of g.getAttribute('position').array) ring.push(v * scale); groups.set(plain, [...(groups.get(plain) ?? []), { g, part: this.partsOf('steer_own', g) }]); }
+    const e = this.shape.eye; this.rim = measureRim(ring, this.shape.steer ?? [e[0], e[1] - 0.42, e[2] + 0.5], this.file.steerAxis ?? [0, 0.408, -0.913]);
     for (const [mat, list] of groups) {
       const mesh = new THREE.Mesh(merge(list.map((q) => q.g)), mat);
       this.joined.push({ mesh, from: sorted(mesh.geometry, list.map((q) => q.part)) });
@@ -175,6 +198,7 @@ export class CarModel {
     if (h && p) p.quaternion.setFromAxisAngle(this.axis.set(h[3], h[4], h[5]).normalize(), h[6] * v);
   }
 
+  /** `angle`: left is +, as the driver sees it. */
   setSteer(angle: number) { const a = this.file.steerAxis, p = this.pivot.get('steer'); if (a && p) p.quaternion.setFromAxisAngle(this.axis.set(...a), angle); }
 
   /** Metres, in the car's own frame. */
@@ -224,7 +248,7 @@ export class CarModel {
   }
 
   /** From the driver's seat the windows are clear; from outside they are dark. */
-  clear(on: boolean) { this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
+  clear(on: boolean) { this.glass.depthWrite = !on; this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }
 
   /** drop: how far the wheel hangs below its place in the file; steer and roll in radians. */
   setWheel(i: number, key: keyof CarShape['wheels'], drop: number, steer: number, roll: number) {
@@ -298,9 +322,10 @@ function sorted(g: THREE.BufferGeometry, lists: Uint8Array[]): number[] {
 function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   if (list.length === 1) return list[0];
   for (const g of list) for (const [k, a] of Object.entries(g.attributes)) {
-    const f = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j);
-    g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize));
+    // Packed normals come four wide.
+    const wide = k === 'normal' ? 3 : a.itemSize, f = new Float32Array(a.count * wide);
+    for (let i = 0; i < a.count; i++) for (let j = 0; j < wide; j++) f[i * wide + j] = a.getComponent(i, j);
+    g.setAttribute(k, new THREE.BufferAttribute(f, wide));
   }
   const out = mergeGeometries(list);
   if (!out) throw new Error('car parts do not fit together: ' + list.map((g) => Object.keys(g.attributes)).join(' | '));

@@ -2,16 +2,11 @@
 // corners and under things, and the last step turns light into screen colours. For the maps it also ends the town at its border.
 import * as THREE from 'three';
 import { type Border, MIST, MISTY } from './border.ts';
+import { DEPTH } from './depthglsl.ts';
 import type { Quality } from './quality.ts';
+import { Retina, SEEN, type Seeing } from './retina.ts';
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
-const DEPTH = /* glsl */ `
-uniform sampler2D tDepth; uniform vec4 lens; varying vec2 vUv;
-// lens: tan of half the view width and height, near, far
-float far(vec2 u){ float d = texture2D(tDepth,u).r; return lens.z*lens.w/(lens.w-d*(lens.w-lens.z)); }
-// A depth is only true at the middle of its pixel: anywhere else a slanted wall gets false steps, seen as stripes.
-vec3 place(vec2 u){ u = (floor(u*vec2(textureSize(tDepth,0)))+.5)/vec2(textureSize(tDepth,0)); float z = far(u); return vec3((u*2.-1.)*lens.xy*z,-z); }
-`;
 const SHADE = (samples: number) => DEPTH + /* glsl */ `
 uniform vec2 texel; uniform float reach;
 void main(){
@@ -30,7 +25,7 @@ void main(){
 const BLUR = DEPTH + /* glsl */ `
 uniform sampler2D tShade; uniform vec2 dir;
 void main(){ float z = far(vUv), s = 0., w = 0.; for(int i = -3; i <= 3; i++){ vec2 u = vUv+dir*float(i); float k = exp(-float(i*i)*.16)*exp(-abs(far(u)-z)*(9./(1.+z*.12))); s += texture2D(tShade,u).r*k; w += k; } gl_FragColor = vec4(vec3(s/w),1.); }`;
-const FINISH = DEPTH + MISTY + /* glsl */ `
+const FINISH = DEPTH + MISTY + SEEN + /* glsl */ `
 uniform sampler2D tColor, tShade, tGlow, tRays; uniform vec4 sunAt; uniform mat4 toWorld; uniform vec3 mist;
 void main(){
   vec3 c = texture2D(tColor,vUv).rgb;
@@ -38,17 +33,27 @@ void main(){
   // A lens draws edges crisp: more of the middle than of what is beside it, and never beyond the brightest and darkest of them.
   { vec2 o = 1./vec2(textureSize(tColor,0)); vec3 n = texture2D(tColor,vUv+vec2(0.,o.y)).rgb, s = texture2D(tColor,vUv-vec2(0.,o.y)).rgb, e = texture2D(tColor,vUv+vec2(o.x,0.)).rgb, w = texture2D(tColor,vUv-vec2(o.x,0.)).rgb;
     vec3 lo = min(c,min(min(n,s),min(e,w))), hi = max(c,max(max(n,s),max(e,w))); c = clamp(c+(c-(n+s+e+w)*.25)*.42,lo,hi); }
+  // An eye has no lens hood and no sharpener: it sees sharply only what it looks at.
+  if(human > .5){ vec4 b = texture2D(tBlur,vUv); c = mix(texture2D(tColor,vUv).rgb,b.rgb,b.a); }
   float a = texture2D(tShade,vUv).r, l = dot(c,vec3(.25,.6,.15));
   // Sunlit places keep most of their light: only the sky's share is blocked in a corner.
   c *= mix(vec3(1.), pow(vec3(a),vec3(1.,1.04,1.1)), mix(1.,.5,smoothstep(.25,.9,l)));
-  c += texture2D(tGlow,vUv).rgb*.075;
+  c += texture2D(tGlow,vUv).rgb*mix(.075,.12,human);
   #ifdef RAYS
   c += texture2D(tRays,vUv).rgb*sunAt.z;
   #endif
   #endif
   #ifdef SOFT
   // Shade is lit by the blue sky and light by the warm sun; towards the corners a lens gathers less.
-  { float y = dot(c,vec3(.25,.6,.15)); c *= mix(vec3(1.,.995,1.),vec3(1.03,1.,.96),smoothstep(.05,.75,y)); c = mix(vec3(y),c,.93); vec2 v = (vUv-.5)*vec2(1.,.82); c *= 1.-.55*dot(v,v); }
+  { float y = dot(c,vec3(.25,.6,.15)); c *= mix(vec3(1.,.995,1.),vec3(1.03,1.,.96),smoothstep(.05,.75,y)); c = mix(vec3(y),c,.93); vec2 v = (vUv-.5)*vec2(1.,.82); c *= 1.-.55*dot(v,v)*(1.-human); }
+  if(human > .5){
+    c *= exp2(texture2D(tEye,vec2(.5)).g);
+    // In the dark only the cells that see no colour are left, and they see blue as brighter than red.
+    float y = dot(c,vec3(.25,.6,.15)); c = mix(c,dot(c,vec3(.08,.55,.6))*vec3(.72,.95,1.5),dark*.75*(1.-smoothstep(.0,.05,y*toneMappingExposure)));
+    // Where the sun fell the cells are tired: a dull greenish spot with a violet rim that goes along with the look.
+    float t = texture2D(tSpots,vUv).r; c *= mix(vec3(1.),vec3(.42,.6,.38),smoothstep(.12,.7,t)); c *= mix(vec3(1.),vec3(.95,.72,1.),smoothstep(.02,.12,t)*(1.-smoothstep(.12,.4,t)));
+    // Lids, seen from inside.
+    vec2 q = vUv-.5; c *= smoothstep(0.,.14,(1.-lids)*.72-abs(q.y+.04)-q.x*q.x*.25+.14*(1.-lids)); }
   #endif
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
@@ -87,35 +92,42 @@ export class Post {
   private readonly lens = new THREE.Vector4();
   private readonly pass: Record<'shade' | 'blur' | 'glow' | 'open' | 'rays' | 'finish' | 'border', THREE.ShaderMaterial>;
   private readonly size = new THREE.Vector2();
+  private readonly retina: Retina | null = null;
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly q: Quality, border: Border) {
     this.color = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
     const make = (fragmentShader: string, uniforms: Record<string, unknown>, defines: Record<string, number> = {}, toneMapped = false) => new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false, toneMapped, defines, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) });
     const depth = { tDepth: this.color.depthTexture, lens: this.lens }, light = { tColor: this.color.texture, tShade: this.shade[0].texture, tGlow: this.glow[0].texture, tRays: this.rays[0].texture, sunAt: this.sunAt }, soft: Record<string, number> = q.shading ? { SOFT: 1, ...(q.rays ? { RAYS: 1 } : {}) } : {};
+    if (q.shading) this.retina = new Retina(make, depth, this.color.texture, q.shading);
+    const seen = this.retina ? this.retina.uniforms : {};
     this.pass = {
       shade: make(SHADE(q.shading), { ...depth, texel: new THREE.Vector2(), reach: this.reach }), blur: make(BLUR, { ...depth, tShade: null as THREE.Texture | null, dir: new THREE.Vector2() }),
       open: make(SKYLIGHT, { ...depth, tColor: this.color.texture, sunAt: this.sunAt }), rays: make(RAYS(q.rays || 1), { tColor: null, sunAt: this.sunAt, reach: 0 }),
       glow: make(GLOW, { tColor: null, step1: new THREE.Vector2(), over: 0 }), finish: make(FINISH, light, soft, true),
       border: make(FINISH, { ...depth, ...light, tBorder: border.uniforms.tBorder.value, borderAt: border.uniforms.borderAt.value, toWorld: new THREE.Matrix4(), mist: new THREE.Color().setStyle(MIST, THREE.LinearSRGBColorSpace) }, { ...soft, BORDER: 1 }, true),
     };
+    // The eye's pictures change places every time, so the last step shares its values.
+    for (const m of [this.pass.finish, this.pass.border]) Object.assign(m.uniforms, seen);
     this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
 
   resize() {
     const { x, y } = this.renderer.getDrawingBufferSize(this.size), w = Math.ceil(x / 2), h = Math.ceil(y / 2);
     this.color.setSize(x, y);
+    this.retina?.resize(x, y);
     for (const t of this.shade) t.setSize(w, h);
     for (const t of this.glow) t.setSize(Math.ceil(x / 8), Math.ceil(y / 8));
     for (const t of this.rays) t.setSize(Math.ceil(x / 4), Math.ceil(y / 4));
   }
 
-  /** `ends`: for the maps, with mist instead of everything outside the border. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ends = false, sun: { dir: THREE.Vector3; rays: number } | null = null) {
+  /** `ends`: for the maps, with mist instead of everything outside the border. `seeing`: somebody looks out of his own eyes. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ends = false, sun: { dir: THREE.Vector3; rays: number } | null = null, seeing: Seeing | null = null) {
     const r = this.renderer, p = this.pass, ty = Math.tan((camera.fov * Math.PI) / 360);
     this.lens.set(ty * camera.aspect, ty, camera.near, camera.far);
     r.setRenderTarget(this.color); r.render(scene, camera);
     if (this.q.shading) this.soften();
     if (this.q.rays) this.shine(camera, sun);
+    this.retina?.see(seeing, this.draw);
     if (ends) p.border.uniforms.toWorld.value.copy(camera.matrixWorld);
     this.draw(ends ? p.border : p.finish, null);
   }
@@ -144,10 +156,10 @@ export class Post {
     for (const [from, to, reach] of [[a, b, 0.32], [b, a, 0.75]] as const) { p.rays.uniforms.tColor.value = from.texture; p.rays.uniforms.reach.value = reach; this.draw(p.rays, to); }
   }
 
-  dispose() { this.color.depthTexture?.dispose(); for (const t of [this.color, ...this.shade, ...this.glow, ...this.rays]) t.dispose(); for (const m of Object.values(this.pass)) m.dispose(); this.quad.geometry.dispose(); }
+  dispose() { this.retina?.dispose(); this.color.depthTexture?.dispose(); for (const t of [this.color, ...this.shade, ...this.glow, ...this.rays]) t.dispose(); for (const m of Object.values(this.pass)) m.dispose(); this.quad.geometry.dispose(); }
 
-  private draw(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) {
+  private readonly draw = (m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) => {
     this.quad.material = m;
     this.renderer.setRenderTarget(to); this.renderer.render(this.scene, this.eye);
-  }
+  };
 }

@@ -8,7 +8,7 @@ Updated 2026-12-31.
   fences, streets with their markings, roundabouts, planted medians, speed bumps, guard rails and
   street-name signs, playgrounds, sports courts, the pond, the skate park, footpaths and dirt tracks, trees, shop signs, the Karaso centre with furniture. You walk and drive
   through all of it; squares of the map load on the way and the rest stands in the distance.
-  Every door, bonnet, boot, fuel flap and glovebox opens (E), you get in and out, and look out of your own eyes if you like, at the wheel and on foot (N). Other people drive and walk about;
+  Every door, bonnet, boot, fuel flap and glovebox opens (E), you get in and out, and look out of your own eyes if you like, at the wheel and on foot (N). Other people drive and walk about; every driver holds the rim with both hands, takes new holds in a bend, works the pedals and looks where they go;
   a car with a driver can be stolen. Cars dent where they are hit, lose doors, lamps and bonnet and smoke, but always drive and never tip over; everything a car hits hard enough breaks: walls and fences open, lamps and poles fold, trees fall, objects fly apart, houses get a crater. Everything is solid. All have a cabin you can look round in, most with live instruments and a moving street map, and light models that get finer as you come near. One player, 44 kinds of cars, 12 of them racing and classic, at the kerbs and in the car parks by the Karaso centre, all of which drive as in White City, on keyboard, touch and gamepad. A mini-map in the corner and a big
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
@@ -31,7 +31,9 @@ Updated 2026-12-31.
 - The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
   The sky has the colours that sunlight gets in real air. Clouds are bodies in the air, not a picture: they are lit from the sun, change shape as
   you pass under them, sink behind the horizon of a round earth, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
-  shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body. At night the street lamp overhead and the nearest headlights throw
+  shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body, and see as a person does: the head goes with
+  steps, falls, bends and brakes, the view stays in your eyes while you get in and out of cars, and on desktop and strong phones the eye focuses on what it
+  looks at, gets used to light and dark, loses colours at night and keeps a spot after looking into the sun. At night the street lamp overhead and the nearest headlights throw
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
   things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real

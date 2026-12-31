@@ -69,11 +69,14 @@ export function pose(b: B, S: Move, t: number, side: number) {
 }
 function legs(b: B, tl: number, kl: number, tr: number, kr: number) { b[10].rotation.set(tl, 0, 0.12); b[11].rotation.set(kl, 0, 0); b[13].rotation.set(tr, 0, -0.12); b[14].rotation.set(kr, 0, 0); }
 
-/** At the wheel. steer: -1..1. */
-export function sit(b: B, steer: number) {
+/** What a body at the wheel does besides its hands: radians; `look` and `behind` to the left and backwards, `lean` forward to the wheel. */
+export interface Seat { look: number; behind: number; lean: number; sway: number }
+/** At the wheel, before hands and feet reach out. */
+export function sit(b: B, s: Seat) {
   for (const i of [0, 2, 6, 9, 12, 15]) b[i].rotation.set(0, 0, 0);
-  b[1].rotation.set(-0.12, 0, 0); b[3].rotation.set(0.06, steer * 0.5, 0); legs(b, -1.5, 1.45, -1.5, 1.45);
-  b[4].rotation.set(-0.95 + steer * 0.25, -0.16, 0); b[7].rotation.set(-0.95 - steer * 0.25, 0.16, 0); b[5].rotation.set(-0.62, 0, 0); b[8].rotation.set(-0.62, 0, 0);
+  // Looking back one turns the shoulders and then the head, to the right.
+  b[1].rotation.set(-0.12 + s.lean, -0.22 * s.behind, s.sway); b[2].rotation.set(0, -0.2 * s.behind, 0); b[3].rotation.set(0.06 - s.lean * 0.8, s.look * (1 - s.behind) - 0.95 * s.behind, -s.sway * 0.7); legs(b, -1.5, 1.45, -1.5, 1.45);
+  b[4].rotation.set(-0.95, -0.16, 0); b[7].rotation.set(-0.95, 0.16, 0); b[5].rotation.set(-0.62, 0, 0); b[8].rotation.set(-0.62, 0, 0);
 }
 
 /** Lying on the road after being thrown out; up 1 = on the way back to the feet. */
@@ -105,4 +108,15 @@ export function reach(b: B, i: number, goal: THREE.Vector3, pole: THREE.Vector3,
   turn(U, q.setFromUnitVectors(a1.subVectors(M, A).normalize(), a2));
   M.setFromMatrixPosition(L.matrixWorld); E.setFromMatrixPosition(b[i + 2].matrixWorld);
   turn(L, q.setFromUnitVectors(a1.subVectors(E, M).normalize(), a2.subVectors(G, M).normalize()));
+}
+
+const local = new THREE.Quaternion(), twist = new THREE.Quaternion();
+/** Turn the hand at the end of an arm to `to`, in the world. The forearm takes part of the twist, as its two bones do. */
+export function wrist(b: B, i: number, to: THREE.Quaternion) {
+  const F = b[i + 1], H = b[i + 2];
+  F.getWorldQuaternion(qa); local.copy(qa).invert().multiply(to);
+  u.copy(H.position).normalize(); const d = u.x * local.x + u.y * local.y + u.z * local.z;
+  let a = 2 * Math.atan2(d, local.w); a = Math.atan2(Math.sin(a), Math.cos(a));
+  F.quaternion.multiply(twist.setFromAxisAngle(u, a * 0.6)); F.updateMatrixWorld(true);
+  F.getWorldQuaternion(qa); H.quaternion.copy(qa.invert().multiply(to)); H.updateMatrixWorld(true);
 }
