@@ -1,13 +1,15 @@
 """Step 3: ground heights and what covers the ground, one grid for the whole area."""
 import numpy as np
 import hadassim
-from common import Ground, poly, read, step_in, step_out, union
+from common import BED, Ground, poly, read, step_in, step_out, union
 from shapely import contains_xy, prepare
+from shapely.geometry import Point
 
 STEP = 4     # metres between heights
 COVER = 2    # metres per cover cell
 LAWN = 1
 RUN = "ABCDEFGH"
+BANK = 0.2   # metres: a pond's bank over its water
 LAND_END = 1856  # east of this White City has sea; the land goes on as a mirror image instead
 
 
@@ -30,6 +32,23 @@ def cover_grid(src):
     return out
 
 
+def dig(cm, a, ponds):
+    """A pond lies level: its bed is dug out, and where the ground beside it is lower than the water, the bank is raised."""
+    for q in ponds:
+        shore, island = poly([q["ring"]]), poly([q["island"]])
+        level = min(cm[round((y - a["y0"]) / STEP)][round((x - a["x0"]) / STEP)] for x, y in q["ring"])
+        x0, y0, x1, y1 = shore.buffer(2 * STEP).bounds
+        for j in range(int((y0 - a["y0"]) / STEP), int((y1 - a["y0"]) / STEP) + 2):
+            for i in range(int((x0 - a["x0"]) / STEP), int((x1 - a["x0"]) / STEP) + 2):
+                p = Point(a["x0"] + i * STEP, a["y0"] + j * STEP)
+                if shore.covers(p) and not island.covers(p):
+                    cm[j][i] = round(level - (BANK + BED) * 100)
+                elif island.covers(p):
+                    cm[j][i] = level
+                elif shore.distance(p) < 2 * STEP:
+                    cm[j][i] = max(cm[j][i], level)
+
+
 def main():
     a = read("data/config/area.json")
     g = Ground(read("data/in/wc/ground.json"))
@@ -37,6 +56,7 @@ def main():
     east = lambda x: min(x, 2 * LAND_END - x)
     cm = [[round(g.at(east(a["x0"] + i * STEP), a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)]
     hadassim.reshape(cm, a["x0"], a["y0"], STEP)
+    dig(cm, a, read("data/fixes/built.json")["ponds"])
     src = read("data/in/wc/ground_classes.json")
     C, (ox, oy), s = cover_grid(src), src["origin"], src["cell"]
     cw, ch = (a["x1"] - a["x0"]) // COVER, (a["y1"] - a["y0"]) // COVER

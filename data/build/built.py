@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 import shapely
-from common import Cells, pieces, poly, read, union
+from common import BED, Cells, pieces, poly, read, union
 from shapely import affinity, contains_xy, prepare
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.strtree import STRtree
@@ -73,6 +73,9 @@ class Built:
         campus.clear(src[SOURCES.index("campus")])
         self.floors(src, keep_out, houses)
         self.all = Cells(union([self.all.shape, campus.floor.shape]))
+        for q in read("data/fixes/built.json")["ponds"]:  # step 3 dug it out: the water goes under the banks, which make the shore
+            p = poly([q["ring"]])
+            self.pond.append((p.buffer(3), round(min(T.at(p.centroid.x + dx, p.centroid.y + dy) for dx in range(-24, 25, 4) for dy in range(-24, 25, 4)) + BED, 2)))
         raised = lambda q, x, y, z: round(z + (T.at(x, y) - q["land"] if q.get("land") is not None else 0), 2)
         self.signs = [{**{k: v for k, v in s.items() if k != "land"}, "z": raised(s, s["x"], s["y"], s["z"])} for d in src for s in d.get("signs", [])]
         gates = [self.gate(g, keep_out, asphalt, houses) for d in src for g in d.get("gates", [])]
@@ -131,7 +134,7 @@ class Built:
             d["props"].setdefault(name, []).extend(items)
         for m in q["marks"]:
             shape = poly([m["ring"]]) if "ring" in m else LineString(m["line"]).buffer(m["width"] / 2, quad_segs=2, join_style=2)
-            d["floors"].append({"kind": "floor", "color": m["color"], "shape": shape})
+            d["floors"].append({"kind": "floor", "color": m["color"], "shape": shape, "ring": shape.exterior.coords})
 
     def floors(self, src, keep_out, houses):
         """What was laid last lies on top; everything below is cut away, so nothing flickers."""
