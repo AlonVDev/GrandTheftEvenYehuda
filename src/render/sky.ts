@@ -3,54 +3,34 @@ import * as THREE from 'three';
 import { type FarTown, SHADOW_LAYER } from './far.ts';
 import { MIRROR_LAYER } from './mirror.ts';
 import { heightOfSun, homesAt, lampsAt, newTone, sunAt, toneAt } from './daylight.ts';
+import { CLOUDS, Clouds, ROUND } from './clouds.ts';
+import { ClearSky, ROW, SKY_HIGH, SKY_WIDE, luminance } from './atmosphere.ts';
 import { INDOOR, LIGHT } from './light.ts';
 import { BOUNCE_LIGHT, LAMP_LIGHT, LIT, LIT_HEAD, litByDefault } from './lit.ts';
 import type { Quality } from './quality.ts';
 
-/** How much a cloud hides in a direction: the panorama of tools/clouds.py, drifting round with the wind. */
-const CLOUDS = /* glsl */ `
-uniform sampler2D tClouds; uniform float drift;
-#ifdef FINE
-float puff(vec2 p){ vec2 i = floor(p), f = p-i; f = f*f*(3.-2.*f); vec4 k = fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453); return mix(mix(k.x,k.y,f.x),mix(k.z,k.w,f.x),f.y); }
-float billow(vec2 p){ float s = 0., a = .5; for(int i = 0; i < 5; i++){ s += a*puff(p); p = mat2(1.6,1.2,-1.2,1.6)*p+3.7; a *= .5; } return s*1.03; }
-#endif
-vec2 cloudAt(vec3 d){ float up = max(d.y,0.); vec2 u = vec2(atan(d.x,-d.z)/6.2831853+drift, pow(asin(min(up,1.))/1.5707963,.7142857)), k;
-  #ifdef FINE
-  // Real clouds have no outline: the picture gives where one stands, and swirls down to a few metres tear its edge and model its body.
-  float turn = u.x*6.2831853; vec2 p = vec2(cos(turn),sin(turn))*(1./(up+.22))*7.; float a = billow(p), b = billow(p*2.7+a*1.6), c = billow(p*2.7+a*1.6+vec2(.22,-.16));
-  k = texture2D(tClouds,u+vec2(a-.5,b-.5)*vec2(.012,.05)).rg;
-  float body = smoothstep(.0,.9,k.g*1.18-(1.-k.g)*(b-.30)*1.05); return vec2(clamp(k.r*(.80+.36*b)+(b-c)*.85*body,0.,1.), pow(body,1.25)*smoothstep(.03,.22,d.y));
-  #else
-  k = texture2D(tClouds,u).rg;
-  // Their edges are frayed by smaller clouds of the same picture.
-  float fine = texture2D(tClouds,u*vec2(5.,2.3)+vec2(.37,.11)).g*.65+texture2D(tClouds,u*vec2(13.,5.1)+vec2(.71,.23)).g*.35; k.g = clamp(k.g+(fine-.42)*1.1*k.g*(1.15-k.g),0.,1.); k.r *= .86+.28*fine; return vec2(k.r, smoothstep(.05,.97,k.g)*smoothstep(.05,.22,d.y));
-  #endif
-}
-`;
 const SKY = CLOUDS + /* glsl */ `
-varying vec3 vDir; uniform vec3 top, horizon, ground, dusk, toSun, toMoon, sun, cloud, shade; uniform float disc, street, stars, time;
+varying vec3 vDir; uniform vec3 top, horizon, ground, toSun, toMoon, sun, cloud, shade; uniform float disc, street, stars, time, dip, air, night; uniform sampler2D tAir;
 float h(float p){ return fract(sin(p*127.1)*43758.5453); }
 float h3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
 void main(){
-  vec3 d = normalize(vDir); float up = max(d.y,0.), to = dot(d,toSun), s = max(to,0.), round = atan(d.x,-d.z)/6.2831853;
+  // The horizon of a round earth sinks as one goes up.
+  vec3 d = normalize(vDir); float y = d.y+dip, up = clamp(y,0.,1.), to = dot(d,toSun), s = max(to,0.), round = atan(d.x,-d.z)/6.2831853;
   float side = .5+.5*dot(normalize(d.xz+1e-5),normalize(toSun.xz));
-  // Pale and thick with haze at the horizon, deep blue above.
-  vec3 c = mix(horizon, top, 1.-exp(-up*3.4)); c = mix(c, c*.86, smoothstep(.45,1.,up));
-  // Dusk: a glowing band where the sun is, a rosy one on the other side.
-  c = mix(c, dusk, min(1.,length(dusk))*(.85*side*side*side*exp(-up*7.)+.18*exp(-(up*7.-1.1)*(up*7.-1.1))*(1.-side)));
-  float high = smoothstep(-.12,.04,toSun.y); vec3 halo = sun*high*(pow(s,6.)*.10+pow(s,60.)*.22+pow(s,700.)*.8); c += halo;
+  // Pale and thick with haze at the horizon, deep blue above: by day as the air scatters the light, at night in given colours.
+  vec3 c = mix(horizon, top, 1.-exp(-up*3.4)), clear = texture2D(tAir,vec2(acos(clamp(side*2.-1.,-1.,1.))/3.14159265*${((SKY_WIDE - 1) / SKY_WIDE).toFixed(5)}+${(0.5 / SKY_WIDE).toFixed(5)},pow(up,${ROW.toFixed(2)})*${((SKY_HIGH - 1) / SKY_HIGH).toFixed(5)}+${(0.5 / SKY_HIGH).toFixed(5)})).rgb*air;
+  c = mix(clear, c, night);
+  float high = smoothstep(-.12,.04,toSun.y); vec3 halo = sun*high*(pow(s,60.)*.10+pow(s,700.)*.8); c += halo;
   if(stars > 0.){
     vec3 g = d*150., id = floor(g); float r = h3(id); vec3 f = fract(g)-.5;
     c += stars*step(.985,r)*smoothstep(.32,.0,length(f))*(.35+.65*fract(r*913.))*(.75+.25*sin(time*(2.+fract(r*77.)*3.)+r*99.))*smoothstep(.02,.3,d.y)*vec3(.75,.82,1.);
     float m = dot(d,toMoon); vec3 q = (d-toMoon)*38.; float face = .82+.18*sin(q.x*5.+1.)*sin(q.y*6.)*sin(q.z*4.+2.);
     c += stars*disc*(vec3(.95,.93,.85)*face*smoothstep(.99972,.99980,m)*1.3+vec3(.10,.12,.17)*pow(max(m,0.),400.));
   }
-  vec2 k = cloudAt(d);
-  // Edges of clouds before the sun shine, thick ones hide it; the side away from it takes the colour of the sky.
-  float thin = k.y*(1.-k.y)*4.; vec3 lit1 = mix(shade, cloud, smoothstep(.2,.95,k.x)*(.55+.45*side));
-  lit1 += sun*high*thin*(pow(s,8.)*.35+pow(s,90.)*2.2);
-  c = mix(c, lit1+halo*.5, k.y*.96);
-  c = mix(c, ground, smoothstep(0.,-.12,d.y)); c += sun*disc*high*smoothstep(.99955,.9998,to)*12.*(1.-k.y);
+  vec4 k = cloudAt(d);
+  // Clouds take the sun's light and the sky's, and far ones go pale in the haze like everything else.
+  c = mix(c, mix(c, cloud*k.x+shade*k.y, k.z), k.w);
+  c = mix(c, ground, smoothstep(0.,-.12,y)); { float edge = clamp((1.-to)/.00012,0.,1.); c += sun*disc*high*smoothstep(1.,.86,edge)*(.55+.45*sqrt(1.-edge*edge))*14.*(1.-k.w)*(1.-k.w)*step(0.,y); }
   // What smooth things mirror also has a street in it: a row of trees and houses, and the road below.
   if(street > .5){
     float cell = floor(round*34.), r = h(cell), lit = .55+.45*dot(normalize(d.xz),-normalize(toSun.xz)), in1 = fract(round*34.);
@@ -66,13 +46,6 @@ void main(){
   #include <colorspace_fragment>
 }`;
 const DIR = 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.); gl_Position = p; }';
-
-/** Where clouds stand between the ground and the sun, seen from above: `at` is the middle, `wide` the width in metres. */
-const SHADOWS = CLOUDS + /* glsl */ `
-varying vec2 vUv; uniform vec3 toSun, at; uniform float wide;
-void main(){ vec2 p = at.xy+(vUv-.5)*wide; vec3 d = normalize(vec3(p.x,0.,p.y)+toSun/max(toSun.y,.06)*1100.); gl_FragColor = vec4(cloudAt(d).y,0.,0.,1.); }`;
-/** Width of that picture in metres, its points, seconds between two of them. */
-const SHADE = { wide: 1600, points: 160, every: 0.25 };
 
 // Two shadow maps for one sun: a sharp one round the camera and a still one of the wider surroundings, blended at the sharp one's edge.
 const SUN_LOOP = /#if \( NUM_DIR_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
@@ -124,8 +97,14 @@ const TURNED = Math.cos(0.026);
 const LIT_TIME = { value: 0 };
 /** Lights the moon instead of the sun once it is this far below the horizon, degrees. */
 const MOON = new THREE.Vector3(-0.42, 0.66, 0.62).normalize(), CHANGE = -4;
+/** Metres over the sea of the town's ground: from here the eye goes up. */
+const GROUND = 70;
 /** The sun's shadows are never longer than from this height, degrees: beyond it they would be endless. */
 const LOWEST = 3.5;
+
+const sunFrom = (hour: number) => { const v = new THREE.Vector3(); sunAt(hour, v); return v; };
+/** Degrees the sun may move before the clear sky is worked out again, rows of it a frame, and a jump that can't wait. */
+const CLEAR = { step: 0.4, rows: 1, jump: 1.5 };
 
 export class Sky {
   private readonly far: THREE.DirectionalLight;
@@ -143,7 +122,11 @@ export class Sky {
   /** Height of the sun when its light was last gathered, and direction of the light when the still shadows were drawn. */
   private bakedAt = NaN;
   private readonly castAt = new THREE.Vector3();
-  private readonly shadow: { target: THREE.WebGLRenderTarget; scene: THREE.Scene; eye: THREE.Camera; at: { value: THREE.Vector3 }; wait: number };
+  readonly clouds: Clouds;
+  /** The clear sky as light, and the height of the sun it is for. */
+  private readonly clear = new ClearSky();
+  private readonly air = new THREE.DataTexture(new Uint16Array(SKY_WIDE * SKY_HIGH * 4), SKY_WIDE, SKY_HIGH, THREE.RGBAFormat, THREE.HalfFloatType);
+  private clearAt = NaN;
   private readonly dome: THREE.Mesh;
   private readonly reach: number;
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
@@ -155,24 +138,21 @@ export class Sky {
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, q: Quality, clouds: THREE.Texture) {
-    const color = () => ({ value: new THREE.Color() }), shared = { sun: color(), dusk: color(), cloud: color(), shade: color(), toSun: { value: new THREE.Vector3(0, 1, 0) }, toMoon: { value: MOON }, tClouds: { value: clouds }, drift: { value: 0 }, stars: { value: 0 }, time: LIT_TIME };
-    const own = (disc: number) => ({ ...shared, top: color(), horizon: color(), ground: color(), disc: { value: disc }, street: { value: 0 } });
+  constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, q: Quality) {
+    this.clouds = new Clouds(renderer, q, sunFrom(LIGHT.start)); this.air.magFilter = this.air.minFilter = THREE.LinearFilter;
+    const color = () => ({ value: new THREE.Color() }), shared = { ...this.clouds.uniforms, tAir: { value: this.air }, dip: { value: 0 }, sun: color(), cloud: color(), shade: color(), toSun: { value: new THREE.Vector3(0, 1, 0) }, toMoon: { value: MOON }, stars: { value: 0 }, time: LIT_TIME };
+    const own = (disc: number) => ({ ...shared, top: color(), horizon: color(), ground: color(), disc: { value: disc }, street: { value: 0 }, air: { value: 0 }, night: { value: 0 } });
     this.uniforms = own(1); this.baked = own(0);
-    const material = (uniforms: Record<string, THREE.IUniform>, toneMapped: boolean) => new THREE.ShaderMaterial({ uniforms, fragmentShader: SKY, defines: q.phone ? {} : { FINE: '' }, vertexShader: DIR, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped });
+    const material = (uniforms: Record<string, THREE.IUniform>, toneMapped: boolean) => new THREE.ShaderMaterial({ uniforms, fragmentShader: SKY, vertexShader: DIR, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), material(this.uniforms, true));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
-    clouds.wrapS = THREE.RepeatWrapping; clouds.wrapT = THREE.ClampToEdgeWrapping; clouds.generateMipmaps = false; clouds.minFilter = THREE.LinearFilter;
     // The light that comes from the whole sky, taken from the same picture that is drawn.
     this.only.add(new THREE.Mesh(this.dome.geometry, material(this.baked, false)));
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.soft = [0, 1].map(() => this.pmrem.fromScene(this.only, 0, 0.1, 50));
     this.street = this.soft[0].texture; scene.environment = this.soft[1].texture;
-    const at = { value: new THREE.Vector3() }, cast = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ fragmentShader: SHADOWS, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }', depthTest: false, depthWrite: false, uniforms: { tClouds: shared.tClouds, drift: shared.drift, toSun: shared.toSun, at, wide: { value: SHADE.wide } } }));
-    cast.frustumCulled = false;
-    this.shadow = { target: new THREE.WebGLRenderTarget(SHADE.points, SHADE.points, { depthBuffer: false }), scene: new THREE.Scene().add(cast), eye: new THREE.Camera(), at, wait: 0 };
-    LIT.tShade.value = this.shadow.target.texture;
+    LIT.tShade.value = this.clouds.shade.texture;
     scene.add(this.dome);
     scene.fog = new THREE.Fog(new THREE.Color(), LIGHT.hazeFrom, LIGHT.hazeTo);
 
@@ -212,7 +192,8 @@ export class Sky {
     this.hour = hour;
     const u = this.uniforms, height = heightOfSun(hour), t = toneAt(height, this.tone), put = (c: THREE.Color, v: [number, number, number]) => c.setRGB(...v, THREE.LinearSRGBColorSpace);
     sunAt(hour, u.toSun.value); this.height = height;
-    for (const k of ['top', 'horizon', 'ground', 'dusk', 'cloud', 'shade'] as const) put(u[k].value, t[k]);
+    for (const k of ['top', 'ground', 'cloud', 'shade'] as const) put(u[k].value, t[k]);
+    this.clearSky(height);
     put(u.sun.value, t.sun); u.stars.value = THREE.MathUtils.smoothstep(-height, 5, 13);
     this.renderer.toneMappingExposure = t.exposure;
     this.dark = lampsAt(height);
@@ -229,8 +210,20 @@ export class Sky {
     const all = this.mix.copy(this.sun.color).multiplyScalar(this.sun.intensity * 0.5 * Math.max(0.15, dir.y)).add(put(this.sum, t.fillHorizon).multiplyScalar(t.skyPower * 0.62));
     if (!this.morning) this.morning = all.clone();
     LIGHT.tint.value.setRGB(all.r / this.morning.r, all.g / this.morning.g, all.b / this.morning.b, THREE.LinearSRGBColorSpace);
-    (this.scene.fog as THREE.Fog).color.copy(u.horizon.value).lerp(u.dusk.value, 0.25 * Math.min(1, u.dusk.value.r));
     this.gather(height, LIGHT.tint.value.g);
+  }
+
+  /** The air's own colours, as bright as an eye used to this hour sees them; the haze over the land has the colour of the horizon. */
+  private clearSky(height: number) {
+    const s = this.clear, u = this.uniforms, t = this.tone, jump = !(Math.abs(height - this.clearAt) < CLEAR.jump), night = THREE.MathUtils.smoothstep(-height, 3, 9);
+    if (!s.busy && !(Math.abs(height - this.clearAt) < CLEAR.step) || jump) { this.clearAt = height; s.begin(Math.sin(THREE.MathUtils.degToRad(Math.max(height, -9)))); }
+    if (s.step(jump ? SKY_HIGH : CLEAR.rows)) {
+      const to = this.air.image.data as Uint16Array; for (let i = 0; i < SKY_WIDE * SKY_HIGH; i++) { for (let k = 0; k < 3; k++) to[i * 4 + k] = THREE.DataUtils.toHalfFloat(s.light[i * 3 + k] * 16); to[i * 4 + 3] = 0x3c00; }
+      this.air.needsUpdate = true;
+    }
+    u.night.value = night; u.air.value = Math.sqrt((luminance(t.horizon) * luminance(t.top)) / Math.max(luminance(s.horizon) * luminance(s.top), 1e-12)) / 16;
+    const k = u.air.value * 16, h = u.horizon.value.setRGB(...t.horizon, THREE.LinearSRGBColorSpace), f = (this.scene.fog as THREE.Fog).color.setRGB(s.horizon[0] * k, s.horizon[1] * k, s.horizon[2] * k, THREE.LinearSRGBColorSpace);
+    f.lerp(h, night);
   }
 
   /** The soft light of the sky and what glass mirrors, gathered anew when the sun has moved enough to be seen. */
@@ -242,6 +235,7 @@ export class Sky {
     this.bakedAt = height;
     const b = this.baked, u = this.uniforms, t = this.tone, r = this.renderer, before = r.getRenderTarget();
     for (const [i, street] of [[0, true], [1, false]] as const) {
+      b.air.value = u.air.value; b.night.value = street ? u.night.value : 1;
       b.street.value = street ? 1 + Math.max(0.001, Math.min(1, light)) : 0;
       if (street) for (const k of ['top', 'horizon', 'ground'] as const) b[k].value.copy(u[k].value);
       else { b.top.value.setRGB(...t.fillTop, THREE.LinearSRGBColorSpace); b.horizon.value.setRGB(...t.fillHorizon, THREE.LinearSRGBColorSpace); b.ground.value.setRGB(...t.fillGround, THREE.LinearSRGBColorSpace); }
@@ -257,11 +251,9 @@ export class Sky {
   /** Clouds and stars move on; the clouds' shade on the ground follows them. */
   update(dt: number, at: THREE.Vector3) {
     LIT_TIME.value = LIT.uWind.value.x;
-    this.uniforms.drift.value = (this.uniforms.drift.value + dt * LIGHT.drift) % 1;
-    const s = this.shadow, w = LIT.uShadeAt.value;
-    if (w.w <= 0 || ((s.wait -= dt) > 0 && Math.hypot(at.x - w.x, at.z - w.y) < SHADE.wide / 4)) return;
-    s.wait = SHADE.every; w.set(at.x, at.z, 1 / SHADE.wide, w.w); s.at.value.set(at.x, at.z, 0);
-    const r = this.renderer, before = r.getRenderTarget(); r.setRenderTarget(s.target); r.render(s.scene, s.eye); r.setRenderTarget(before);
+    this.uniforms.dip.value = Math.sqrt((2 * Math.max(0, at.y - GROUND)) / ROUND);
+    const w = LIT.uShadeAt.value, moved = Math.hypot(at.x - w.x, at.z - w.y) > this.clouds.wide / 4;
+    if (this.clouds.update(dt, at, this.height < CHANGE ? MOON : this.toSun, this.toSun, w.w > 0, moved)) w.set(at.x, at.z, 1 / this.clouds.wide, w.w);
   }
 
   /** Draw the still shadow map again when the player has come a good part of the way to its edge. */

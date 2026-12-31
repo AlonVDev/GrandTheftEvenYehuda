@@ -29,7 +29,8 @@ Updated 2026-12-31.
   are added after each night's download, Hadassim first, then houses. Alon will make the
   repository private once the running work is finished.
 - The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
-  Clouds drift, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
+  The sky has the colours that sunlight gets in real air. Clouds are bodies in the air, not a picture: they are lit from the sun, change shape as
+  you pass under them, sink behind the horizon of a round earth, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
   shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body. At night the street lamp overhead and the nearest headlights throw
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
   things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.

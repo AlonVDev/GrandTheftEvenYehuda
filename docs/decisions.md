@@ -38,6 +38,9 @@ One line each. Replace a line when it changes; git keeps the history.
   their doors, windows and rooms from there, within the aerial's outline. v193 had taken the corner house, 2796, for number 4 (Amit, 2026-12-31).
 - White City's tone curve is used on every device, with less brightening of shade and less added
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
+- The sky's colour is worked out from light scattered in the air of a round earth (src/render/atmosphere.ts); its brightness follows the table of the day. Clouds have a
+  real body (src/render/clouds.ts), painted a few rows a frame into a map of the sky. For the clouds and the horizon the earth is ten times smaller than it is, on purpose:
+  the real bend can't be seen from the ground (Amit asked for a round, real sky with real clouds, 2026-12-31).
 - The day goes round in about 20 minutes and starts at half past nine (src/render/daylight.ts holds its colours). Night is yellow, and its light comes
   only from things that shine in reality: moon, street lamps, windows, shops and headlamps (Amit, 2026-12-28). Maps are always drawn by day.
 - The edge of a shadow widens with the distance to what throws it, more than under a clear sky, and sunlit ground throws light back at walls; the sky is a fifth
