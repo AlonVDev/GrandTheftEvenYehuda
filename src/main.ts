@@ -8,6 +8,7 @@ import { CAR, VIEW } from './game/config.ts';
 import { Clock } from './game/clock.ts';
 import { Travel } from './game/travel.ts';
 import { Life } from './game/life.ts';
+import { Dash } from './render/dash.ts';
 import type { CarPart } from './render/carmodel.ts';
 import { Garage, type Spot } from './game/garage.ts';
 import { Person } from './game/person.ts';
@@ -117,6 +118,7 @@ async function start() {
   hud.map.onTravel = (x, y) => { if (life.boarding.busy) { life.boarding.cancel(); free(); } travel.go(x, y); };
   hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
+  const dash = new Dash(q.phone); let keyed: Car | null = null;
   const swap = () => {
     if (life.boarding.busy) return;
     if (ride.driven) {
@@ -190,6 +192,8 @@ async function start() {
     if (!ride.driven) me.draw(dt, alpha);
     for (const c of garage.live) c.draw(alpha, dt);
     life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null);
+    if (keyed && (keyed !== ride || !ride.driven)) { keyed.off(); keyed = null; }
+    if (ride.driven) (keyed = ride).instruments(dt, dash, clock.hour);
     const at = ride.driven ? ride.position : me.position;
     if (!travel.busy) garage.update(at);
     const beside = ride.driven || me.busy || me.flying ? null : garage.nearest(me.position, CAR.enter), name = ride.driven ? ride.glovebox : beside?.partAt(me.position) ?? null;
@@ -231,7 +235,7 @@ async function start() {
   void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {
     const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.joined || q.phone ? '_s' : ''}.glb`)))]);
-    life.open(graph.default as unknown as RoadGraph, files);
+    const roads = graph.default as unknown as RoadGraph; dash.roads(roads.edges); life.open(roads, files);
   };
   void Promise.all([town.extras(), fleet().then(people)]).then(() => { test.extras = true; }, (e) => console.error(e));
   test.ready = true;

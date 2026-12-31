@@ -4,6 +4,7 @@ import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import { type Actions, NO_ACTIONS } from '../input/actions.ts';
 import type { CarModel, CarPart, CarShape } from '../render/carmodel.ts';
+import type { Dash, Gauges } from '../render/dash.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import type { CarKind, CarSpec } from './carspecs.ts';
@@ -22,6 +23,7 @@ const FLAPS: CarPart[] = ['FL', 'FR', 'RL', 'RR', 'hood', 'boot', 'boot2'];
 /** Seconds on its side or roof before a driven car is put back on its wheels. */
 const FLIPPED = 2;
 /** What the driver does who wants to stop. */
+const GAUGES: Gauges = { kmh: 0, steer: 0, hand: false, health: 1, reverse: false, hour: 12, x: 0, z: 0, heading: 0, top: 200 };
 const BRAKES: Actions = { ...NO_ACTIONS, jumpHeld: true };
 
 interface Wheel { at: THREE.Vector3; offset: number; soft: number; rise: number; roll: number; load: number; hit: boolean; normal: THREE.Vector3; ground: THREE.Vector3 }
@@ -50,6 +52,7 @@ export class Car {
   private readonly gone = new Set<CarPart>();
   private broken = { lamps: false, glass: false };
   private inside = false;
+  private lights: CarModel | null = null;
   private readonly sent = new THREE.Vector3();
   private sore = 0;
   readonly position = new THREE.Vector3();
@@ -319,6 +322,14 @@ export class Car {
 
   /** The player looks out from the driver's seat, or no longer. */
   sitInside(on: boolean) { this.inside = on; this.look.full?.clear(on); }
+
+  /** The instruments of the car you drive; every other car's are dark. Once a frame while driving. */
+  instruments(dt: number, dash: Dash, hour: number) {
+    if (this.lights !== this.look.full) { this.lights?.start(null); this.lights = this.look.full; this.lights?.start(dash); }
+    const g = GAUGES; g.kmh = Math.abs(this.speed) * 3.6; g.top = this.spec.top * 3.6; g.steer = this.motion.steer; g.hand = this.wait || this.stopping || this.braking && Math.abs(this.speed) < 0.3; g.health = this.health; g.reverse = this.speed < -0.4; g.hour = hour; g.x = this.position.x; g.z = this.position.z; g.heading = this.heading;
+    dash.update(dt, g);
+  }
+  off() { this.lights?.start(null); this.lights = null; }
 
   get dressed() { return this.look; }
   /** Another way of being drawn; what is broken stays broken. */
