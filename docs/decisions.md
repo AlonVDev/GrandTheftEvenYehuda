@@ -119,6 +119,9 @@ One line each. Replace a line when it changes; git keeps the history.
 - On a desktop cars mirror the real street round them (src/render/mirror.ts, as White City does); phones mirror a drawn street, because of the triangles.
   Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).
 - Traffic keeps to the streets of the road graph, never service roads. It is made near the player and goes again out of sight (session, 2026-12-28).
+- 144 more cars stand for real ones of Israel's streets (src/game/carbook.ts). None has files of its own: when it is needed one of our detailed cars is bent to its length, width,
+  height, wheelbase and tyres (src/render/remake.ts) and gets new faces and rims (src/render/face.ts). Sizes are from memory, lamps, grilles and how often they stand somewhere are guesses,
+  makers' badges are left out. 30 detailed kinds stay in memory, 10 on phones (Amit, 2026-12-31).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
   Only the nearest are real cars; the others are light models drawn in one go: the finest within 120 m (100 m on strong phones, 60 m on others),
   a middle one, and the lightest far away. Where many cars stand together, only the nearest get the finest (Amit, 2026-12-28).
