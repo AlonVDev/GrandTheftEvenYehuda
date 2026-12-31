@@ -17,6 +17,16 @@ export interface Packed {
 
 /** The numbers of a base64 field of a map file. */
 export const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+/** Rows of 16 bit numbers, packed by `pack` in data/build/far.py: steps from row to row, column by column, low bytes first. */
+export function unpack(b64: string, cols: number): Uint16Array {
+  const b = bytes(b64), n = b.length / 2, rows = n / cols, out = new Uint16Array(n);
+  for (let c = 0; c < cols; c++) for (let r = 0, v = 0; r < rows; r++) {
+    const i = c * rows + r, z = b[i] | (b[i + n] << 8);
+    v += z & 1 ? -(z + 1) / 2 : z / 2;
+    out[r * cols + c] = v;
+  }
+  return out;
+}
 
 const cache = new Map<string, RGB>();
 /** CSS hex colour to linear RGB. */

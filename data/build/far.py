@@ -82,13 +82,22 @@ def ground(town):
     im.resize((w // 2, h // 2), Image.LANCZOS).save(path("public/world/land_s.webp"), quality=60)
 
 
+def pack(a):
+    """A table of 16 bit numbers so that it compresses well: every row as its step from the row before, small numbers for small steps either way, column by column, all low bytes before all high bytes."""
+    a = np.asarray(a, np.int64)
+    d = (np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), np.int64)) + 32768) % 65536 - 32768
+    z = np.where(d < 0, -2 * d - 1, 2 * d).T.ravel()
+    return np.concatenate([z & 255, z >> 8]).astype(np.uint8)
+
+
 def make(town, encode):
     a, T = town.area, town.T
     nx, ny = (a["x1"] - a["x0"]) // STEP + 1, (a["y1"] - a["y0"]) // STEP + 1
     cm = np.array([[round(T.at(a["x0"] + i * STEP, a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)], np.int16)
-    trees = np.array([[round((t[0] - a["x0"]) * 10), round((t[1] - a["y0"]) * 10), round((T.at(t[0], t[1]) + town.lift(t[0], t[1])) * 100) + LOW, t[3], round(t[4] * 1000), round(t[5] * 1000)] for t in town.trees], np.uint16)
+    trees = np.array([[round((t[0] - a["x0"]) * 10), round((t[1] - a["y0"]) * 10), round((T.at(t[0], t[1]) + town.lift(t[0], t[1])) * 20) + LOW // 5, t[3], round(t[4] * 100), round(t[5] * 100)] for t in town.trees])
+    trees = trees[np.lexsort((trees[:, 0], trees[:, 1] // 300, trees[:, 3]))]  # neighbours of one kind follow each other
     bands, colors = walls(town)
-    data = {"step": STEP, "nx": nx, "ny": ny, "cm": encode(cm), "trees": encode(trees), "tiles": houses(town), "walls": {k: encode(np.array(v, np.uint16)) for k, v in bands.items() if v}, "wallColors": colors}
+    data = {"step": STEP, "nx": nx, "ny": ny, "cm": encode(pack(cm)), "trees": encode(pack(trees)), "tiles": houses(town), "walls": {k: encode(pack(v)) for k, v in bands.items() if v}, "wallColors": colors}
     write("public/world/far.json", data)
     ground(town)
     return os.path.getsize(path("public/world/far.json"))
