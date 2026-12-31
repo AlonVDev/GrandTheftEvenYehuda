@@ -32,6 +32,11 @@ export class Puffs {
     for (let i = 0; i < 4 + much * 12; i++) this.one(p.x, p.y, p.z, R() * 9, 1 + Math.random() * 4, R() * 9, 0xffc46b, 1, 0.25 + Math.random() * 0.35, 0.07, 0, 9);
     for (let i = 0; i < 2 + much * 7; i++) this.one(p.x + R(), p.y, p.z + R(), R() * 2.4, 0.4 + Math.random(), R() * 2.4, 0xb9b0a2, 0.35, 0.8 + Math.random() * 0.8, 0.5, 1.6, 0);
   }
+  /** A wall comes down: a cloud of dust along the hole. */
+  dust(x: number, y: number, z: number, wide: number) {
+    const R = () => Math.random() - 0.5;
+    for (let i = 0; i < 16; i++) this.one(x + R() * 2 * wide, y + R() * 0.7, z + R() * 2 * wide, R() * 2.6, 0.5 + Math.random() * 1.3, R() * 2.6, 0xc4bbab, 0.42, 1.1 + Math.random() * 1.3, 0.6, 1.9, 0);
+  }
   smoke(p: THREE.Vector3, dark: boolean) { this.one(p.x + (Math.random() - 0.5) * 0.5, p.y, p.z + (Math.random() - 0.5) * 0.5, 0.2, 1.4 + Math.random() * 0.6, 0.1, dark ? 0x2b2b2b : 0xd5d5d5, dark ? 0.5 : 0.3, 1.6 + Math.random(), 0.35, 1.2, 0); }
 
   update(dt: number) {

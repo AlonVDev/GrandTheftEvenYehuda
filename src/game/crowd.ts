@@ -79,7 +79,7 @@ export class Crowd {
       const slow = Math.exp(-dt * 3.5); this.step(w, w.vx * dt, w.vz * dt); w.vx *= slow; w.vz *= slow;
       const up = THREE.MathUtils.smoothstep(w.t, DOWN - 0.9, DOWN), flat = THREE.MathUtils.smoothstep(w.t, 0, 0.35) * (1 - up);
       w.who.still(); lie(w.who.bones, up); m.position.set(w.x, w.y + 0.14 * flat, w.z); m.rotation.set((-Math.PI / 2) * flat, w.h, 0, 'YXZ');
-      if (w.t > DOWN) { w.mode = 'run'; w.t = 0; m.rotation.order = 'XYZ'; }
+      if (w.t > DOWN) { w.mode = 'run'; w.t = 0; m.rotation.order = 'XYZ'; w.who.stand(w.h); }
       return;
     }
     let to: number;

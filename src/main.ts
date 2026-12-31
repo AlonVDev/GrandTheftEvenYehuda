@@ -8,6 +8,7 @@ import { CAR, VIEW } from './game/config.ts';
 import { Clock } from './game/clock.ts';
 import { Travel } from './game/travel.ts';
 import { Life } from './game/life.ts';
+import { Dash } from './render/dash.ts';
 import type { CarPart } from './render/carmodel.ts';
 import { Garage, type Spot } from './game/garage.ts';
 import { Person } from './game/person.ts';
@@ -92,7 +93,7 @@ async function start() {
   const view = new ChaseCamera(camera, physics), input = new Input(canvas, hud.touch);
   view.behind(me.heading);
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
-  const life = new Life({ scene, physics, world, me, garage, field: town.field, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
+  const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   // The browser tests need the same light every time, so there the clock stands.
   const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
@@ -126,9 +127,12 @@ async function start() {
   window.name = TAB.game; addEventListener('hashchange', arrive);
   hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
+  const dash = new Dash(q.phone); let keyed: Car | null = null;
   const swap = () => {
     if (life.boarding.busy) return;
     if (ride.driven) {
+      // Nobody steps out of a moving car: it brakes first. Asked again, it drives on.
+      if (ride.stopping || (Math.abs(ride.speed) > CAR.leave && !ride.aloft)) { ride.stopping = !ride.stopping; return; }
       ride.sitInside(false);
       if (life.boarding.leave(ride)) return;
       const out = ride.exit(); ride.driven = false; me.setPresent(true); me.place(out.x, out.y, out.z, ride.heading);
@@ -170,6 +174,7 @@ async function start() {
     const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
     jump ||= a.jump;
     if (a.use) swap();
+    else if (ride.stopping && Math.abs(ride.speed) < CAR.leave * 0.4) { ride.stopping = false; if (ride.driven) swap(); }
     if (a.view && !me.flying && !life.boarding.busy) { view.inside = !view.inside; if (ride.driven) ride.sitInside(view.inside); view.jump(); }
     if (a.open && part) { part.car.toggle(part.name); if (!ride.driven) life.boarding.touch(part.car.grip(part.name, view.look.clone().copy(me.position).setY(me.position.y + 1))); }
     if (a.map) hud.onMap();
@@ -196,6 +201,8 @@ async function start() {
     if (!ride.driven) me.draw(dt, alpha);
     for (const c of garage.live) c.draw(alpha, dt);
     life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null);
+    if (keyed && (keyed !== ride || !ride.driven)) { keyed.off(); keyed = null; }
+    if (ride.driven) (keyed = ride).instruments(dt, dash, clock.hour);
     const at = ride.driven ? ride.position : me.position;
     if (!travel.busy) garage.update(at);
     const beside = ride.driven || me.busy || me.flying ? null : garage.nearest(me.position, CAR.enter), name = ride.driven ? ride.glovebox : beside?.partAt(me.position) ?? null;
@@ -237,7 +244,7 @@ async function start() {
   void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {
     const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.joined || q.phone ? '_s' : ''}.glb`)))]);
-    life.open(graph.default as unknown as RoadGraph, files);
+    const roads = graph.default as unknown as RoadGraph; dash.roads(roads.edges); life.open(roads, files);
   };
   void Promise.all([town.extras(), fleet().then(people)]).then(() => { test.extras = true; }, (e) => console.error(e));
   test.ready = true;

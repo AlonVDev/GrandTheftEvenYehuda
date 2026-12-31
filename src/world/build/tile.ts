@@ -19,6 +19,8 @@ export interface BuiltTile {
   shade: { pos: Float32Array; idx: Uint32Array };
   /** Round solid things: x, y, z of the foot (Three.js frame), radius, height. */
   posts: Float32Array;
+  /** Every stretch of garden wall, fence and hedge, BAY numbers each: its two ends on the ground (Three.js frame), heights of the masonry, of all of it and of the hedge. */
+  bays: Float32Array;
   /** Lawn, dry grass, soil and sand per 2 m cell, 0..255; what is missing to 255 is paving. */
   cover: { n: number; step: number; rgba: Uint8Array };
   shops: Shop[];
@@ -48,7 +50,8 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
     if (base !== 'paint') solid.add(built.pos, built.idx);
   }
   for (const b of t.buildings) house(b, m, items, solid, shade);
-  for (const f of t.fences) fence(f, m, items, solid, shade);
+  const bays: number[] = [];
+  for (const f of t.fences) fence(f, m, items, solid, shade, bays);
   for (const g of t.gates) gate(g, m, items);
   kerbs(t, m, solid);
   props(t, items);
@@ -72,7 +75,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   for (const [s, p] of m.parts) add(s, p.pack());
   const classes = bytes(t.cover.classes), rgba = new Uint8Array(classes.length * 4);
   classes.forEach((c, i) => COVER[c].forEach((v, j) => (rgba[i * 4 + j] = v * 255)));
-  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
+  return { key, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), bays: new Float32Array(bays), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
 }
 
 function join(list: Packed[]): Packed {
@@ -90,7 +93,7 @@ function join(list: Packed[]): Packed {
 
 /** Buffers to hand over to the main thread without copying. */
 export function transfers(b: BuiltTile): ArrayBuffer[] {
-  const out = [b.wires.buffer, ...b.solid.flatMap((s) => [s.pos.buffer, s.idx.buffer]), b.shade.pos.buffer, b.shade.idx.buffer, b.posts.buffer, b.cover.rgba.buffer, ...b.items.map((i) => i[1].buffer)];
+  const out = [b.wires.buffer, ...b.solid.flatMap((s) => [s.pos.buffer, s.idx.buffer]), b.shade.pos.buffer, b.shade.idx.buffer, b.posts.buffer, b.bays.buffer, b.cover.rgba.buffer, ...b.items.map((i) => i[1].buffer)];
   for (const [, p] of b.meshes) { out.push(p.pos.buffer, p.nrm.buffer, p.col.buffer, p.idx.buffer); if (p.uv) out.push(p.uv.buffer); }
   return [...new Set(out)] as ArrayBuffer[];
 }

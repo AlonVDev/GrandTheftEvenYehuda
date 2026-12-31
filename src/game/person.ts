@@ -63,7 +63,7 @@ export class Person {
   }
 
   /** Take the person out of the world while driving, or put them back. */
-  setPresent(on: boolean) { this.busy = !on; this.collider.setEnabled(on); this.flying = false; }
+  setPresent(on: boolean) { if (on && this.busy) this.figure.stand(this.heading); this.busy = !on; this.collider.setEnabled(on); this.flying = false; }
 
   place(x: number, y: number, z: number, heading = this.heading) {
     this.body.setTranslation({ x, y: y + WALK.height / 2, z }, true);
@@ -100,7 +100,7 @@ export class Person {
     this.position.lerpVectors(this.from, this.to, alpha);
     this.model.position.copy(this.position);
     if (this.facing !== null) { const d = this.facing - this.heading; this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14); }
-    this.model.rotation.y = this.heading;
+    this.model.rotation.set(0, this.heading, 0);
     this.figure.walk(dt, this.speed, this.facing !== null && this.v.x * Math.sin(this.heading) + this.v.z * Math.cos(this.heading) < -0.3);
   }
 }

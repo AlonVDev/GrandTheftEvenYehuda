@@ -8,6 +8,9 @@ import { MOVING } from './lit.ts';
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Simpler shape that throws the shadow instead of this one. */ thrower?: THREE.BufferGeometry; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
 interface Model { name: string; /** Drawn together with other models, level k as shape `ids[k]`. */ batch: Batch | null; ids: number[]; levels: Level[][]; /** One shape per part that throws the shadow of every level: a draw per part and not per level. */ cast: Level[]; caster: THREE.InstancedMesh[]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
 
+/** An object taken out of the street. */
+export interface Taken { tile: string; matrix: THREE.Matrix4; parts: { geometry: THREE.BufferGeometry; material: THREE.Material; tint: number[] }[]; x: number; y: number; z: number }
+
 /** Things whose soft shadow looks the same from their next simpler shape. */
 const LEAFY = /^(tree_|plant_|bush)/;
 const STEP = 1, TURN = 0.05, NEAR = 28;
@@ -60,13 +63,13 @@ export class PropField {
     for (const name in names) for (const l of this.models.get(name)?.lists.values() ?? []) for (let i = 0; i < l.length; i += ITEM) if (Math.abs(l[i] - x) < reach && Math.abs(l[i + 2] - z) < reach) found(name, l, i);
   }
 
-  /** Take one object out of the street. It comes back as a shape of its own, and stands there again when its tile is loaded anew. */
-  take(name: string, l: Float32Array, i: number): THREE.Object3D | null {
+  /** Take one object out of the street, to be bent or knocked over: its shape, where it stood and its colour. It stands there again when its tile is loaded anew. */
+  take(name: string, l: Float32Array, i: number): Taken | null {
     const m = this.models.get(name);
     if (!m) return null;
-    const out = new THREE.Group();
-    this.matrix.fromArray(matrixAt(this.place, 0, l, i)).decompose(out.position, out.quaternion, out.scale);
-    for (const p of m.levels[0]) { const mesh = new THREE.Mesh(p.geometry, p.material); mesh.castShadow = mesh.receiveShadow = true; out.add(mesh); }
+    let tile = ''; for (const [k, v] of m.lists) if (v === l) tile = k;
+    const parts = m.levels[0].map((p) => ({ geometry: p.geometry, material: p.material, tint: [l[i + 8] * (p.tint?.r ?? 1), l[i + 9] * (p.tint?.g ?? 1), l[i + 10] * (p.tint?.b ?? 1)] }));
+    const out = { tile, matrix: new THREE.Matrix4().fromArray(matrixAt(this.place, 0, l, i)), parts, x: l[i], y: l[i + 1], z: l[i + 2] };
     l[i + 1] = -9999; this.dirty = true;
     return out;
   }

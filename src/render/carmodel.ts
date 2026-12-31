@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bake } from './assets.ts';
+import { type Dash, handheld, lining, panel } from './dash.ts';
 import { Dents } from './dent.ts';
 import { lit } from './lit.ts';
 
@@ -54,6 +55,10 @@ export class CarModel {
   private readonly shiny: THREE.MeshStandardMaterial[] = [];
   private readonly boxes = new Map<CarPart, THREE.Box3>();
   private readonly axis = new THREE.Vector3();
+  /** The glass over the instruments and the screen. */
+  private readonly panel = panel();
+  private phone: THREE.Group | null = null;
+  private screened = false;
   private static readonly X = new THREE.Vector3(1, 0, 0);
   private static readonly Y = new THREE.Vector3(0, 1, 0);
 
@@ -81,7 +86,9 @@ export class CarModel {
       // A picture that is the paint itself shines like paint.
       const skin = textured && src.name === 'skin';
       if (skin && !this.shiny.includes(src)) { src.envMap = envMap; this.shiny.push(src); }
-      const mat = name.startsWith('body_paint') ? paint : name === 'glass_win' ? glass : name.startsWith('glass_x') ? lens : name.startsWith('body_lampx') ? lamps : textured ? src : src.metalness > 0.5 ? bright : plain;
+      if (src.name === 'txcab' && !src.userData.lined) { src.userData.lined = true; if (src.map) src.map.anisotropy = 8; lining(src, lit, detail === 'full'); }
+      if (src.name === 'scr') this.screened = true;
+      const mat = src.name === 'scr' ? this.panel : name.startsWith('body_paint') ? paint : name === 'glass_win' ? glass : name.startsWith('glass_x') ? lens : name.startsWith('body_lampx') ? lamps : textured ? src : src.metalness > 0.5 ? bright : plain;
       const g = bake(mesh, gltf.scene), c = mat === paint || textured ? WHITE : src.color.toArray();
       if (mat !== lamps) tint(g, c);
       if (!textured && mat !== lamps) g.deleteAttribute('uv');
@@ -171,9 +178,11 @@ export class CarModel {
   setSteer(angle: number) { const a = this.file.steerAxis, p = this.pivot.get('steer'); if (a && p) p.quaternion.setFromAxisAngle(this.axis.set(...a), angle); }
 
   /** Metres, in the car's own frame. */
-  dent(at: THREE.Vector3, dir: THREE.Vector3, depth: number, width: number) {
-    this.dents.hit([...this.joined.filter((j) => !j.mesh.material || j.mesh.material !== this.glass || depth > 0.05).map((j) => j.mesh.geometry)], at.divideScalar(this.scale), dir, depth / this.scale, width / this.scale);
+  dent(h: { at: THREE.Vector3; dir: THREE.Vector3; depth: number; width: number; seed: number }) {
+    this.dents.hit(this.joined.filter((j) => j.mesh.material !== this.glass || h.depth > 0.05).map((j) => j.mesh.geometry), this.at.copy(h.at).divideScalar(this.scale), h.dir, h.depth / this.scale, h.width / this.scale, h.seed);
   }
+
+  has(part: CarPart) { return !!this.file.hinge?.[part]; }
 
   /** Take a part off for good. It comes back as an object of its own, where it is in the world, or null when it is gone already. */
   tear(part: CarPart): THREE.Object3D | null {
@@ -196,6 +205,23 @@ export class CarModel {
 
   /** As new. */
   mend() { this.dents.mend(); this.lost.clear(); this.glow.value.x = DAY; this.glass.color.set(0x0c1114); this.glass.roughness = 0.04; this.clear(false); for (const p of PARTS) if (p !== 'steer') this.setOpen(p, 0); this.split(WHOLE); this.inside.visible = false; }
+
+  /** The driver has turned the key, or null: the instruments go dark. */
+  start(dash: Dash | null) {
+    const m = this.panel; m.emissiveMap = dash?.picture ?? null; m.emissiveIntensity = dash ? 0.95 : 0; m.needsUpdate = true;
+    if (dash && !this.screened && !this.phone) this.hold();
+    if (this.phone) this.phone.visible = !!dash;
+  }
+
+  /** A phone in a holder on a dashboard without a screen: on the first thing in front of the wheel's inner side. */
+  private hold() {
+    const s = this.file.steer; if (!s) return;
+    const side = s[0] > 0 ? -1 : 1, from = new THREE.Vector3(s[0] + side * 0.31, s[1] + 0.1, s[2] - 0.22), ray = new THREE.Raycaster(from, new THREE.Vector3(0, -0.12, 1).normalize(), 0, 1), g = this.phone = new THREE.Group();
+    let far = 0.42; for (const { mesh } of this.joined) if (!mesh.material || !(mesh.material as THREE.Material).transparent) { const inv = mesh.matrix.clone(), was = mesh.matrixWorld.clone(); mesh.matrixWorld.copy(inv); const hit = ray.intersectObject(mesh, false)[0]; mesh.matrixWorld.copy(was); if (hit && hit.distance > 0.12) far = Math.min(far, hit.distance); }
+    const black = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.4 }), body = new THREE.Mesh(new THREE.BoxGeometry(0.166, 0.11, 0.009), black), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, 0.07), black), face = new THREE.Mesh(handheld(), this.panel);
+    body.position.z = 0.0055; arm.rotation.x = Math.PI / 2; arm.position.set(0, -0.02, 0.043); g.add(body, arm, face);
+    g.position.copy(from).addScaledVector(ray.ray.direction, far - 0.07); g.rotation.set(0.12, side * -0.28, 0); this.group.add(g);
+  }
 
   /** From the driver's seat the windows are clear; from outside they are dark. */
   clear(on: boolean) { this.glass.opacity = on ? 0.12 : this.glass.roughness > 0.1 ? 0.5 : 0.6; }

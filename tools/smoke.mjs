@@ -105,7 +105,7 @@ const carPark = async () => {
     const p = car.position, side = p.clone().set(1.7, 0.3, 0).applyQuaternion(car.turn); t.me.place(p.x + side.x, p.y + side.y, p.z + side.z); t.frame(1 / 60);
     t.use(); out.kind = t.ride.kind; out.inside = t.ride.driven && t.ride.kind !== 'leon'; const from = t.ride.position.clone();
     let far = 0; for (const moveY of [1, -1]) for (let i = 0; i < 80; i++) { t.frame(1 / 60, { moveY }); far = Math.max(far, t.ride.position.distanceTo(from)); } out.far = far;
-    t.use();
+    t.use(); for (let i = 0; i < 300 && t.ride.driven; i++) t.frame(1 / 60, {});
   }
   t.renderer.render = real;
   return out;
@@ -132,17 +132,39 @@ const streets = async () => {
   const { R, world } = L.p.physics, f = new V(0, 0, 1).applyQuaternion(c.turn), wall = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(c.position.x + f.x * 5, c.position.y + 1, c.position.z + f.z * 5).setRotation(c.turn)); world.createCollider(R.ColliderDesc.cuboid(3, 2, 0.2), wall); t.frame(1 / 60, {});
   c.rigid.setLinvel({ x: f.x * 13, y: 0, z: f.z * 13 }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, {});
   Object.assign(out, { dents: c.hits.length, deep: Math.max(0, ...c.hits.map((x) => x.depth)), health: c.health }); world.removeRigidBody(wall);
+  // Then something stands at its left, and something behind it: each blow has to show where it was.
+  out.places = c.hits.map((x) => [x.at.x, x.at.z]);
+  const bb = c.shape.bb;
+  for (const [x, z, far] of [[1, 0, bb[3] + 0.6], [0, -1, 1 - bb[2]]]) {
+    c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 20; i++) t.frame(1 / 60, {});
+    const d = new V(x, 0, z).applyQuaternion(c.turn), post = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(c.position.x + d.x * far, c.position.y + 1, c.position.z + d.z * far).setRotation(c.turn)); world.createCollider(R.ColliderDesc.cuboid(0.4, 2, 0.4), post); t.frame(1 / 60, {});
+    const n = c.hits.length; c.rigid.setLinvel({ x: d.x * 9, y: 0, z: d.z * 9 }, true); for (let i = 0; i < 45; i++) t.frame(1 / 60, {});
+    out.places.push(...c.hits.slice(n).map((p) => [p.at.x, p.at.z])); world.removeRigidBody(post);
+  }
+  out.sides = [out.places.some((p) => p[1] > 1.2), out.places.some((p) => p[0] > 0.5 && Math.abs(p[1]) < 1.2), out.places.some((p) => p[1] < -1.2)];
+  // Garden walls and fences nearby: one of the first few that can be driven at from the street has to open where the car goes through.
+  const ends = []; for (const { bays: l } of t.town.stretches()) for (let i = 0; i < l.length; i += 9) { const x = (l[i] + l[i + 3]) / 2, z = (l[i + 2] + l[i + 5]) / 2; if (l[i + 7] > 0.7 && Math.hypot(l[i + 3] - l[i], l[i + 5] - l[i + 2]) > 2.5) ends.push([Math.hypot(x - at.x, z - at.z), x, z, Math.atan2(l[i + 5] - l[i + 2], l[i] - l[i + 3])]); }
+  const was = L.walls.opened;
+  for (const [, x, z, a] of ends.sort((p, q) => p[0] - q[0]).slice(0, 14)) for (const b of [a, a + Math.PI]) {
+    const X = x - Math.sin(b) * 5, Z = z - Math.cos(b) * 5, y = t.world.ground(X, 200, Z, 300), under = t.world.ground(x + Math.sin(b), 200, z + Math.cos(b), 300);
+    if (L.walls.opened > was || y === null || under === null || Math.abs(y - under) > 0.4) continue;
+    c.place(X, y + 0.1, Z); c.rigid.setRotation({ x: 0, y: Math.sin(b / 2), z: 0, w: Math.cos(b / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(b) * 17, y: 0, z: Math.cos(b) * 17 }, true); for (let i = 0; i < 30; i++) t.frame(1 / 60, {});
+  }
+  out.walls = L.walls.opened - was; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
   t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eye = t.camera.position.distanceTo(c.position); t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
   // The nearest lamp: the car stands before it and drives into it.
   let lamp = null, least = 1e9; t.town.field.near({ lamp_green: 1, lamp_modern: 1 }, at.x, at.z, 150, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (d < least) { least = d; lamp = [l[i], l[i + 1], l[i + 2]]; } });
-  if (lamp) { const n = L.debris.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.debris.count - n; }
+  if (lamp) { const n = L.street.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.street.count - n; }
   // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile is out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
   clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
   for (let i = 0; i < 200 && Math.abs(c.speed) > 0.2; i++) t.frame(1 / 60, { jumpHeld: true });
-  t.use(); out.left = !t.ride.driven && !t.me.busy;
+  // Out of a leaning car: the walker stands straight, on the ground and beside it.
+  t.use(); for (let i = 0; i < 300 && t.ride.driven; i++) t.frame(1 / 60, {}); for (let i = 0; i < 40; i++) t.frame(1 / 60, {});
+  const me = t.me.model.rotation; out.left = !t.ride.driven && !t.me.busy; out.stands = [Math.abs(me.x) + Math.abs(me.z), Math.abs(t.me.position.y - (t.world.ground(t.me.position.x, t.me.position.y + 1, t.me.position.z, 9) ?? 99)), t.me.position.distanceTo(c.position)];
   const tail = at.clone().set(0, 0, c.shape.bb[2] - 0.45).applyQuaternion(c.turn).add(c.position); t.me.place(tail.x, t.world.ground(tail.x, 200, tail.z, 300) + 0.05, tail.z); t.frame(1 / 60, {});
   for (let i = 0; i < 400 && !c.dressed.full; i++) { t.frame(1 / 60, {}); await wait(10); }
-  out.lid = c.partAt(t.me.position); t.frame(1 / 60, { open: true }); t.frame(1 / 60, {}); out.lifted = c.standsOpen('boot');
+  // The blow from behind may have sprung it open: then the same key shuts it.
+  const sprung = c.standsOpen('boot'); out.lid = c.partAt(t.me.position); t.frame(1 / 60, { open: true }); t.frame(1 / 60, {}); out.lifted = c.standsOpen('boot') !== sprung;
   t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eyes = t.camera.position.y - t.me.position.y; out.body = t.me.model.visible; t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
   // A car without doors from 1936: its full model has to be there, or nothing shows whether you can climb in.
   c.place(c.position.x, c.position.y + 60, c.position.z); c.hold(true); const o = t.garage.make('milano', 0xffffff, at.clone(), h); t.me.place(p.x, t.world.ground(p.x, 200, p.z, 300) + 0.05, p.z);
@@ -223,7 +245,7 @@ async function play(b, url, size) {
       const door = { x: t.ride.position.x + 1.3, z: t.ride.position.z + 1.6 };
       t.me.place(door.x, t.world.ground(door.x, 200, door.z, 300) + 0.05, door.z); go(5, {}); t.use();
       const inside = t.ride.driven, d = at(t.ride), y0 = t.ride.position.y; go(240, { moveY: 1 }); const e = at(t.ride), speed = t.ride.speed;
-      go(240, { moveY: -1 }); go(30, {}); t.use(); go(10, {});
+      go(240, { moveY: -1 }); go(30, {}); t.use(); for (let i = 0; i < 300 && t.ride.driven; i++) go(1, {}); go(10, {});
       draws = false; const seen = (0, eval)('(' + check + ')')(); draws = true; go(1, {}); const calls = t.renderer.info.render.calls;
       return { walk: far(a, b), run: far(b, c), gap: ground === null ? 99 : Math.abs(c[1] - ground), inside, drive: far(d, e), speed, drop: Math.abs(e[1] - y0), out: !t.ride.driven, calls, ...seen };
     }, vanished.toString());
@@ -238,7 +260,8 @@ async function play(b, url, size) {
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['others drive and walk', life.cars > 1 && life.people > 1 && life.went > 25, JSON.stringify(life)], ['a car is stolen, its driver thrown out', life.stolen && life.thrown, JSON.stringify(life)], ['a crash dents the car', life.dents > 0 && life.deep > 0.1 && life.health < 1, JSON.stringify(life)],
-      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp falls', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, life.open], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
+      ['dents are where it was hit: front, left, back', life.sides.every(Boolean), JSON.stringify(life.places)], ['a wall opens where a car goes through', life.walls > 0, life.walls], ['stands straight beside the car', life.stands[0] < 0.01 && life.stands[1] < 0.3 && life.stands[2] < 4, life.stands.join(' ')],
+      ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp bends', life.fell > 0, life.fell], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, life.open], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],

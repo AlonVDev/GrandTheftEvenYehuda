@@ -1,11 +1,11 @@
-// Things that were knocked loose: car doors and bonnets, lamps, signs, bins and benches. They fall and roll for a while, then they are cleared away.
+// Things that were knocked loose: car doors and bonnets, bins and lumps of masonry. They fall and roll for a while, then they are cleared away.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import type { Physics } from '../world/physics.ts';
 
 /** Collision group of loose things: wheels don't stand on them. The high half is what a thing is, the low half what it touches. */
 export const LOOSE = 0x0002ffff, NOT_LOOSE = 0xfffffffd;
-const MOST = 18, LIFE = 45;
+const MOST = 24, LIFE = 45;
 interface Piece { body: Rapier.RigidBody; look: THREE.Object3D; middle: THREE.Vector3; t: number }
 
 export class Debris {
@@ -30,6 +30,6 @@ export class Debris {
       p.look.quaternion.set(r.x, r.y, r.z, r.w); p.look.position.copy(p.middle).negate().applyQuaternion(p.look.quaternion); p.look.position.x += b.x; p.look.position.y += b.y; p.look.position.z += b.z;
     }
   }
-  private remove(p: Piece) { this.pieces.splice(this.pieces.indexOf(p), 1); this.scene.remove(p.look); this.physics.world.removeRigidBody(p.body); }
+  private remove(p: Piece) { this.pieces.splice(this.pieces.indexOf(p), 1); this.scene.remove(p.look); if (p.look.userData.own) p.look.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); this.physics.world.removeRigidBody(p.body); }
   get count() { return this.pieces.length; }
 }
