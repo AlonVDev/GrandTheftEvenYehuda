@@ -49,7 +49,9 @@ def make(town):
     wc, land = read("data/in/wc/landuse.json"), border()
     shapes = lambda polygons: [[flat(p.exterior.coords[:-1]), *(flat(h.coords[:-1]) for h in p.interiors)] for p in polygons]
     areas = [{"kind": k, "shapes": shapes(pieces(land.intersection(poly(s)).simplify(0.4), 4))} for k in ORDER for q in wc["areas"] if AREAS[q["kind"]] == k for s in q["shapes"]]
-    water = [{"kind": "water", "shapes": shapes(pieces(land.intersection(poly(s)).simplify(0.2), 4))} for w in wc["water"] for s in w]
+    ponds = [[q["ring"], q["island"]] for q in read("data/fixes/built.json")["ponds"]]
+    lakes = ponds + [s for w in wc["water"] for s in w if not any(poly(s).intersects(poly(p)) for p in ponds)]
+    water = [{"kind": "water", "shapes": shapes(pieces(land.intersection(poly(s)).simplify(0.2), 4))} for s in lakes]
     roads, streets = [], step_in("1_import")["wc"]["roads"]
     wide = wide_streets(streets)
     for r in streets:
