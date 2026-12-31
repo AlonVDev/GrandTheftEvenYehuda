@@ -9,11 +9,13 @@ import type { Town } from '../render/town.ts';
 import type { Physics } from '../world/physics.ts';
 import { type BuiltHome, type Home, pointInRing } from '../world/query.ts';
 
-/** Metres at which the rooms are built, the door opens and shuts, and the rooms are forgotten; seconds the door takes; how far it opens. */
-export const DOOR = { build: 15, open: 2.1, shut: 3.2, forget: 30, time: 0.55, wide: 1.75, high: 2.1, width: 1.0 };
+/** Metres at which the rooms are built, the door can be reached, opens for who walks into it and shuts behind who has left, how close is too close to shut it, and where the rooms are forgotten; seconds the door takes; how far it opens. */
+export const DOOR = { build: 15, reach: 3, open: 1.4, shut: 6, body: 0.75, forget: 30, time: 0.55, wide: 1.75, high: 2.1, width: 1.0 };
 
 interface Entry { key: string; h: Home; shut: Rapier.Collider; ring: [number, number][] }
-interface Live extends Entry { view: RoomView; built: BuiltHome; walls: Rapier.Collider; hang: ReturnType<typeof leaf> | null; item: { l: Float32Array; i: number; y: number } | null; patch: Patch; /** For the branches of trees: LIT.uHouse and uHouseSize. */ house: THREE.Vector4; size: THREE.Vector4; stand: Rapier.Collider | null; /** Room enough behind the door to walk round its leaf; in a narrow hall one pushes past it. */ wide: boolean; turn: number; open: boolean }
+interface Live extends Entry { view: RoomView; built: BuiltHome; walls: Rapier.Collider; hang: ReturnType<typeof leaf> | null; item: { l: Float32Array; i: number; y: number } | null; patch: Patch; /** For the branches of trees: LIT.uHouse and uHouseSize. */ house: THREE.Vector4; size: THREE.Vector4; stand: Rapier.Collider | null; /** Room enough behind the door to walk round its leaf; in a narrow hall one pushes past it. */ wide: boolean; turn: number; open: boolean; /** Shut by hand. */ held: boolean }
+
+const HANDLE = new THREE.Vector3();
 
 export class Homes {
   private readonly entries = new Map<string, Entry[]>();
@@ -23,6 +25,8 @@ export class Homes {
   private looked = 0;
   /** The house the player is in. */
   within: Home | null = null;
+  /** The front door that can be reached from here, and whether it stands open. */
+  door: { at: THREE.Vector3; open: boolean } | null = null;
   /** The player came in, or went out. */
   onStep: (inside: boolean) => void = () => {};
   constructor(private readonly physics: Physics, private readonly town: Town, private readonly rooms: Rooms, private readonly scene: THREE.Scene, private readonly build: (h: Home) => Promise<BuiltHome | null>) {}
@@ -45,9 +49,12 @@ export class Homes {
     if ((this.wait -= dt) < 0) { this.wait = 0.25; this.search(at, walking); }
     const v = this.live, inside = !!v && walking && at.y > v.h.base - 0.6 && at.y < v.h.top + 1 && pointInRing(at.x, -at.z, v.ring);
     if (inside !== !!this.within) { this.within = inside ? v!.h : null; this.onStep(inside); }
-    if (!v) return;
+    this.door = null; if (!v) return;
     const away = Math.hypot(at.x - v.h.x, at.z + v.h.y), level = Math.abs(at.y - v.h.base) < 2.2;
-    v.open = walking && level && away < (v.open ? DOOR.shut : DOOR.open);
+    // Shut by hand it stays shut until he has stepped back from it.
+    if (v.held && away > DOOR.open + 0.4) v.held = false;
+    v.open = walking && (level || inside) && away < (v.open ? inside ? Infinity : DOOR.shut : v.held ? 0 : DOOR.open);
+    this.door = walking && level && away < DOOR.reach && this.free(v, away) ? { at: HANDLE.set(v.h.x, v.h.base + 1.05, -v.h.y), open: v.open } : null;
     const turn = THREE.MathUtils.clamp(v.turn + (v.open ? dt : -dt) / DOOR.time, 0, 1);
     if (turn !== v.turn) this.swing(v, turn);
     v.view.group.visible = inside || turn > 0;
@@ -56,6 +63,11 @@ export class Homes {
     if ((this.looked -= dt) < 0) { this.looked = 1; this.sunny(v); }
     this.rooms.update(v.view, eye);
   }
+
+  /** Nobody shuts a door on himself. */
+  private free(v: Live, away: number) { return !v.open || away > DOOR.body; }
+  /** Open or shut the door one stands at. */
+  toggle() { const v = this.live; if (!v || !this.door) return; v.held = v.open; v.open = !v.open; }
 
   private search(at: THREE.Vector3, walking: boolean) {
     const v = this.live;
@@ -73,7 +85,7 @@ export class Homes {
     const { h } = e, group = this.town.group(e.key); if (!group) return;
     let item: Live['item'] = null, hang: Live['hang'] = null;
     this.town.field.near({ [h.leaf]: 1 }, h.x, -h.y, 0.35, (name, l, i) => { if (hang || Math.abs(l[i + 1] - h.base) > 0.5) return; const y = l[i + 1], t = this.town.field.take(name, l, i); this.town.field.move(l, i, y); if (t) { item = { l, i, y }; hang = leaf(t); } });
-    this.live = { ...e, ...outline(h), built, view: this.rooms.add(built), walls: this.physics.mesh(built.solid.pos, built.solid.idx), hang, item, stand: null, wide: false, turn: 0, open: false, patch: new Patch(group, h.x, h.base, -h.y, h.nx, -h.ny, DOOR.width, DOOR.high) };
+    this.live = { ...e, ...outline(h), built, view: this.rooms.add(built), walls: this.physics.mesh(built.solid.pos, built.solid.idx), hang, item, stand: null, wide: false, turn: 0, open: false, held: false, patch: new Patch(group, h.x, h.base, -h.y, h.nx, -h.ny, DOOR.width, DOOR.high) };
     this.looked = 0;
     this.live.wide = this.physics.ray({ x: h.x - h.nx * 0.4, y: h.base + 1.2, z: -h.y + h.ny * 0.4 }, { x: -h.nx, y: 0, z: h.ny }, 2.2) === null;
   }
