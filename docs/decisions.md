@@ -149,3 +149,6 @@ One line each. Replace a line when it changes; git keeps the history.
 - People come from White City's full models on computers (within 11 m; a middle shape to 24 m, a far one beyond) and its light ones on phones, whose files, points and triangles stay as they were.
   Roughness travels in the blue of the relief picture, and lids, jaw, hair direction and loose cloth in four bytes per point (`_LIVE`), so nothing got heavier (Amit, 2027-01-01).
 - Lips, jaw, nose and cheekbones of the younger people are made a little finer (tools/export/face.py), everybody stays an adult and made up. M08 (a real man's face) and the police stay out.
+- Computers are measured like phones and get lighter graphics when slow; the player's own choice on the map wins (Amit, 2027-01-01).
+- What clothes cover is cut out of a person's model, and hems move with the legs under them; people are judged walking and running, not
+  standing (Amit, 2027-01-01).

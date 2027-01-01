@@ -42,7 +42,7 @@ export function dress(model: THREE.Object3D, facts: FaceFacts, who: number, copy
 function teach(mat: THREE.MeshStandardMaterial, mine: Record<string, THREE.IUniform>, lash: number) {
   const kind = mat.name, cut = kind === 'hair' || kind === 'opacity', skin = kind === 'head', cloth = kind === 'body';
   mat.envMapIntensity = skin ? 0.75 : 0.85; mat.roughness = 1; if (cloth) mat.normalScale.setScalar(1.35);
-  if (cut) { mat.alphaTest = kind === 'hair' ? 0.36 : lash; mat.alphaToCoverage = true; mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; mat.roughness = 0.6; }
+  if (cut) { mat.alphaTest = kind === 'hair' ? (rich ? 0.36 : 0.14) : lash; mat.alphaToCoverage = true; mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; mat.roughness = 0.6; }
   // Real hair is never as loud as its colour on paper.
   if (kind === 'hair') { const c = mat.color, l = c.r * 0.3 + c.g * 0.6 + c.b * 0.1; c.setRGB(l + (c.r - l) * 0.6, l + (c.g - l) * 0.6, l + (c.b - l) * 0.6).multiplyScalar(0.72); }
   // A cloth is seen from both sides, a body only from outside.

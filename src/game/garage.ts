@@ -183,6 +183,8 @@ export class Garage {
   }
 
   /** Whether a car of this kind can be set down without making anybody wait; asking brings it nearer. */
+  /** All kinds of car there are. */
+  get kinds() { return Object.keys(SPECS) as CarKind[]; }
   primed(kind: CarKind) { return this.kit?.fleet.ready(kind) ?? false; }
   private shape(kind: CarKind) { return grown(this.kit!.fleet.index[kind], SPECS[kind].size); }
 

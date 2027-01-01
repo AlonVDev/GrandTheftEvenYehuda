@@ -66,17 +66,74 @@ def _front(p, mouth):
     return p[:, 2] > p[near][:, 2].max() - 0.02
 
 
-def under_cloth(pos, nrm, skin, cloth, deep=0.009):
-    """Skin that clothes cover goes in a little, so that simple clothes don't let it through. Changes pos."""
+def under_cloth(pos, nrm, skin, cloth, top, arm, trunk, deep=0.009, past=0.03, seen=0.05):
+    """What clothes cover goes in, so that it doesn't come through them in a step: `skin` under `cloth`, and it gets as full as it was only
+    `past` metres beyond the edge of a sleeve or a hem. Nothing above `top` metres moves. Changes pos, and says which points nobody can ever see: further than `seen` metres in, and well below a neckline.
+    Cloth hangs up to ten centimetres off a belly, but what is that near to a hand (`arm`: points of arms, `trunk`: of hips to chest) is only the trousers beside it."""
+    gone = np.zeros(len(pos), bool)
     v, c = np.unique(skin), pos[np.unique(cloth)]
-    d, k = cKDTree(c).query(pos[v], k=5, distance_upper_bound=0.035)
+    if not len(v) or not len(c):
+        return gone
+    d, k = cKDTree(c).query(pos[v], k=5, distance_upper_bound=0.1)
     k[~np.isfinite(d)] = 0
     way = c[k] - pos[v][:, None]
     out = np.einsum("ijk,ik->ij", way, nrm[v])
-    covered = (np.isfinite(d) & (out > 0.0005)).sum(1) >= 5
-    # Only where the skin round it is covered too, or the edge of a sleeve would cut into the arm.
-    near = cKDTree(pos[v]).query(pos[v], k=12)[1]
-    pos[v] -= nrm[v] * (deep * (covered[near].mean(1) > 0.95))[:, None]
+    covered = (np.where(d < 0.035, out > 0.0005, np.isfinite(d) & (out > 0.55 * d) & ~arm[v][:, None])).sum(1) >= 4
+    c = np.unique(cloth)
+    covered |= trunk[v] & inside(pos, v, c[trunk[c]])
+    covered = covered[cKDTree(pos[v]).query(pos[v], k=12)[1]].mean(1) > 0.5
+    if not covered.any() or covered.all():
+        return gone
+    gone[v] = covered & (cKDTree(pos[v][~covered]).query(pos[v])[0] > seen) & (pos[v][:, 1] < top - 0.32)
+    far = cKDTree(pos[v][covered]).query(pos[v])[0]
+    share = np.clip(1 - far / past, 0, 1) * np.clip((top - pos[v][:, 1]) / 0.03, 0, 1)
+    # On a trunk towards its middle: the inner side of a waistband looks the other way.
+    way = nrm[v].copy()
+    if trunk[v].any():
+        flat = pos[v] - pos[v][trunk[v]].mean(0)
+        flat[:, 1] = 0
+        way[trunk[v]] = (flat / np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 0.01))[trunk[v]]
+    pos[v] -= way * (deep * share * share * (3 - 2 * share))[:, None]
+    return gone
+
+
+def inside(pos, points, cloth):
+    """Which points of a trunk have cloth further out at the same height and in the same direction, however loosely it hangs."""
+    mid = pos[cloth][:, [0, 2]].mean(0)
+
+    def place(p):
+        flat = p[:, [0, 2]] - mid
+        return np.hypot(*flat.T), np.floor(np.arctan2(*flat.T) / np.pi * 16).astype(int) + 16, np.floor(p[:, 1] / 0.025).astype(int) + 2
+
+    far, turn, high = place(pos[cloth])
+    most = np.zeros((34, max(high.max() + 3, 120)))
+    np.maximum.at(most, (turn, high), far)
+    far, turn, high = place(pos[points])
+    return most[turn, np.minimum(high, most.shape[1] - 1)] > far - 0.012
+
+
+def hang_on(pos, skin, weight, shirt, trousers, soft=0.004, near_by=0.06):
+    """The hem of a shirt goes with the legs it hangs on, or a thigh would come through it in every step; a dress (`soft`) is
+    shared by both legs. Changes skin and weight."""
+    s, t = np.unique(shirt), np.unique(trousers)
+    if not len(s) or not len(t):
+        return
+    full = np.zeros((len(pos), 256), np.float32)
+    for i in range(4):
+        np.add.at(full, (np.arange(len(pos)), skin[:, i]), weight[:, i] / 255.0)
+    d, k = cKDTree(pos[t]).query(pos[s], k=6 if soft < 0.01 else 40, distance_upper_bound=near_by)
+    near = np.where(np.isfinite(d), 1 / (d + soft), 0)
+    # A cuff that hangs beside the thigh stays with its arm.
+    some = (near.sum(1) > 0) & (full[s][:, 4:10].sum(1) < 0.1)
+    s, k, near = s[some], np.where(np.isfinite(d), k, 0)[some], near[some] / near[some].sum(1, keepdims=True)
+    legs = np.einsum("ij,ijk->ik", near, full[t][k])
+    share = np.clip(legs[:, [10, 11, 13, 14]].sum(1) * 3, 0, 1)[:, None]
+    mixed = full[s] * (1 - share) + legs * share
+    four = np.argsort(-mixed, 1)[:, :4]
+    w = np.take_along_axis(mixed, four, 1)
+    w = np.round(w / w.sum(1, keepdims=True) * 255).astype(int)
+    w[:, 0] += 255 - w.sum(1)
+    skin[s], weight[s] = four, w
 
 
 def calm_lips(pos, mouth, part, flat=0.0042, thin=0.68):
