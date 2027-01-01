@@ -134,13 +134,16 @@ One line each. Replace a line when it changes; git keeps the history.
   Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).
 - Traffic keeps to the streets of the road graph, never service roads. It is made near the player and goes again out of sight (session, 2026-12-28).
 - 144 more cars stand for real ones of Israel's streets (src/game/carbook.ts). None has files of its own: when it is needed one of our detailed cars is bent to its length, width,
-  height, wheelbase and tyres (src/render/remake.ts) and gets new faces and rims (src/render/face.ts). Sizes are from memory, lamps, grilles and how often they stand somewhere are guesses,
-  makers' badges are left out. 30 detailed kinds stay in memory, 10 on phones (Amit, 2026-12-31).
+  height, wheelbase and tyres (src/render/remake.ts) and gets other rims (src/render/rims.ts). It keeps the real lamps, grille and bumpers of that car: fronts that we drew ourselves looked like paper
+  (Amit, 2027-01-01). Sizes are from memory, how often they stand somewhere is a guess. 30 detailed kinds stay in memory, 10 on phones (Amit, 2026-12-31).
 - Models travel packed: `vite build` writes a `.z` beside every .glb and fleet file (byte planes, differences, deflate), which src/world/packed.ts undoes bit by bit, about half the download with
   nothing lost; a browser that can't gets the plain file (session, 2027-01-01). The lamps of a car are told apart by CHANNEL (src/render/carlook.ts), numbered as in White City's files. Nobody
   presses a key for the indicators: whoever turns the wheel well at a junction's speed shows them (src/game/signal.ts).
 - Every car gets pressed number plates without a number, rubber round its panes and real door mirrors when it is loaded (src/render/cardepth.ts), so no car file grows. The mirrors of the car
   you sit in or stand beside show the street behind, drawn small every second frame (src/render/rearview.ts). Metal, plastic and paint have a fine relief in the shader (Amit, 2027-01-01).
+- Doors, bonnet, boot and fuel flap of every car have a real-looking gap round them, and side windows a slot they roll into on computers (src/render/seams.ts, SPLIT in carlook.ts, cardepth.ts; Amit, 2027-01-01).
+  The gaps are found from the parts when a car is loaded, so no car file grows; patches under 0.03 m² get none.
+- The Porsche 911 is made from the file `boxer`, whose body is nearest to it (src/game/carbook.ts; session, 2027-01-01).
 - Every car gets black wells over its wheels (src/render/carfit.ts) and Israel's long plates, 52 x 11 cm, where its bumper has room for them (src/render/cardepth.ts; Amit, 2027-01-01).
 - Car models are fetched nearest first, two files at once, and up to 40 m ahead at walking pace (src/game/carqueue.ts; session, 2027-01-01).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
@@ -151,3 +154,6 @@ One line each. Replace a line when it changes; git keeps the history.
 - People come from White City's full models on computers (within 11 m; a middle shape to 24 m, a far one beyond) and its light ones on phones, whose files, points and triangles stay as they were.
   Roughness travels in the blue of the relief picture, and lids, jaw, hair direction and loose cloth in four bytes per point (`_LIVE`), so nothing got heavier (Amit, 2027-01-01).
 - Lips, jaw, nose and cheekbones of the younger people are made a little finer (tools/export/face.py), everybody stays an adult and made up. M08 (a real man's face) and the police stay out.
+- Computers are measured like phones and get lighter graphics when slow; the player's own choice on the map wins (Amit, 2027-01-01).
+- What clothes cover is cut out of a person's model, and hems move with the legs under them; people are judged walking and running, not
+  standing (Amit, 2027-01-01).

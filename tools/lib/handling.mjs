@@ -35,6 +35,17 @@ const drive = (BENDS) => {
     return { h: Math.abs(at()), lean, slip, side };
   });
   put(16); { const at = unroll(); out.slide = []; for (let i = 0; i < 60; i++) { step({ moveX: 1, jumpHeld: true }); const h = at(); if (i % 10 === 9) out.slide.push(h); } }
+  // Every kind of car there is, asleep as after parking: full gas for two and a half seconds, and then a bend.
+  out.stuck = []; out.kinds = 0;
+  for (const kind of t.garage.kinds) {
+    const d = t.garage.make(kind, 0x888888, c.position.clone().set(40, H + 0.05, 0), 0); if (!d) { out.stuck.push(`${kind}: none`); continue; }
+    const go = (a) => { d.step(DT, a && { ...none, ...a }); P.world.step(); d.read(); };
+    for (let i = 0; i < 60; i++) go(null); d.rigid.sleep(); d.driven = true;
+    const from = d.rigid.translation(); for (let i = 0; i < 150; i++) go({ moveY: 1 }); const to = d.rigid.translation(), far = Math.hypot(to.x - from.x, to.z - from.z), was = d.rigid.rotation().y;
+    for (let i = 0; i < 40; i++) go({ moveY: 0.3, moveX: 1 }); const bent = Math.abs(d.rigid.rotation().y - was); out.kinds++;
+    if (!(far > 6) || !(bent > 0.02)) out.stuck.push(`${kind}: ${far.toFixed(1)} m, turned ${bent.toFixed(2)}`);
+    d.driven = false; t.garage.remove(d);
+  }
   P.world.removeCollider(plate, false); c.world.allowed = allowed; c.driven = false; t.renderer.render = real;
   return out;
 };
@@ -42,8 +53,9 @@ const drive = (BENDS) => {
 export async function handling(page) {
   const r = await page.evaluate(drive, BENDS), f = (v, d = 1) => v.toFixed(d), checks = [['stands still', r.creep < 0.002, r.creep]];
   const real = (what, v, from, to) => checks.push([`${what} like a real one`, v >= from && v <= to, `${f(v, 2)}, real ones ${from} to ${to}`]);
+  checks.push(['every kind of car drives off and turns', r.kinds > 140 && !r.stuck.length, `${r.kinds} kinds, ${r.stuck.length} bad: ${r.stuck.slice(0, 8).join('; ')}`]);
   real('seconds to 100 km/h', r.to100, 7, 10.5); real('metres to stop from 100', r.brake, 37, 47); real('metres on a wet road', r.wet, 57, 78); real('nose-dive in degrees', Math.abs(r.dive), 0.8, 4); real('20 m/s after a second without gas', r.coast, 18, 19.6); real('reverse', Math.abs(r.reverse), 4, 9);
   r.turns.forEach((t, i) => { const at = `in a bend at ${BENDS[i]} m/s`; real(`turn in a second ${at}`, t.h, [40, 20, 9][i], [110, 48, 24][i]); real(`pull to the side ${at}`, t.side, 5, 10.8); real(`lean ${at}`, t.lean, 0.8, 6.5); real(`slip angle ${at}`, t.slip, 0, 9); });
   real('handbrake turn in a second', Math.abs(r.slide.at(-1)), 45, 120);
-  return { checks, line: `0-100 in ${f(r.to100, 2)} s, stops from 100 in ${f(r.brake)} m and ${f(r.wet)} m on a wet road, a second of full lock turns ${r.turns.map((t, i) => `${f(t.h, 0)}° at ${BENDS[i]} m/s`).join(', ')}, leans ${f(r.turns[1].lean)}°, dives ${f(Math.abs(r.dive))}°, handbrake turn ${f(Math.abs(r.slide.at(-1)), 0)}°` };
+  return { checks, line: `${r.kinds} kinds of car drive, 0-100 in ${f(r.to100, 2)} s, stops from 100 in ${f(r.brake)} m and ${f(r.wet)} m on a wet road, a second of full lock turns ${r.turns.map((t, i) => `${f(t.h, 0)}° at ${BENDS[i]} m/s`).join(', ')}, leans ${f(r.turns[1].lean)}°, dives ${f(Math.abs(r.dive))}°, handbrake turn ${f(Math.abs(r.slide.at(-1)), 0)}°` };
 }

@@ -1,8 +1,7 @@
 // Every car that stands or drives further away, drawn together in one go: public/cars/fleet.bin holds a light model of each kind.
 import * as THREE from 'three';
 import type { CarShape } from './carmodel.ts';
-import type { Style } from './face.ts';
-import { reshaped } from './fleetface.ts';
+import { reshaped } from './reshaped.ts';
 import { lit } from './lit.ts';
 import { BEHIND_LAYER } from './rearview.ts';
 import { Remake, type Sizes } from './remake.ts';
@@ -11,7 +10,7 @@ import { Remake, type Sizes } from './remake.ts';
 const REACH = 8;
 interface Entry extends CarShape { points: number; faces: number; pos: number; nrm: number; col: number; idx: number }
 export type FleetIndex = Record<string, Entry>;
-export interface Made { base: string; sizes: Sizes; style: Style }
+export interface Made { base: string; sizes: Sizes }
 
 function stored(k: Entry, data: ArrayBuffer): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -62,11 +61,11 @@ export class Fleet {
     for (const [kind, k, data] of all) this.shape.set(kind, [...(this.shape.get(kind) ?? []), this.mesh.addGeometry(stored(k, data))]);
   }
 
-  /** One light model more of a car out of the book, at most one in a frame; true when it has them all. The lightest keeps the lamps of the car it is made from. */
+  /** One light model more of a car out of the book, at most one in a frame; true when it has them all. */
   ready(kind: string): boolean {
     if (this.shape.has(kind)) return true;
-    const { base, sizes, style } = this.book.get(kind)!, done = this.begun.get(kind) ?? [], l = done.length, { index, data } = this.levels[l];
-    done.push(this.put(reshaped(stored(index[base], data), new Remake(base, sizes), l ? style : null, this.index[kind], REACH))); this.begun.set(kind, done);
+    const { base, sizes } = this.book.get(kind)!, done = this.begun.get(kind) ?? [], l = done.length, { index, data } = this.levels[l];
+    done.push(this.put(reshaped(stored(index[base], data), new Remake(base, sizes), REACH))); this.begun.set(kind, done);
     if (done.length < this.levels.length) return false;
     this.begun.delete(kind); this.shape.set(kind, done); return true;
   }

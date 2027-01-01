@@ -29,6 +29,7 @@ import { CarModel } from './render/carmodel.ts';
 import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
+import { shadeFirst } from './render/uses.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
 import { richPeople } from './render/people.ts';
 import { LIGHT } from './render/light.ts';
@@ -73,7 +74,9 @@ async function start() {
   patchLights(q); richPeople(!q.phone);
   toneCurve(renderer, LIGHT.exposure);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; shadeFirst(renderer);
+  // Asking the graphics card whether a shader is right makes it finish at once, which is a jerk in the game.
+  renderer.debug.checkShaderErrors = TEST && new URLSearchParams(location.search).get('shaders') !== 'trust';
   renderer.info.autoReset = false;
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.foot.fov, 1, VIEW.near, VIEW.far), assets = new Assets(q, BASE);
@@ -102,7 +105,7 @@ async function start() {
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
   scene.add(me.model); ownBody(me.model);
-  const red = new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street); scene.add(red.group);
+  const red = new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street, 1, undefined, q.tier === 'desktop'); scene.add(red.group);
   let ride = new Car(physics, world, red.shape, red, SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
   const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
   const garage = new Garage(physics, world, scene, ride, await spots, (x, y) => tiles.under(x, y));
@@ -148,6 +151,7 @@ async function start() {
   };
   window.name = TAB.game; addEventListener('hashchange', arrive);
   hud.settings.onChange = (s) => {
+    if (s === 'graphics') { localStorage.removeItem('gtey-quality'); location.reload(); }
     if (s === 'season' || s === 'weather') outdoors.pick(hud.settings.choice('weather'), hud.settings.choice('season'), clock.hour);
     if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
@@ -235,7 +239,7 @@ async function start() {
     for (const c of garage.live) c.draw(alpha, dt);
     life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null);
     if (keyed && (keyed !== ride || !ride.driven)) { keyed.off(); keyed = null; }
-    if (ride.driven) (keyed = ride).instruments(dt, dash, clock.hour);
+    if (ride.driven) (keyed = ride).instruments(dt, dash, clock.hour, view.inside);
     const at = ride.driven ? ride.position : me.position;
     if (!travel.busy) garage.update(at);
     const beside = ride.driven || me.busy || me.flying ? null : garage.nearest(me.position, CAR.enter), name = ride.driven ? ride.glovebox : beside?.partAt(me.position) ?? null;
@@ -276,7 +280,7 @@ async function start() {
   const fleet = async () => {
     const level = async (name: string) => { const [index, data] = await Promise.all([fetch(`${BASE}cars/${name}.json`).then((r) => r.json() as Promise<FleetIndex>), assets.file(`cars/${name}.bin`)]); return { index, data }; };
     const levels = await Promise.all(q.fine.files.map(level));
-    garage.open({ fleet: new Fleet(levels, 512, sky.street, !q.phone, BOOK), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars, fine: q.fine });
+    garage.open({ fleet: new Fleet(levels, 512, sky.street, !q.phone, BOOK), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', slots: q.tier === 'desktop', live: q.cars, fine: q.fine });
   };
   void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {

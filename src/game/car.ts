@@ -350,10 +350,10 @@ export class Car {
   sitInside(on: boolean) { this.inside = on; this.look.full?.clear(on); }
 
   /** The instruments of the car you drive; every other car's are dark. Once a frame while driving. */
-  instruments(dt: number, dash: Dash, hour: number) {
+  instruments(dt: number, dash: Dash, hour: number, close: boolean) {
     if (this.lights !== this.look.full) { this.lights?.start(null); this.lights = this.look.full; this.lights?.start(dash); }
     const g = GAUGES; g.kmh = Math.abs(this.speed) * 3.6; g.top = topSpeed(this.spec) * 3.6; g.steer = this.motion.steer; g.hand = this.wait || this.stopping || this.braking && Math.abs(this.speed) < 0.3; g.health = this.health; g.reverse = this.speed < -0.4; g.hour = hour; g.x = this.position.x; g.z = this.position.z; g.heading = this.heading;
-    dash.update(dt, g);
+    dash.update(dt, g, close);
   }
   off() { this.lights?.start(null); this.lights = null; }
 

@@ -14,7 +14,7 @@ import { mirrors, missing, pressed, seals } from './cardepth.ts';
 import { type Wipers, wipers } from './wipers.ts';
 import type { Glasses } from './rearview.ts';
 import { merge, standIn, surf, tint, tyreRound } from './carshapes.ts';
-import { type Faces, type Style, drawFaces, drawRim, hidden, kept } from './face.ts';
+import { drawRim } from './rims.ts';
 import { Remake, type Sizes } from './remake.ts';
 import { CHANNEL, DAY, Surfaces } from './carlook.ts';
 import { INDOOR } from './light.ts';
@@ -70,7 +70,6 @@ export class CarModel {
   private readonly dents = new Dents();
   private readonly file: Extras;
   private readonly make: Remake | undefined;
-  private readonly faces: Faces | null = null;
   /** Its door mirrors, for rearview.ts. */
   readonly mirrors: Glasses;
   /** The steering wheel's rim, for hands; where a file has no wheel, the place where one would be. */
@@ -87,7 +86,7 @@ export class CarModel {
   private static readonly Z = new THREE.Vector3(0, 0, 1);
   private static readonly Y = new THREE.Vector3(0, 1, 0);
 
-  constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture, private readonly scale = 1, /** Another car, made out of this file. */ made?: { base: string; sizes: Sizes; style: Style }, /** Its faces, when they were drawn beforehand (prepare.ts). */ ready?: Faces) {
+  constructor(gltf: GLTF, color: THREE.ColorRepresentation, detail: 'full' | 'far', envMap: THREE.Texture, private readonly scale = 1, /** Another car, made out of this file. */ made?: { base: string; sizes: Sizes; rim: string }, /** Side windows stand in a slot between two lips of rubber, and the wheel wells are rounder; strong phones save these triangles. */ slots = true) {
     const file = gltf.parser.json as { extras?: Extras; asset?: { extras?: Extras } };
     const make = made && new Remake(made.base, made.sizes), read = (file.extras ?? file.asset?.extras)!; this.make = make; this.file = make ? make.frame(read) : read;
     // The Cybertruck's file has no steering wheel, the real one has: a rounded box of a rim with a bar across, our own shape.
@@ -100,20 +99,20 @@ export class CarModel {
     const ring: number[] = [], grips: THREE.BufferGeometry[] = [], { rimR = 1, tireR, tireW = 0.2 } = this.file, bald = rimR < tireR * 0.95 && !gltf.scene.getObjectByName('wheel_tyreRubber') ? rimR / tireR : 0; let half = 0;
     const look = this.look = new Surfaces(envMap), { paint, solid, lens, lamps } = look, glass = this.glass = look.glass;
     this.setPaint(new THREE.Color(color).getHex());
-    let plated = !!made && made.style.lamp !== 'own';
+    let plated = false;
     const flatPlates: Piece[] = [], groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>();
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const far = o.name.startsWith('far_'), name = o.name.replace(/^far_/, ''), src = mesh.material as THREE.MeshStandardMaterial;
       if (detail === 'full' ? far : !far && gltf.scene.getObjectByName('far_' + name)) return;
-      if (made && hidden(name, src.name, made.style)) return;
+      if (made && name.startsWith('wheel_') && !/ubber/.test(name)) return; // it gets rims of its own
       const textured = !!src.map;
       if (src.name === 'txcab' && !src.userData.lined) { src.userData.lined = true; if (src.map) src.map.anisotropy = 8; lining(src, lit, detail === 'full'); }
       if (src.name === 'scr') this.screened = true;
       // What the file calls each surface says what it is, whatever part of the car it is on.
       const kind = src.name, cab = /^(int|steer)_/.test(name) || /interior/i.test(kind), lamp = name.startsWith('body_lampx') ? 0 : kind === 'brk' ? CHANNEL.brake : kind.startsWith('lampR') ? CHANNEL.tail : kind.startsWith('lampF') ? CHANNEL.bowl : -1;
-      const mat = kind === 'scr' ? this.panel : kind.startsWith('paint') || name.startsWith('body_paint') ? look.painted(src.map) : name.startsWith('glass_win') ? glass : kind.startsWith('lens') && name.startsWith('glass_') ? (made && made.style.lamp !== 'own' ? paint : lens) : lamp >= 0 ? lamps : textured ? src : /ubber/.test(name) && name.startsWith('wheel_') ? look.tyre : solid;
+      const mat = kind === 'scr' ? this.panel : kind.startsWith('paint') || name.startsWith('body_paint') ? look.painted(src.map) : name.startsWith('glass_win') ? glass : kind.startsWith('lens') && name.startsWith('glass_') ? lens : lamp >= 0 ? lamps : textured ? src : /ubber/.test(name) && name.startsWith('wheel_') ? look.tyre : solid;
       if (mat === src && !src.userData.lined) look.file(src);
       const g = bake(mesh, gltf.scene), n = g.getAttribute('position').count, own = g.getAttribute('color'), paints = mat === paint || kind.startsWith('paint'), c = paints || textured ? WHITE : lamp === CHANNEL.brake ? [0.42, 0.004, 0.008] : lamp === CHANNEL.bowl ? [0.8, 0.82, 0.84] : src.color.toArray();
       if (make && !name.startsWith('wheel_')) make.shape(g);
@@ -138,8 +137,8 @@ export class CarModel {
     if (flatPlates.length) { const body = [...groups.values()].flat().filter((q) => !flatPlates.includes(q)); groups.set(solid, groups.get(solid)!.map((q) => (flatPlates.includes(q) ? pressed(q, body) : q))); }
     if (own || this.file.ownWheel) { this.file.ownWheel = true; const g = standIn(this.file.steer!, this.file.steerAxis!); for (const v of g.getAttribute('position').array) ring.push(v * scale); surf(g, 0.5, 0); groups.set(solid, [...(groups.get(solid) ?? []), { g, part: partsOf('steer_own', g, this.file), bit: new Uint8Array(g.index!.count / 3) }]); }
     const e = this.shape.eye; this.rim = measureRim(ring, this.shape.steer ?? [e[0], e[1] - 0.42, e[2] + 0.5], this.file.steerAxis ?? [0, 0.408, -0.913]);
-    if (made) { this.faces = drawFaces(groups as never, { paint, solid, lamps, glass, lens }, made.style, this.file, ready); half = drawRim(made.style.wheel, wheels.get(look.tyre)!, half, (g) => wheels.set(solid, [g])); }
-    const at = (mat: THREE.Material) => groups.get(mat) ?? [], all = [...groups.values()].flat(), found = mirrors(all, this.shape.eye.map((v) => v / scale), this.file.bb[3]), deep = [...found.frames, ...(plated ? [] : missing(all, this.file.bb[4])), ...[seals(at(glass), this.axis.set(0, this.shape.eye[1] / scale - 0.25, 0), detail === 'full')].filter((q) => !!q)]; if (deep.length) groups.set(solid, [...at(solid), ...deep]); if (found.glass.length) groups.set(look.rear, found.glass);
+    if (made) half = drawRim(made.rim, wheels.get(look.tyre)!, half, (g) => wheels.set(solid, [g]));
+    const at = (mat: THREE.Material) => groups.get(mat) ?? [], all = [...groups.values()].flat(), found = mirrors(all, this.shape.eye.map((v) => v / scale), this.file.bb[3]), deep = [...found.frames, ...(plated ? [] : missing(all, this.file.bb[4])), ...[seals(at(glass), this.axis.set(0, this.shape.eye[1] / scale - 0.25, 0), detail === 'full' && slots)].filter((q) => !!q)]; if (deep.length) groups.set(solid, [...at(solid), ...deep]); if (found.glass.length) groups.set(look.rear, found.glass);
     this.mirrors = { at: found.at.map((m) => m && ([m[0].multiplyScalar(scale), m[1]] as const)), show: (t) => look.behind(t) };
     // Trucks: the file has the rim only.
     if (bald) { const g = tyreRound(bald * 0.97, tireW / 2 / tireR); half = Math.max(half, tireW / 2 / tireR); wheels.set(look.tyre, [g]); }
@@ -147,7 +146,7 @@ export class CarModel {
     const W = this.file.wheels, middles = WHEELS.map((k) => W[k]), solids: THREE.BufferGeometry[] = []; for (const [mat, list] of groups) if (mat !== glass && mat !== lens) for (const q of list) solids.push(q.g);
     clearWheels(solids, middles, this.file.tireR, half * this.size.x);
     { const mirror = [BITS.indexOf('mirFL') + 1, BITS.indexOf('mirFR') + 1], panels = [...groups.values()].flat().map(({ g, part, bit }) => ({ points: g.getAttribute('position').array, index: g.index!.array, part, skip: (t: number) => mirror.includes(bit[t]) })); for (const { g, bit } of [...groups.values()].flat()) { const s = g.getAttribute('surf'); if (s) bit.forEach((b, t) => { if (mirror.includes(b)) for (let i = 0; i < 3; i++) s.setW(g.index!.getX(t * 3 + i), 0); }); } look.seams.start(findSeams(panels, this.file.bb, (detail === 'full' ? 0.012 : 0.02) * Math.max(1, this.file.bb[5] / 2.7))); }
-    { const g = wells(solids, middles, this.file.tireR, half * this.size.x, detail === 'full' ? 28 : 14), n = g.index!.count / 3; groups.set(solid, [...at(solid), { g, part: new Uint8Array(n), bit: new Uint8Array(n) }]); }
+    { const g = wells(solids, middles, this.file.tireR, half * this.size.x, detail !== 'full' ? 14 : slots ? 28 : 16), n = g.index!.count / 3; groups.set(solid, [...at(solid), { g, part: new Uint8Array(n), bit: new Uint8Array(n) }]); }
     const held: Held[] = [];
     for (const [mat, list] of groups) {
       const mesh = new THREE.Mesh(merge(list.map((q) => q.g)), mat), { from, bits } = sorted(mesh.geometry, list);
@@ -215,7 +214,7 @@ export class CarModel {
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
-      const [part, kind] = o.name.split('_'), g = bake(o as THREE.Mesh, gltf.scene); this.make?.shape(g); if (this.faces) kept(g, this.faces.fields, false, this.faces.corners); // nothing looks out of the new faces
+      const [part, kind] = o.name.split('_'), g = bake(o as THREE.Mesh, gltf.scene); this.make?.shape(g);
       const m = new THREE.Mesh(g, kind === 'paint' ? this.look.paint : kind === 'met' ? metal : cloth), h = this.file.hinge?.[part];
       if (kind === 'paint') { tint(g, WHITE); surf(g, 0.35, 0); }
       m.receiveShadow = true; m.userData.part = part;

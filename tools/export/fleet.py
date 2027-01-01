@@ -78,9 +78,13 @@ def soup(path, whole=False):
             if full.startswith("glass_win") or (full.startswith("glass_") and look.get("alphaMode") == "BLEND" and "lens" not in full and "_x" not in full):
                 col[:] = (0.012, 0.016, 0.02)
                 paint[:] = 2 / 3
-            if full.startswith("body_lampx") and "TEXCOORD_0" in a and "baseColorTexture" not in pb:
-                pass
+            # Nothing can be seen behind the glass of a lamp from there: it is the colour that bowl and bulb have together.
+            if full.startswith("glass_") and "lens" in full:
+                col[:] = (0.3, 0.012, 0.014) if "lensR" in full else (0.2, 0.215, 0.23)
+                paint[:] = 2 / 3
             idx = numbers(j, data, p["indices"]).astype(np.uint32).reshape(-1, 3) if "indices" in p else np.arange(len(pos), dtype=np.uint32).reshape(-1, 3)
+            if full.startswith("body_lampx") and "glass_xlens" in names:
+                idx = idx[pos[idx[:, 0], 2] < 0]
             copies = [(1, np.zeros(3), 1)]
             if full.startswith("wheel_"):
                 copies = [(e["tireR"], np.array(w), 1 if w[0] > 0 else -1) for w in e["wheels"].values()]

@@ -1,5 +1,5 @@
 // npm run cars -- <out.jpg> [tier] [base|book|kind,kind] [view,view] [hour] [wet] [WIDTHxHEIGHT]: cars side by side in one sheet, in the game's own light, without the town.
-// Views are in tools/studio/cars.ts: front, rear, side, door, sill, nose, cabin. base: the cars that have a file of their own; book: those made out of them.
+// Views are in tools/studio/carshots.ts: front, rear, side, door, sill, nose, corner, tail, cabin. base: the cars that have a file of their own; book: those made out of them.
 import fs from 'node:fs';
 import { browser, serve } from './lib/page.mjs';
 
@@ -8,7 +8,7 @@ const server = await serve(false), b = await browser(), errors = []; let code = 
 try {
   const page = await (await b.newContext()).newPage();
   page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(m.text()); });
-  await page.goto(`${server.url}tools/studio/cars.html?quality=${tier}`); await page.waitForFunction(() => window.__cars, null, { timeout: 60000 });
+  await page.goto(`${server.url}tools/studio/carshots.html?quality=${tier}`); await page.waitForFunction(() => window.__cars, null, { timeout: 60000 });
   const r = await page.evaluate(async ({ which, views, size: [w, h], hour, wet }) => {
     const s = window.__cars, kinds = which === 'base' ? s.base : which === 'book' ? s.all.filter((k) => !s.base.includes(k)) : which.split(','), shots = kinds.flatMap((k) => views.split(',').map((v) => [k, v])), cols = Math.min(shots.length, Math.max(1, Math.round(1920 / w))), c = Object.assign(document.createElement('canvas'), { width: w * cols, height: h * Math.ceil(shots.length / cols) }), g = c.getContext('2d'), failed = [], slow = [];
     for (const [i, [k, v]] of shots.entries()) {

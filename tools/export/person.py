@@ -15,7 +15,7 @@ from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from face import LID, calm_lips, fine_face, jaw, under_cloth
+from face import LID, calm_lips, fine_face, hang_on, jaw, under_cloth
 from glb import FLOAT, I8, I16, U8, U16, U32, Glb
 from thin import thin
 
@@ -70,7 +70,22 @@ def read(wc, name, light):
     live[lids, :3] = way / LID
     low, mouth = jaw(pos, nrm[:, :3] / 127, parts["head"], M["J"]["eL"])
     live[face, 3] = low[face]
-    under_cloth(pos, nrm[:, :3] / 127, parts["head"], parts["body"])
+    # The picture's x says which piece of clothes a triangle is: 1 top, 2 trousers.
+    piece = np.floor(uv[parts["body"]][:, :, 0].mean(1))
+    shirt, trousers, chin = parts["body"][piece == 1], parts["body"][piece == 2], M["J"]["eL"][1] - 0.14
+    arm = (weight * ((skin >= 4) & (skin <= 9))).sum(1) > 25
+    if len(trousers):
+        hang_on(pos, skin, weight, shirt, trousers)
+    else:
+        legs = parts["head"][~arm[parts["head"]].any(1) & (pos[parts["head"]][:, :, 1].max(1) < M["J"]["eL"][1] - 0.7)]
+        hang_on(pos, skin, weight, shirt, legs, 0.05, 0.16)
+    trunk = ((weight * (skin <= 2)).sum(1) > 150) & ~arm & (pos[:, 1] < M["J"]["eL"][1] - 0.42)
+    gone = under_cloth(pos, nrm[:, :3] / 127, parts["head"], np.concatenate([shirt, trousers]), chin, arm, trunk)
+    gone |= under_cloth(pos, nrm[:, :3] / 127, parts["head"][~arm[parts["head"]].any(1)], shirt, chin, arm, trunk, 0.016, 0.04)
+    gone |= under_cloth(pos, nrm[:, :3] / 127, trousers, shirt, chin, arm, trunk, 0.018, 0.04, 0.05)
+    for some in (parts, simple):
+        for k in ("head", "body"):
+            some[k] = some[k][~gone[some[k]].all(1)]
     if name[0] == "P":
         calm_lips(pos, mouth, parts["head"])
     if AGE.get(name, 30) < 50:

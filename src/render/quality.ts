@@ -57,12 +57,12 @@ export interface Quality {
 }
 
 const DESKTOP: Quality = {
-  tier: 'desktop', phone: false, joined: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1, shadow: { size: 4096, radius: 62, far: 4096, reach: 420 }, town: { reach: 250, block: 4, land: 16, windows: 900, walls: 600 }, map: { world: 450, every: 1 },
+  tier: 'desktop', phone: false, joined: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1, shadow: { size: 4096, radius: 62, far: 4096, reach: 420 }, town: { reach: 250, block: 4, land: 16, windows: 900, walls: 600 }, map: { world: 450, every: 2 },
   kits: 160, props: 220, plants: { coat: 42, dense: 9, models: 100 }, furniture: 260, cars: 2, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 120, most: 45 }, mirror: 256, behind: { size: 320, reach: 150 }, night: { wide: 170, points: 256, seen: 420 }, clouds: { size: 2048, steps: 64, near: 24, lights: 6 }, leaves: 170, flocks: 3, rays: 24, crowd: 11, traffic: 9, treeNear: 18, treeMid: 55, treeFar: 150, treePicture: 512, anisotropy: 16, shading: 14, grass: { reach: 32, tufts: 40, dense: { reach: 9, tufts: 150 } },
 };
 /** Recent phones and tablets: the desktop's files and effects with shorter reaches. */
 const STRONG: Quality = {
-  tier: 'strong', phone: false, joined: true, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048, reach: 320 }, town: { reach: 190, block: 11, land: 16, windows: 700, walls: 450 }, map: { world: 320, every: 2 },
+  tier: 'strong', phone: false, joined: true, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048, reach: 320 }, town: { reach: 190, block: 11, land: 16, windows: 640, walls: 450 }, map: { world: 320, every: 2 },
   kits: 100, props: 150, plants: { coat: 28, dense: 7, models: 80 }, furniture: 160, cars: 1, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 100, most: 14 }, mirror: 0, behind: { size: 224, reach: 90 }, night: { wide: 130, points: 192, seen: 300 }, clouds: { size: 1536, steps: 48, near: 30, lights: 5 }, leaves: 100, flocks: 2, rays: 14, crowd: 6, traffic: 5, treeNear: 9, treeMid: 28, treeFar: 80, treePicture: 384, anisotropy: 8, shading: 8, grass: { reach: 18, tufts: 30, dense: { reach: 6, tufts: 100 } },
 };
 const PHONE: Quality = {
@@ -71,18 +71,23 @@ const PHONE: Quality = {
 };
 const ALL: Record<Tier, Quality> = { desktop: DESKTOP, strong: STRONG, phone: PHONE };
 
-const KEY = 'gtey-quality';
+const KEY = 'gtey-quality', WISH = 'gtey-graphics';
 /** A phone counts as strong when it draws the test picture this fast. */
 const STRONG_MS = 9;
+/** A computer gets everything when it draws the test picture this fast, and the lightest version when it needs longer than the second number. */
+const PC_MS = [2.4, 18] as const;
 
+/** What the player chose on the big map, or else what the device can do. Small laptops have weaker graphics than good phones, so computers are measured too. */
 export function pickQuality(renderer: THREE.WebGLRenderer): Quality {
   const ask = new URLSearchParams(location.search).get('quality') as Tier | null;
   if (ask && ALL[ask]) return ALL[ask];
   const touch = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 1100;
-  if (!touch) return DESKTOP;
-  if (localStorage.getItem(KEY) === 'phone') return PHONE;
-  return gpuTime(renderer) < STRONG_MS ? STRONG : PHONE;
+  const wish = ({ high: touch ? 'strong' : 'desktop', medium: 'strong', light: 'phone' } as Record<string, Tier>)[localStorage.getItem(WISH) ?? ''], was = localStorage.getItem(KEY) as Tier | null;
+  if (touch) return ALL[wish ?? (was === 'phone' ? was : gpuTime(renderer) < STRONG_MS ? 'strong' : 'phone')];
+  return { ...ALL[wish ?? (was && ALL[was] ? was : forComputer(gpuTime(renderer), innerWidth * innerHeight * Math.min(devicePixelRatio, 2) ** 2))], minPixelRatio: 0.75 };
 }
+/** `ms`: for the test picture; `pixels`: of the window. More than full HD weighs more. */
+export function forComputer(ms: number, pixels: number): Tier { const cost = ms * Math.max(1, pixels / 2.1e6); return cost < PC_MS[0] ? 'desktop' : cost < PC_MS[1] ? 'strong' : 'phone'; }
 
 /** Milliseconds this device needs for a picture of 1024 x 1024 heavy pixels, the best of three. */
 function gpuTime(renderer: THREE.WebGLRenderer): number {
@@ -94,7 +99,8 @@ function gpuTime(renderer: THREE.WebGLRenderer): number {
   quad.frustumCulled = false; scene.add(quad);
   let best = Infinity;
   renderer.setRenderTarget(target);
-  for (let i = 0; i < 5; i++) {
+  // A card that rested needs a moment to get up to speed.
+  for (let i = 0, from = performance.now(); i < 5 || (i < 40 && performance.now() - from < 70); i++) {
     quad.material.uniforms.t.value = i;
     const t0 = performance.now();
     renderer.render(scene, camera);
@@ -106,7 +112,9 @@ function gpuTime(renderer: THREE.WebGLRenderer): number {
   return best;
 }
 
-const WINDOW = 90, SLOW = 21, VERY_SLOW = 30, STEP = 0.25;
+const WINDOW = 90, SLOW = 21, VERY_SLOW = 30, /** More than a device that holds itself at 30 pictures a second. */ HOPELESS = 38, STEP = 0.25;
+const LOWER: Record<Tier, Tier | null> = { desktop: 'strong', strong: 'phone', phone: null };
+type Limits = Pick<Quality, 'tier' | 'maxPixelRatio' | 'minPixelRatio'>;
 /** Watches the frame time while playing and trades sharpness for speed, never what is on screen. */
 export class Governor {
   private sum = 0;
@@ -115,23 +123,38 @@ export class Governor {
   private before = 0;
   private stopped = false;
   ratio: number;
+  private readonly least: number;
 
-  constructor(private readonly q: Quality, private readonly apply: (ratio: number) => void) { this.ratio = Math.min(devicePixelRatio, q.maxPixelRatio); }
+  private readonly q: Limits;
+  private readonly apply: (ratio: number) => void;
+  private readonly lower: (t: Tier) => void;
+
+  constructor(q: Limits, apply: (ratio: number) => void, screen = devicePixelRatio, lower = (t: Tier) => localStorage.setItem(KEY, t)) {
+    this.q = q; this.apply = apply; this.lower = lower; this.ratio = Math.min(screen, q.maxPixelRatio); this.least = Math.min(q.minPixelRatio, this.ratio);
+  }
 
   frame(ms: number) {
-    if (this.stopped || ms > 250) return;
+    // Longer than a second is a page that was away, not a slow picture.
+    if (this.stopped || ms > 1000) return;
     this.sum += ms;
-    if (++this.n < WINDOW) return;
+    // Who gets ten pictures a second shouldn't wait half a minute for help.
+    if (++this.n < WINDOW && this.sum < WINDOW * SLOW) return;
     const mean = this.sum / this.n;
     this.sum = this.n = 0;
     // A step that brought nothing means the picture size is not what holds this device back (a battery saver, for example).
-    if (this.before && mean > this.before * 0.93) { this.set(this.ratio + STEP); this.stopped = true; return; }
+    if (this.before && mean > this.before * 0.93) { this.set(this.ratio + STEP); this.give(mean); return; }
     this.before = 0;
     this.slow = mean > SLOW ? this.slow + 1 : 0;
     if (this.slow < 2) return;
     this.slow = 0;
-    if (this.ratio - STEP >= this.q.minPixelRatio) { this.before = mean; this.set(this.ratio - STEP); }
-    else if (this.q.tier === 'strong' && mean > VERY_SLOW) { localStorage.setItem(KEY, 'phone'); this.stopped = true; }
+    if (this.ratio - STEP >= this.least - 0.01) { this.before = mean; this.set(this.ratio - STEP); } else this.give(mean);
+  }
+
+  /** Sharpness can't help any more: much too slow, and the game starts one version lighter next time. */
+  private give(mean: number) {
+    const next = LOWER[this.q.tier];
+    if (next && mean > (this.least === this.ratio && this.q.tier === 'strong' ? VERY_SLOW : HOPELESS)) this.lower(next);
+    this.stopped = true;
   }
 
   private set(r: number) { this.ratio = r; this.apply(r); }
