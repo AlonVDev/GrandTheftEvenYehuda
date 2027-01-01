@@ -26,9 +26,9 @@ export function tint(g: THREE.BufferGeometry, [r, gr, b]: number[], alpha = 1, o
 }
 
 /** Roughness, metal and how closed in each point is, for carlook.ts. */
-export function surf(g: THREE.BufferGeometry, rough: number, metal: number) {
+export function surf(g: THREE.BufferGeometry, rough: number, metal: number, /** On the outside, where gaps between the panels show. */ skin = false) {
   const n = g.getAttribute('position').count, ao = g.getAttribute('ao'), a = new Uint8Array(n * 4);
-  for (let i = 0; i < n; i++) { a[i * 4] = rough * 255; a[i * 4 + 1] = metal * 255; a[i * 4 + 2] = ao ? ao.getX(i) * 255 : 0; }
+  for (let i = 0; i < n; i++) { a[i * 4] = rough * 255; a[i * 4 + 1] = metal * 255; a[i * 4 + 2] = ao ? ao.getX(i) * 255 : 0; a[i * 4 + 3] = skin ? 255 : 0; }
   g.deleteAttribute('ao'); g.setAttribute('surf', new THREE.BufferAttribute(a, 4, true));
 }
 

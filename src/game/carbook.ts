@@ -148,7 +148,7 @@ impreza mkz 4640 1775 1455 2670 640 910 cshape hex cwrap five 114 1350 4
 xv leon 4465 1800 1615 2665 680 900 cshape hex cwrap five 156 1450 5
 forester patrol 4640 1815 1730 2670 710 940 cshape hex cwrap ten 150 1550 4
 lexusnx etron 4660 1865 1640 2690 730 930 hawk spindle bar ten 244 1750 2
-porsche911 tt 4519 1852 1298 2450 690 1005 round none bar twin 385 1505 1
+porsche911 boxer 4519 1852 1298 2450 690 1005 own none none twin 385 1505 1
 cayenne etron 4918 1983 1696 2895 770 920 tall slotbig bar ten 340 1985 2`;
 
 /** The file a car is bent from, its sizes in metres, its faces and wheels, power and weight, and how many of it stand in the streets beside the others. */

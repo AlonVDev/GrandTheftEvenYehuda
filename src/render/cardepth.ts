@@ -161,8 +161,8 @@ export function mirrors(pieces: readonly Piece[], eye: readonly number[], half: 
   return out;
 }
 
-/** The rubber: millimetres from the edge of the glass inwards, and above it. */
-const RUBBER: P[] = [[-4, -1], [-3, 4], [0, 6], [5, 5.5], [9, 2.5], [10, -0.5], [9.5, -7], [-3, -8]], THIN: P[] = [[-4, -1], [0, 5], [8, 4], [10, -0.5]];
+/** The rubber: millimetres from the edge of the glass inwards, and above it. Two lips, and between them the slot (its steps are SLOT) that a window goes down into. */
+const SLOT = [3, 4, 5], RUBBER: P[] = [[-6, -1], [-5.5, 6], [-2.5, 9], [1, 8.5], [2, 1], [5, 1], [5.6, 5], [9, 4], [11, 0.3], [10.5, -7], [-3, -8]], THIN: P[] = [[-4, -1], [0, 5], [8, 4], [10, -0.5]];
 /** Rubber round every pane. It stays when the glass has gone and moves with its door. `fine`: round, and to be seen from inside as well. */
 export function seals(pieces: readonly Piece[], middle: THREE.Vector3, fine: boolean): Piece | null {
   const s: Soup = { pos: [], nrm: [], col: [], srf: [] }, parts: number[] = [], n = new THREE.Vector3(), key = (v: THREE.Vector3) => `${Math.round(v.x * 1500)},${Math.round(v.y * 1500)},${Math.round(v.z * 1500)}`, form = fine ? RUBBER : THIN;
@@ -183,7 +183,7 @@ export function seals(pieces: readonly Piece[], middle: THREE.Vector3, fine: boo
     for (let i = 0; i < form.length - (fine ? 0 : 1); i++) {
       const p = form[i], q = form[(i + 1) % form.length], [a, b] = right ? [e.a, e.b] : [e.b, e.a], c = [point(a, e, p, new THREE.Vector3()), point(b, e, p, new THREE.Vector3()), point(b, e, q, new THREE.Vector3()), point(a, e, q, new THREE.Vector3())];
       const nn = c[1].clone().sub(c[0]).cross(c[2].clone().sub(c[0])).normalize();
-      for (const k of [0, 1, 2, 0, 2, 3]) { s.pos.push(c[k].x, c[k].y, c[k].z); s.nrm.push(nn.x, nn.y, nn.z); s.col.push(0.013, 0.013, 0.014); s.srf.push(0.62, 0); } parts.push(e.part, e.part);
+      for (const k of [0, 1, 2, 0, 2, 3]) { s.pos.push(c[k].x, c[k].y, c[k].z); s.nrm.push(nn.x, nn.y, nn.z); const dark = fine && SLOT.includes(i) ? 0.002 : 0.013; s.col.push(dark, dark, dark * 1.05); s.srf.push(fine && i < 3 ? 0.42 : 0.72, 0); } parts.push(e.part, e.part);
     }
   }
   return parts.length ? { g: shape(s), part: Uint8Array.from(parts), bit: new Uint8Array(parts.length) } : null;

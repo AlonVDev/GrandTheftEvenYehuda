@@ -62,7 +62,9 @@ export function wells(shapes: Iterable<THREE.BufferGeometry>, wheels: readonly (
   wheels.forEach(([wx, wy, wz], w) => {
     const out = Math.sign(wx), x = Math.abs(wx), deep = x - half - (w < 2 ? r * Math.sin(ARCH.steer) + 0.02 : 0.05), edge = (i: number) => Math.max(deep, Math.min(skin[w][i] - WELL.inside, x + half));
     const put = (px: number, i: number, k: number, nx: number, ny: number, nz: number) => { pos.push(px * out, wy + ys[i] * k, wz + zs[i] * k); nrm.push(nx * out, ny, nz); };
+    // Old racing cars have wheels in the open, and below the bumpers there is nothing either: no skin over the tyre, no well.
     for (let i = 0; i < steps; i++) {
+      if (Math.min(skin[w][i], skin[w][i + 1]) < x) continue;
       const j = i + 1, quad = (n: number, far: boolean) => put(far ? edge(n) : deep, n, 1, 0, -ys[n] / R, -zs[n] / R), side: [number, boolean][] = [[i, false], [j, false], [j, true], [i, false], [j, true], [i, true]];
       for (const [n, far] of out > 0 ? side : side.reverse()) quad(n, far);
       const wall: [number, number][] = [[i, 0], [j, 1], [i, 1]]; for (const [n, k] of out > 0 ? wall : wall.reverse()) put(deep, n, k, 1, 0, 0);
