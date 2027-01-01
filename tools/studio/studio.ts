@@ -30,13 +30,17 @@ for (const [k, n] of names.entries()) {
 }
 const at = (f: Figure, bone: number) => new THREE.Vector3().setFromMatrixPosition(f.bones[bone].matrixWorld), info = { ready: true, tris: 0, calls: 0 };
 const FRONT = new THREE.Vector3(0.3, 1.66, 6);
-/** One picture. `what`: face, side, hand, body, group; `turn`: radians the person stands away from the camera. */
-function shoot(what: string, k: number, hour: number, o: { w: number; h: number; turn?: number; wet?: number; walk?: number; mood?: Mood; shut?: number }) {
-  renderer.setPixelRatio(1); renderer.setSize(o.w, o.h, false); camera.aspect = o.w / o.h; sky.set(hour); LIT.uWet.value.set(o.wet ?? 0, 0, o.wet ?? 0, 3); LIGHT.haze.from.value = 320;
+/** A roof against the sun, to see people in the shade. */
+const roof = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 14), wall.material); roof.castShadow = true; roof.visible = false; scene.add(roof);
+/** One picture. `what`: face, head, eyes, hand, body, group; `turn`: radians the person stands away from the camera. */
+function shoot(what: string, k: number, hour: number, o: { w: number; h: number; turn?: number; wet?: number; walk?: number; shade?: boolean; mood?: Mood; shut?: number }) {
+  renderer.setPixelRatio(1); renderer.setSize(o.w, o.h, false); camera.aspect = o.w / o.h; sky.set(hour); LIT.uWet.value.set(o.wet ?? 0, 0, o.wet ?? 0, 3); LIGHT.haze.from.value = 320; roof.visible = !!o.shade; roof.position.copy(sky.toSun).multiplyScalar(9).setY(Math.max(4, sky.toSun.y * 9));
   for (const f of people) { f.model.rotation.y = o.turn ?? 0; f.life.mood = o.mood ?? 'calm'; f.life.target = FRONT; for (let i = 0; i < 30; i++) f.walk(1 / 30, o.walk ?? 0); if (o.shut !== undefined) f.living.face.x = o.shut; f.model.updateMatrixWorld(true); }
   const f = people[k], x = f.model.position.x, set = (fx: number, fy: number, fz: number, t: THREE.Vector3, fov: number) => { camera.position.set(fx, fy, fz); camera.fov = fov; camera.lookAt(t); camera.updateProjectionMatrix(); };
   const head = at(f, 3), hand = at(f, 9);
   if (what === 'face') set(head.x + 0.3, head.y + 0.13, head.z + 1.2, head.clone().add(new THREE.Vector3(0, 0.1, 0.03)), 15);
+  // The whole head of hair down to the shoulder blades; the person turns, the light stays.
+  else if (what === 'head') set(head.x + 0.25, head.y + 0.08, head.z + 2.1, head.clone().add(new THREE.Vector3(0, -0.02, 0)), 18);
   else if (what === 'eyes') set(head.x + 0.1, head.y + 0.17, head.z + 1.0, head.clone().add(new THREE.Vector3(0, 0.15, 0.06)), 7);
   else if (what === 'hand') set(hand.x - 0.5, hand.y + 0.15, hand.z + 0.75, hand.clone().add(new THREE.Vector3(0, -0.07, 0)), 20);
   else if (what === 'chest') set(x + 0.5, 1.45, 1.9, new THREE.Vector3(x, 1.25, 0), 22);
