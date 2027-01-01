@@ -142,6 +142,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Every car gets pressed number plates without a number, rubber round its panes and real door mirrors when it is loaded (src/render/cardepth.ts), so no car file grows. The mirrors of the car
   you sit in or stand beside show the street behind, drawn small every second frame (src/render/rearview.ts). Metal, plastic and paint have a fine relief in the shader (Amit, 2027-01-01).
 - Doors, bonnet, boot and fuel flap of every car have a real-looking gap round them, and side windows a slot they roll into on computers (src/render/seams.ts, SPLIT in carlook.ts, cardepth.ts; Amit, 2027-01-01).
+- The small cars built on `micra` have deep round lamps that we turned ourselves and a black space behind the grille, for the file had them flat and in body colour (`bowl` in tools/export/lift.py, `backing` in cardepth.ts; Amit, 2027-01-01).
   The gaps are found from the parts when a car is loaded, so no car file grows; patches under 0.03 m² get none.
 - The Porsche 911 is made from the file `boxer`, whose body is nearest to it (src/game/carbook.ts; session, 2027-01-01).
 - Every car gets black wells over its wheels (src/render/carfit.ts) and Israel's long plates, 52 x 11 cm, where its bumper has room for them (src/render/cardepth.ts; Amit, 2027-01-01).

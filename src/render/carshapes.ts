@@ -32,6 +32,12 @@ export function surf(g: THREE.BufferGeometry, rough: number, metal: number, /** 
   g.deleteAttribute('ao'); g.setAttribute('surf', new THREE.BufferAttribute(a, 4, true));
 }
 
+/** The pale grey parts inside a lamp are its reflectors: polished metal. Shapes that `surf` has been through. */
+export function reflectors(g: THREE.BufferGeometry) {
+  const c = g.getAttribute('color'), f = g.getAttribute('surf');
+  for (let i = 0; i < c.count; i++) { const r = c.getX(i), b = c.getZ(i); if (r > 0.25 && r > b * 0.8) { f.setXY(i, 0.14, 1); } }
+}
+
 /** Roughness and metal of every point, as carlook.ts reads them. */
 export function packed(v: number[]) { const a = new Uint8Array(v.length * 2); for (let i = 0; i < v.length / 2; i++) { a[i * 4] = v[i * 2] * 255; a[i * 4 + 1] = v[i * 2 + 1] * 255; } return new THREE.BufferAttribute(a, 4, true); }
 

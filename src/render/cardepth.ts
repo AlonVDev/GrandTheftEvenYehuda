@@ -88,6 +88,22 @@ function outline(pieces: readonly Piece[], to: number, x0: number, y0: number, c
   return { far, who, tri, flat };
 }
 
+/** A grille whose opening has a floor in the colour of the body: that floor is cut out of the body and a black sheet hangs deep behind the bars. Only the upper opening counts, not the intake under it. */
+export function backing(bars: Piece, body: readonly Piece[], fine: boolean): Piece {
+  const cell = 0.004, nx = 225, ny = 125, x0 = -0.45, y0 = 0.45, step = fine ? 3 : 9, rows = fine ? 4 : 2, deep = 0.045, net = outline([bars], 1, x0, y0, cell, nx, ny, 0, Infinity).far, s: Soup = { pos: [], nrm: [], col: [], srf: [] };
+  let ends: ([number, number, number] | null)[] = [];
+  // Twice, for a second layer may lie right under the first.
+  for (let turn = 0; turn < 2; turn++) {
+    const { far, who, tri } = outline(body, 1, x0, y0, cell, nx, ny, 0, Infinity), cells = new Map<number, [number, number]>();
+    if (!turn) ends = Array.from({ length: nx }, (_, i) => { let lo = -1, hi = -1, front = -Infinity; for (let j = ny - 1; j >= 0 && (hi < 0 || lo - j < 15); j--) if (net[j * nx + i] > far[j * nx + i] - (fine ? 0 : 0.012)) { if (hi < 0) hi = j; lo = j; front = Math.max(front, net[j * nx + i]); } return hi > lo ? [lo, hi, front] : null; });
+    for (let o = 0; o < nx * ny; o++) if (who[o] >= 0) { const e = ends[o % nx], j = Math.floor(o / nx), id = who[o] * 1e7 + tri[o], c = cells.get(id) ?? [0, 0]; c[e && j >= e[0] && j <= e[1] && far[o] < e[2] + (fine ? 0 : 0.006) ? 0 : 1]++; cells.set(id, c); }
+    body.forEach((q, k) => { const index = q.g.index!.array; for (const [id, [inside, outside]] of cells) if (Math.floor(id / 1e7) === k && inside > outside) { const t = id % 1e7; index[t * 3 + 1] = index[t * 3 + 2] = index[t * 3]; } });
+  }
+  const at = (i: number, k: number) => { const [lo, hi, front] = ends[i]!; return [x0 + (i + 0.5) * cell, y0 + (lo - 2 + ((hi - lo + 4) * k) / rows + 0.5) * cell, front - deep]; };
+  for (let i = 0; i + step < nx; i += step) if (ends[i] && ends[i + step]) for (let k = 0; k < rows; k++) { const q = [at(i, k), at(i + step, k), at(i + step, k + 1), at(i, k + 1)]; for (const e of [0, 1, 2, 0, 2, 3]) { s.pos.push(...q[e]); s.nrm.push(0, 0, 1); s.col.push(...BLACK); s.srf.push(0.9, 0); } }
+  const n = s.pos.length / 9; return { g: shape(s), part: new Uint8Array(n).fill(bars.part[0]), bit: new Uint8Array(n).fill(bars.bit[0]) };
+}
+
 /** Plates for a file that has none: where the nose and the tail are flattest, in the middle between the bumper's foot and the lamps. */
 export function missing(pieces: readonly Piece[], high: number): Piece[] {
   const out: Piece[] = [], n = new THREE.Vector3(), { w: W, h: H } = LONG, cell = 0.02, nx = 31, ny = 50, low = 0.16;

@@ -121,7 +121,7 @@ Run once each; the results are in git. Only needed again to change a model.
   strip_raw.json are in the project's files (gtey-export).
 - `karaso_size.py`: the Karaso centre from out/export/full to its real size, into public/landmarks. Needs strip_raw.json too.
 - `cars.py`: the cars. Phones get theirs without the parts they never draw. `<kind>_in.glb` is what shows behind open doors, bonnet, boot and flaps; `<kind>_in_s.glb` is the same with fewer triangles, for phones.
-- `lift.py`: moves trims that flicker in the paint of five cars out or in by a few millimetres; `cars.py` calls it.
+- `lift.py`: moves trims that flicker in the paint of five cars out or in by a few millimetres, and turns deep round lamps for a car whose lamps came out flat (`BOWL`); `cars.py` calls it.
 - `npm run cars -- out/x.jpg desktop r_yaris,leon front,tail` (tools/cars.mjs, tools/studio/carshots.ts): cars from close by in one sheet, without the town; also base or book for all of them, hour, wet and size.
 - `carbase.py`: measures the detailed cars that the 144 cars of src/game/carbook.ts are bent from, into data/config/carbase.json. Run it when one of those files changes.
 - `racing.py`: the 12 racing and classic cars: paints over makers' marks, takes out drivers, cuts the doors, lends wheels and, with `cabin.py`, a cabin fitted into the body. `shapes.py` reads the shapes of a model file for both. Run it before `cars.py` and `fleet.py`.
