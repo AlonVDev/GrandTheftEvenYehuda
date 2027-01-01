@@ -7,6 +7,7 @@ import shutil
 from importlib import import_module
 from multiprocessing import get_context
 
+import addresses
 import far
 import numpy as np
 import islands
@@ -102,6 +103,9 @@ class Town:
         self.trees = [t for t in self.trees if not self.campus.area.has(*t[:2])] + self.campus.trees
         street = [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])]
         parts = HouseParts([b for b in self.buildings if b["id"] not in self.built.replaced], d["wc"]["buildings"], self.T, Cells(union([asphalt, sidewalk])), street, doorstep, self.trees)
+        plates = addresses.Signs([b for b in self.buildings if b["id"] not in self.built.replaced], roads).out
+        for b in self.buildings:
+            b.pop("numbers", None)
         for k, v in self.campus.places.items():
             self.places[k] = self.places.get(k, []) + v
         self.house_parts, patios = parts, Cells(union(parts.slabs).buffer(0.25))
@@ -111,7 +115,7 @@ class Town:
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", street, lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", parts.plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", [w for w in st["wires"] if not self.campus.area.has(*w[:2])] + self.campus.kit.wires, lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
+                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", [w for w in st["wires"] if not self.campus.area.has(*w[:2])] + self.campus.kit.wires, lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
                                    ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.campus.area.has(*q[:2]) and not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2]) and not self.edging.has(*q[:2])] + self.campus.plants, lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)

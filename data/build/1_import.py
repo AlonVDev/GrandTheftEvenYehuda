@@ -1,4 +1,5 @@
 """Step 1: read both old maps. Houses and plots only inside the border; streets, trees and land also around it."""
+import addresses
 import details
 from common import border, read, step_out
 from shapely import prepare
@@ -39,6 +40,7 @@ def main():
     touches = lambda pts: any(inside(*p[:2]) for p in pts) or (min(p[0] for p in pts) < x1 and max(p[0] for p in pts) > x0 and min(p[1] for p in pts) < y1 and max(p[1] for p in pts) > y0)
     st, places, trees = read("data/in/wc/streets.json"), read("data/in/wc/places.json"), read("data/in/wc/trees.json")
     town, items = border(), read("data/in/wc/street_items.json")
+    st["roads"], items["nameSigns"] = addresses.rename(st["roads"], items["nameSigns"])
     first = lambda q: q[0] if isinstance(q[0], list) else q
     prepare(town)
     here = lambda ring: town.contains(Point(mid(ring)))

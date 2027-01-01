@@ -129,6 +129,7 @@ FILES = [
     ("hadassim", "fix", "data/facts/hadassim.json", "area", lambda d: [[f["ring"]] for f in d["floors"] if "ring" in f]),
     ("mall", "fix", "data/facts/mall.json", "area", lambda d: [[f["ring"]] for f in d["floors"]] + [[r] for r in d["cut"]]),
     ("karaso", "fix", "data/facts/karaso.json", "area", lambda d: [[d["ring"], d["pit"]]]),
+    ("addresses", "fix", "data/facts/addresses.json", "dot", lambda d: [q[1:] for rows in d["numbers"].values() for q in rows]),
     ("plants", "fix", "data/facts/plants.json", None, lambda d: d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))),
 ]
 SPOTS = ("kartaview", "amit_walk", "amit_bus")

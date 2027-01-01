@@ -52,7 +52,7 @@ def houses(out):
     for f in facts("houses"):
         b = by.get(f["id"])
         if b is None:  # a part of a building that stands lower than the rest
-            b = {**by[f["of"]], "id": f["id"], "annex": True, "openings": []}
+            b = {**by[f["of"]], "id": f["id"], "annex": True, "openings": [], "numbers": []}
             out.append(b)
         if "ring" in f:
             b["ring"] = f["ring"]
