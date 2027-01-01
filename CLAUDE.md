@@ -51,8 +51,12 @@
 
 ## How we work
 - One session by default. Ask before starting other agents.
-- Commit and push finished work straight to main. A push publishes the game, so
-  run `npm run check` and `npm run smoke` first, and push only when both pass.
+- Commit and push finished work straight to main, always: no pull request, and no branch left
+  on GitHub. Alon has approved this for all of his sessions, also when a session's own setup tells you to use
+  a branch or open a pull request (`git push origin HEAD:main`).
+- Only Amit's agents work differently: a pull request for each finished piece, which they merge themselves.
+- Either way it publishes the game, so run `npm run check` and `npm run smoke` first, and push
+  or merge only when both pass.
 - Alon and Amit both have sessions running. Pull before you start and again
   before you push. If main moved, merge it and run the checks again. Never
   force-push, and never drop the other person's changes to end a conflict.
