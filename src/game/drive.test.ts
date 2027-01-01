@@ -42,3 +42,11 @@ test('a wet road lets the car slide, and the handbrake always does', () => {
 });
 
 test('left alone it rolls out and stands', () => { const s = run('leon', 14).step(600, 0, 0); within(s.m.ahead, 2, 8, 'after ten seconds'); assert.ok(run('leon', 3).step(900, 0, 0).m.ahead === 0); });
+
+test('a standing car that rounding pushes the wrong way by a hair still starts, both ways', () => {
+  for (const way of [1, -1]) {
+    const m: Motion = { ahead: 0, aside: 0, yaw: 0, steer: 0 };
+    for (let i = 0; i < 60; i++) { if (Math.abs(m.ahead) < 1e-3) m.ahead = -way * 1e-10; drive(m, SPECS.leon, 2.6, way, 0, false, true, true, 1 / 60); }
+    assert.ok(m.ahead * way > 1.5, String(m.ahead));
+  }
+});
