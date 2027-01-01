@@ -2,7 +2,6 @@
 // driven, and the nearest of these are drawn in full.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
-import { prepare } from '../render/prepare.ts';
 import { CarModel, grown } from '../render/carmodel.ts';
 import type { Fleet } from '../render/fleet.ts';
 import { Under } from '../render/under.ts';
@@ -184,6 +183,8 @@ export class Garage {
   }
 
   /** Whether a car of this kind can be set down without making anybody wait; asking brings it nearer. */
+  /** All kinds of car there are. */
+  get kinds() { return Object.keys(SPECS) as CarKind[]; }
   primed(kind: CarKind) { return this.kit?.fleet.ready(kind) ?? false; }
   private shape(kind: CarKind) { return grown(this.kit!.fleet.index[kind], SPECS[kind].size); }
 
@@ -237,7 +238,7 @@ export class Garage {
   private fetch(kind: CarKind) {
     if (this.loading.has(kind)) return;
     const kit = this.kit!, made = BOOK.get(kind as BookKind);
-    this.loading.set(kind, kit.load(baseOf(kind)).then(async (g) => { const faces = made && await prepare(g, made, kit.detail), m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size, made, faces); this.models.set(kind, [m]); this.fit(kind, m); this.forget(); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
+    this.loading.set(kind, kit.load(baseOf(kind)).then((g) => { const m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size, made); this.models.set(kind, [m]); this.fit(kind, m); this.forget(); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
   }
 
   /** Models of kinds that nobody has been near for the longest time go, when there are too many. */

@@ -40,7 +40,7 @@ Updated 2027-01-01.
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
   things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.
 - The year goes by the real date, or as picked on the big map: wild grass is green after the rains and straw in summer, meadows bloom in spring, plum, jacaranda and the few
-  trees seen bare in the photos change their crowns, people wear jackets in the cold and some shorts in the heat (src/game/climate.ts; the month averages are estimates, to be checked with the Meteorological Service).
+  trees seen bare in the photos change their crowns, people wear jackets in the cold (src/game/climate.ts; the month averages are estimates, to be checked with the Meteorological Service).
   The weather is the real one of this moment (Open-Meteo), or the climate's, or picked: clouds, rain, thunderstorms, dust days, haze. Rain wets and darkens streets, fills puddles that mirror the street
   (desktop and strong), makes roads slippery, and brings out wipers and umbrellas; then it all dries. Rain and thunder can be heard.
 - People look and behave like people (docs/people.md): skin that light goes into, with pores, oil, freckles and moles; wet eyes with a drawn iris; hair that shines in two bands; cloth with threads,
@@ -66,6 +66,8 @@ Updated 2027-01-01.
 - Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). A corner house takes the
   street of its address. 686 of the council's 4,298 house numbers have no house of ours (data/build/addresses.py counts them): empty
   plots, and houses that may be missing. Two streets share road 665, so only המחתרת is written on it and not יסמין.
+- Graphics: every device is measured at the start and gets what it can draw; on the big map you can pick high, medium or light yourself (src/render/quality.ts).
+  The smoke test drives every kind of car there is.
 - Known gaps: nearly all trees of the map are evergreen kinds, because which ones shed their leaves is not known from the aerial; awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
