@@ -242,11 +242,16 @@ def main():
             q.update(floors=n, top=round(q["base"] + 3.2 * n + 0.1, 2), openings=[o for o in q.get("openings", []) if o[2] + o[4] / 2 < 3.15 * n - 0.15])
         out.append(q)
     out += from_photo(fixes["add"], out)
+    roofs = read("data/facts/roofs.json")["flat"]
     for b in out:
+        if b["roof"] == 0 and str(b["id"]) in roofs:
+            b["roofColor"] = roofs[str(b["id"])]
         if str(b["id"]) in fixes["roof"]:
-            code, color = fixes["roof"][str(b["id"])]
+            code, color, *wings = fixes["roof"][str(b["id"])]
             b.update(roof=code, roofColor=color or b.get("roofColor"))
             b.pop("wings", None), b.pop("pits", None)
+            if wings:
+                b["wings"] = wings[0]
     stay = {int(k) for k in (*fixes["move"], *fixes["replace"], *fixes["outline"], *fixes["add"])}
     asphalt, cuts = house_wins(out, stay, tar, d["wc"]["roads"])
     tar = Cells(asphalt)

@@ -1,6 +1,7 @@
 // Loads pictures and models once and keeps count, so the start screen can show real progress.
 import * as THREE from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { fetchPacked } from '../world/packed.ts';
 import type { Quality } from './quality.ts';
 
 const TEXTURES = ['asphalt_c', 'asphalt_n', 'plaster', 'stone', 'wear', 'roof_c', 'roof_n', 'shutter_c', 'wood_c', 'brick', 'lawn_c', 'lawn_n', 'dry_c', 'soil_c', 'sand_c', 'bark_c', 'bark_n', 'leaves', 'leaves_n', 'rooms'] as const;
@@ -43,9 +44,10 @@ export class Assets {
     return t;
   }
 
-  model(path: string): Promise<GLTF> { return this.track(this.gltf.loadAsync(this.base + path)); }
+  model(path: string): Promise<GLTF> { return this.track(this.late(path)); }
   /** Files that may arrive while the game runs already; they don't count for the start screen. */
-  late(path: string): Promise<GLTF> { return this.gltf.loadAsync(this.base + path); }
+  async late(path: string): Promise<GLTF> { return this.gltf.parseAsync(await this.file(path), ''); }
+  file(path: string): Promise<ArrayBuffer> { return fetchPacked(this.base + path, import.meta.env.PROD); }
   async latePicture(name: string) {
     const t = await new THREE.TextureLoader().loadAsync(`${this.base}tex/${name}${this.q.suffix}.webp`);
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.q.anisotropy;

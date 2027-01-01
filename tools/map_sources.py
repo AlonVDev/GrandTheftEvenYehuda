@@ -132,7 +132,7 @@ FILES = [
     ("plants", "fix", "data/facts/plants.json", None, lambda d: d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))),
 ]
 SPOTS = ("kartaview", "amit_walk", "amit_bus")
-NOT_LISTED = {"data/in/wc/photo_spots.json", "data/facts/shoprooms.json"}  # shown under the images; made from the finished map, not a source of it
+NOT_LISTED = {"data/in/wc/photo_spots.json", "data/facts/shoprooms.json", "data/facts/roofs.json"}  # shown under the images; made from the map and its photos, not a source of shapes
 
 
 def sources():

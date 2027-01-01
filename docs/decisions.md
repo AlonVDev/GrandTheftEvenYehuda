@@ -103,6 +103,8 @@ One line each. Replace a line when it changes; git keeps the history.
   call per material, src/render/batch.ts (session, 2026-12-28).
 - Playgrounds, courts and other places White City models piece by piece are one list of floors, boxes and loose
   shapes per tile (data/build/built.py); their equipment loads after Play (session, 2026-12-28).
+- A roof has the colour the aerial shows: flat ones from data/facts/roofs.json, tiled ones from White City's measured colours. The tile picture gives only the pattern; before, it
+  turned every roof red, also beige and slate ones (session, 2027-01-01). Slopes of roofs traced by hand are estimates.
 - Patios, carports, pergolas, roof rooms, solar panels and house numbers move with their house (data/build/houseparts.py);
   what has no room there is left out. School gates step back until they are off the road (session, 2026-12-28).
 - A school or library named after a person carries its name without the person (session, 2026-12-28).
@@ -130,6 +132,9 @@ One line each. Replace a line when it changes; git keeps the history.
 - 144 more cars stand for real ones of Israel's streets (src/game/carbook.ts). None has files of its own: when it is needed one of our detailed cars is bent to its length, width,
   height, wheelbase and tyres (src/render/remake.ts) and gets new faces and rims (src/render/face.ts). Sizes are from memory, lamps, grilles and how often they stand somewhere are guesses,
   makers' badges are left out. 30 detailed kinds stay in memory, 10 on phones (Amit, 2026-12-31).
+- Models travel packed: `vite build` writes a `.z` beside every .glb and fleet file (byte planes, differences, deflate), which src/world/packed.ts undoes bit by bit, about half the download with
+  nothing lost; a browser that can't gets the plain file (session, 2027-01-01). The lamps of a car are told apart by CHANNEL (src/render/carlook.ts), numbered as in White City's files. Nobody
+  presses a key for the indicators: whoever turns the wheel well at a junction's speed shows them (src/game/signal.ts).
 - Every car gets pressed number plates without a number, rubber round its panes and real door mirrors when it is loaded (src/render/cardepth.ts), so no car file grows. The mirrors of the car
   you sit in or stand beside show the street behind, drawn small every second frame (src/render/rearview.ts). Metal, plastic and paint have a fine relief in the shader (Amit, 2027-01-01).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.

@@ -6,7 +6,7 @@ import { lit } from './lit.ts';
 /** How bright the day lights are: low enough that the glass still shows. */
 export const DAY = 0.3;
 /** What a lamp's point belongs to: day light, bowl round the bulb, tail, brake, reverse. The numbers are in the files, 4 is ours. */
-export const CHANNEL = { day: 3, bowl: 4, tail: 5, brake: 6, reverse: 7 };
+export const CHANNEL = { low: 1, high: 2, day: 3, left: 4, tail: 5, brake: 6, reverse: 7, right: 8, fog: 9, bowl: 10, turn: 11 };
 
 const HEAD = 'attribute vec3 surf; varying vec3 vSurf; varying vec3 vOwn;\n';
 type Edit = (fragment: string) => string;
@@ -103,14 +103,16 @@ const TYRE: Edit = (f) => f.replace('void main() {', 'float bit(vec2 p) { return
     diffuseColor.rgb *= 1. - tread * (1. - b * t) * .75; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .078, .068), tread * b * .3 + side * smoothstep(.8, 1., r) * .2);
     vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); h *= .0035 * near; vec3 R1 = cross(py, normal), R2 = cross(normal, px); float d = dot(px, R1); if (abs(d) > 1e-9) normal = normalize(abs(d) * normal - (R1 * dFdx(h) + R2 * dFdy(h)) * sign(d)); }`);
 
-const LAMP: Edit = (f) => f.replace('void main() {', RELIEF + 'uniform vec4 uGlow; uniform vec4 uOut; varying float vKind;\nvoid main() {')
+const LAMP: Edit = (f) => f.replace('void main() {', RELIEF + 'uniform vec4 uGlow; uniform vec4 uOut; uniform vec3 uTurn; varying float vKind;\nvoid main() {')
   // Ribs in the glass of a tail lamp, facets in a bowl.
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { float k = floor(vKind + .5), many = k == ${CHANNEL.bowl}. ? 330. : 520.; normal = raise(normal, k == ${CHANNEL.day}. ? 0. : sin(vOwn.x * many) * sin(vOwn.y * many) * .00045 * seen(many * .32)); }`)
   .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { float c = floor(vKind + .5), whole = 1. - (vOwn.z > 0. ? (vOwn.x > 0. ? uOut.x : uOut.y) : (vOwn.x > 0. ? uOut.z : uOut.w));
-    float on = c == ${CHANNEL.day}. ? uGlow.x : c == ${CHANNEL.tail}. ? uGlow.y : c == ${CHANNEL.brake}. ? uGlow.z : c == ${CHANNEL.reverse}. ? uGlow.w : 0.;
+    float on = c == ${CHANNEL.day}. || c == ${CHANNEL.low}. ? uGlow.x : c == ${CHANNEL.tail}. ? uGlow.y : c == ${CHANNEL.brake}. ? uGlow.z : c == ${CHANNEL.reverse}. ? uGlow.w : 0.;
     totalEmissiveRadiance += diffuseColor.rgb * on * 2.2 * whole;
+    // Indicators: lamps of their own, or else the amber ones at the back and the outer end of those in front (then uTurn.z is half the width of the car).
+    float end = (c == ${CHANNEL.left}. ? uTurn.x : c == ${CHANNEL.right}. ? uTurn.y : (c == ${CHANNEL.turn}. ? 1. : uTurn.z > 0. && vOwn.z > 0. ? smoothstep(.76, .8, abs(vOwn.x) / uTurn.z) : 0.) * (vOwn.x > 0. ? uTurn.x : uTurn.y)) * whole; if (c > 0.) { totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.9, .62, .02), end); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .35, .02), end); }
     // The bowl throws the bulb back where it faces you.
     if (c == ${CHANNEL.bowl}.) totalEmissiveRadiance += vec3(1., .97, .9) * uGlow.x * 5. * whole * pow(max(dot(normal, normalize(vViewPosition)), 0.), 30.); }`);
 
@@ -132,6 +134,8 @@ export class Surfaces {
   /** Day, tail, brake, reverse; and which lamps are out: front left, front right, rear left, rear right. */
   readonly glow: Glow = { value: new THREE.Vector4(DAY, 0.25, 0, 0) };
   readonly out: Glow = { value: new THREE.Vector4() };
+  /** Indicators: left, right; and half the width of a car without lamps of their own for it, else 0. */
+  readonly turn = { value: new THREE.Vector3(0, 0, 0.9) };
   private readonly flake = { value: 1 };
   /** Everything that mirrors the street. */
   private readonly shiny: THREE.MeshStandardMaterial[];
@@ -143,7 +147,7 @@ export class Surfaces {
     this.glass.userData.crazes = true;
     this.rear = new THREE.MeshStandardMaterial({ color: 0xdde4e6, roughness: 0, metalness: 1, envMap, emissive: 0xffffff, emissiveMap: NOTHING });
     this.lens = shade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.03, transparent: true, envMap, envMapIntensity: 1.6, depthWrite: false }), false, MIRRORS);
-    const lamps = this.lamps = shade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap }), true, LAMP, { uGlow: this.glow, uOut: this.out }), tyre = this.tyre = shade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }), false, TYRE);
+    const lamps = this.lamps = shade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMap }), true, LAMP, { uGlow: this.glow, uOut: this.out, uTurn: this.turn }), tyre = this.tyre = shade(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84 }), false, TYRE);
     // Two more things that these shaders have to hear about a point.
     for (const [m, say] of [[lamps, 'varying float vKind;\nattribute float kind;|vKind = kind;'], [tyre, 'varying vec3 vSide;|vSide = normal;']] as const) {
       const first = m.onBeforeCompile, [head, line] = say.split('|');

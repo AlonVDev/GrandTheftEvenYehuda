@@ -50,6 +50,8 @@ Tests: `.venv/bin/pytest tools`.
   writes data/fixes/crossings.json. New finds that nobody looked at are not used.
 - Roofs: "tiled" is right in about two of three. Good ones go by hand under "roof" in data/fixes/buildings.json.
   "grey" is nearly always a roof of grey tiles, so our map is right.
+- `colours` (20 seconds) reads the colour of every flat roof into data/facts/roofs.json, which data/build/2_layout.py uses unless data/fixes/buildings.json names one.
+  Compared by eye with 64 roofs it was nearer the photo than the old colours.
 - Trees on bare ground (`photo_check.py look bare --part trees`): about 9 of 10 right; data/fixes/trees.json.
 - Tried and dropped: floors from the length of the shadows. They follow the known heights far too loosely.
 

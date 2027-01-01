@@ -2,6 +2,7 @@
 """Reads roofs and pedestrian crossings from GovMap's aerial photo and compares them with the finished map. No network.
 
   .venv/bin/python tools/photo_read.py run                          all saved photos, about 5 minutes
+  .venv/bin/python tools/photo_read.py colours                      the colour of every flat roof, to data/facts/roofs.json
   .venv/bin/python tools/photo_read.py look <what> [--start 0]      a sheet of pictures in out/photo_read/
   .venv/bin/python tools/photo_read.py apply                        crossings confirmed by eye go to data/fixes/crossings.json
 
@@ -25,6 +26,7 @@ from shapely.ops import unary_union
 import photo_check as pc
 
 OUT, FIXES = pc.ROOT / "out" / "photo_read", pc.ROOT / "data" / "fixes" / "crossings.json"
+COLOURS = pc.ROOT / "data" / "facts" / "roofs.json"
 WARM, COLD = 0.20, 0.14  # red over blue: from here on tiles, and up to here concrete
 DARK, SMOOTH = 95, 0.15  # dark roofs without the clutter of a flat one are slate-coloured tiles
 STRONG, SHARE = 0.12, 0.36  # white stripes against the asphalt's brightness, and their share of all contrast there
@@ -67,6 +69,56 @@ def roofs(town):
         yield {"id": b["id"], "at": [round(p.x, 1), round(p.y, 1)], "ring": b["ring"], "ours": ours, "seen": seen, "verdict": "unclear" if seen is None else "roof-ok" if seen == ours else "tiled" if seen == "tiled" else "grey"}
 
 
+def shown(photo, ring, inset=0.8):
+    """The colour of a roof as the photo has it, 0..255, without shade, tanks and trees; None where too little of it is seen."""
+    p = Polygon(ring).buffer(-inset)
+    if p.area < 12:
+        return None
+    x0, y0, x1, y1 = p.bounds
+    a, c = photo.px([[x0, y1], [x1, y0]]).astype(int)
+    im = Image.new("L", tuple(c - a + 1))
+    for g in getattr(p, "geoms", [p]):
+        ImageDraw.Draw(im).polygon([tuple(q - a) for q in photo.px(list(g.exterior.coords))], fill=1)
+    rgb = photo.rgb[a[1]:c[1] + 1, a[0]:c[0] + 1].astype(float)
+    m = np.array(im, bool) & ~pc.greens(rgb).astype(bool)
+    if m.sum() < 0.6 * np.array(im, bool).sum():
+        return None
+    light = rgb.mean(-1)
+    # Most of the roof is one surface: what is near the middle brightness of its sunny part.
+    sunny = m & (light > 0.6 * np.percentile(light[m], 75))
+    near = sunny & (abs(light - np.median(light[sunny])) < 28)
+    return np.median(rgb[near], axis=0) if near.sum() > 40 else None
+
+
+def linear(c):
+    c = np.asarray(c, float) / 255
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def colours():
+    """Flat roofs get their own colour. How bright the photo is comes from the tiled roofs, whose colours White City measured."""
+    town, both, flat, hidden_ = pc.load(), [], {}, 0
+    for b in town["buildings"]:
+        if b["kind"] in ("greenhouse", "sports") or not pc.PHOTO.has(b["ring"]):
+            continue
+        c = shown(pc.PHOTO, b["ring"])
+        if c is None:
+            hidden_ += b["roof"] == 0
+        elif b["roof"] == 0:
+            flat[b["id"]] = (c, b)
+        elif b.get("roofColor"):
+            both.append(linear(c) / np.maximum(linear([int(b["roofColor"][i:i + 2], 16) for i in (1, 3, 5)]), 1e-3))
+    # One number for all three channels: the photo's own tint is part of its light, which is nearly white.
+    gain, out, red = float(np.median(np.array(both))), {}, 0
+    for n, (c, b) in flat.items():
+        red += roof(pc.PHOTO, b["ring"]) == "tiled"  # perhaps not a flat roof at all: `look tiled` shows them
+        v = np.clip(linear(c) / gain, 0.01, 0.8)
+        s = np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
+        out[str(n)] = "#" + "".join(f"{round(x * 255):02x}" for x in s)
+    COLOURS.write_text(json.dumps({"note": "Colours of flat roofs (building id -> colour), read from GovMap's aerial photo by tools/photo_read.py colours. data/fixes/buildings.json wins over them.", "flat": dict(sorted(out.items(), key=lambda q: int(q[0])))}, indent=0) + "\n")
+    print(f"PASS colours: {len(out)} flat roofs, {red} of them look tiled, {hidden_} hidden by trees or shade or too small; the photo is {gain:.2f} times as bright as the {len(both)} tiled roofs")
+
+
 def stripes(rgb, scale):
     """How strongly white stripes a metre apart fill the place round every pixel: their strength against the brightness there,
     their share of all the contrast there, and the direction they follow one another in."""
@@ -96,7 +148,7 @@ def stripes(rgb, scale):
 
 def painted(town):
     """Every zebra crossing in the photo: [x, y, direction the stripes follow one another in, length, strength]."""
-    street = unary_union([Polygon(q[0], q[1:]) for q in town["asphalt"]]).buffer(1.0)
+    street = unary_union([Polygon(q[0], q[1:]).buffer(0) for q in town["asphalt"]]).buffer(1.0)
     photo, n, edge = pc.PHOTO, 1000, 60
     out = []
     for y in range(0, photo.rgb.shape[0], n):
@@ -191,7 +243,7 @@ def run():
 
 
 def look(what, start, count, columns=6, size=300):
-    rows = [r for name in ("roofs", "crossings") for r in json.loads((OUT / f"{name}.json").read_text()) if r["verdict"] == what][start:start + count]
+    rows = [r for name in ("roofs", "crossings") if (OUT / f"{name}.json").exists() for r in json.loads((OUT / f"{name}.json").read_text()) if r["verdict"] == what][start:start + count]
     if not rows:
         sys.exit(f"FAIL nothing called {what} from {start} on: run first")
     sheet, photo = Image.new("RGB", (columns * size, -(-len(rows) // columns) * size)), pc.PHOTO
@@ -217,10 +269,10 @@ def look(what, start, count, columns=6, size=300):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("job", choices=["run", "look", "apply"])
+    ap.add_argument("job", choices=["run", "colours", "look", "apply"])
     ap.add_argument("what", nargs="?")
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--count", type=int, default=36)
     a = ap.parse_args()
     pc.PHOTO = pc.Photo(pc.TILES)
-    look(a.what, a.start, a.count) if a.job == "look" else run() if a.job == "run" else apply()
+    look(a.what, a.start, a.count) if a.job == "look" else {"run": run, "colours": colours, "apply": apply}[a.job]()

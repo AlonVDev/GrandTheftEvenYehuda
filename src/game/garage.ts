@@ -31,6 +31,7 @@ class Light implements CarLook {
   place(at: THREE.Vector3, turn: THREE.Quaternion) { this.fleet.place(this.id, at, turn, this.size); }
   setWheel() {}
   setLamps() {}
+  setTurn() {}
 }
 
 export class Garage {
