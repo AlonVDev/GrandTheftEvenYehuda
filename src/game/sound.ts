@@ -18,6 +18,9 @@ export class Sounds {
     this.rain = c.createGain(); this.rain.gain.value = 0; s.connect(high).connect(low).connect(this.rain).connect(c.destination); s.start();
   }
 
+  /** Silence, as chosen or while the game stands still. */
+  quiet(on: boolean) { void (on ? this.ctx?.suspend() : this.ctx?.resume()); }
+
   /** Every frame: how hard it rains, and whether there is a roof overhead. */
   update(rain: number, covered: boolean) {
     if (!this.ctx || !this.rain || !this.dull) return;
