@@ -2,8 +2,11 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { type FaceFacts, type Living, dress } from '../render/people.ts';
+import type { Outfit } from '../render/clothes.ts';
 import { gripping, type Hold } from '../render/grip.ts';
 import { WALK } from './config.ts';
+import { Alive } from './alive.ts';
 import { BONES } from './moves.ts';
 
 const CLIPS = ['idle', 'walk', 'run'] as const;
@@ -38,33 +41,49 @@ export class Figure {
   private readonly was: THREE.Quaternion[];
   private readonly clip: THREE.Quaternion[];
 
-  /** `own`: this is the only one made from the file, so it needs no copy. */
-  constructor(gltf: GLTF, far: boolean, own = false, shadow = true) {
+  /** The shapes from close to far; a file for phones has no close one. */
+  private readonly levels: THREE.Object3D[];
+  private shown = -1;
+  readonly living: Living;
+  readonly life: Alive;
+
+  /** `own`: this is the only one made from the file, so it needs no copy. `who` counts the people, `copy` how often the file was used before. */
+  constructor(gltf: GLTF, outfit: Outfit, own = false, shadow = true, who = 0, copy = 0) {
     this.model = own ? gltf.scene : clone(gltf.scene);
-    const two = this.model.getObjectByName('person') !== undefined;
+    this.living = dress(this.model, gltf.userData as unknown as FaceFacts, who, copy, outfit);
+    this.levels = ['person', 'person_mid', 'person_far'].flatMap((n) => this.model.getObjectByName(n) ?? []);
     this.model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (two && (o.name === 'person' || o.name === 'person_far')) o.visible = (o.name === 'person_far') === far;
       if (!m.isMesh) return;
       m.castShadow = shadow && (own || !/opacity|hair/.test((m.material as THREE.Material).name)); m.receiveShadow = true; m.frustumCulled = !own;
       // Room for every pose, so that nobody off the screen is drawn.
       if (!own) (m as THREE.SkinnedMesh).boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.7);
-      if ((m as THREE.SkinnedMesh).isSkinnedMesh && o.visible && handed(m as THREE.SkinnedMesh)) this.bodies.push({ mesh: m as THREE.SkinnedMesh });
-      const mat = m.material as THREE.MeshStandardMaterial;
-      if (/hair|opacity/.test(mat.name)) { mat.alphaTest = 0.4; mat.transparent = false; mat.depthWrite = true; mat.side = THREE.DoubleSide; }
+      if ((m as THREE.SkinnedMesh).isSkinnedMesh && handed(m as THREE.SkinnedMesh)) this.bodies.push({ mesh: m as THREE.SkinnedMesh });
     });
     this.bones = BONES.map((n) => this.model.getObjectByName(n)!);
     this.hips = this.bones[0].position.y;
     this.was = this.bones.map((b) => b.quaternion.clone()); this.clip = this.bones.map((b) => b.quaternion.clone());
     this.mixer = new THREE.AnimationMixer(this.model);
     this.clips = CLIPS.map((c, i) => { const a = this.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, c)!); a.play(); a.setEffectiveWeight(i ? 0 : 1); a.time = Math.random(); return a; });
+    this.life = new Alive(this.living, this.bones[2], this.bones[3], ['eL', 'eR'].map((n) => this.model.getObjectByName(n)!), who); this.level(0);
   }
+
+  /** How finely somebody is drawn: 0 close, 1 from ten metres on, 2 from twenty-five on. */
+  level(k: number) {
+    k = this.levels.length - 3 + k; k = Math.max(0, Math.min(this.levels.length - 1, k));
+    if (this.life) this.life.far = this.levels.length > 1 && k === this.levels.length - 1;
+    if (k === this.shown) return;
+    const on = this.fists; if (on) this.hold(false);
+    this.levels.forEach((l, i) => { l.visible = i === k; }); this.shown = k; if (on) this.hold(true);
+  }
+  /** By the distance to whoever looks, with a step back so that nobody flickers between two shapes; `close`: metres for the finest one, 0 for none. */
+  seen(d: number, close: number) { const was = this.shown - (this.levels.length - 3), back = 1.15; this.level(d < close * (was === 0 ? back : 1) ? 0 : d < 24 * (was <= 1 ? back : 1) ? 1 : 2); }
 
   /** Fists for a wheel, or open hands again. */
   hold(on: boolean) {
     if (on === this.fists) return;
     this.fists = on;
-    for (const b of this.bodies) { b.open ??= b.mesh.geometry; const g = on ? gripping(b.mesh) : null; if (g) this.holds = g.holds; b.mesh.geometry = g ? g.geometry : b.open; }
+    for (const b of this.bodies) { if (on && !b.mesh.parent?.visible) continue; if (!on && !b.open) continue; b.open ??= b.mesh.geometry; const g = on ? gripping(b.mesh) : null; if (g) this.holds = g.holds; b.mesh.geometry = g ? g.geometry : b.open; }
   }
 
   /** Where the pose has the head, in the body's own frame: left, up, forward. The model must stand in its place. */
@@ -72,22 +91,22 @@ export class Figure {
 
   /** Stand, walk or run on, by speed in metres per second; `back`: with steps backwards. */
   walk(dt: number, s: number, back = false) {
-    this.hold(false);
+    this.hold(false); this.life.rest();
     const walk = Math.min(1, s / 0.9), run = THREE.MathUtils.smoothstep(s, WALK.walk * 1.15, WALK.run * 0.8), k = Math.min(1, dt * 8);
     this.fade(0, 1 - walk, k); this.fade(1, walk * (1 - run), k); this.fade(2, walk * run, k);
     this.clips[1].setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK.walk, 0.5, 1.5) * (back ? -1 : 1));
     this.clips[2].setEffectiveTimeScale(THREE.MathUtils.clamp(s / WALK.run, 0.6, 1.2) * (back ? -1 : 1));
-    if (this.calm <= 0) { this.mixer.update(dt); return; }
+    if (this.calm <= 0) { this.mixer.update(dt); this.life.move(dt, s); return; }
     // The clips only write what changed since their last frame, so the bones first go back to where they left them.
     this.bones.forEach((b, i) => b.quaternion.copy(this.clip[i]));
     this.mixer.update(dt); this.calm -= dt;
     const left = THREE.MathUtils.smoothstep(this.calm, 0, CALM);
-    this.bones.forEach((b, i) => { this.clip[i].copy(b.quaternion); b.quaternion.slerp(this.was[i], left); });
+    this.bones.forEach((b, i) => { this.clip[i].copy(b.quaternion); b.quaternion.slerp(this.was[i], left); }); this.life.move(dt, s);
   }
 
   /** A pose is over: upright on the feet, facing `heading`, and from there softly back to the clips. */
   stand(heading: number) {
-    this.model.rotation.set(0, heading, 0);
+    this.model.rotation.set(0, heading, 0); this.life.rest();
     this.bones.forEach((b, i) => this.was[i].copy(b.quaternion));
     this.clips.forEach((a, i) => { a.stop(); a.play(); a.setEffectiveWeight(i ? 0 : 1); });
     this.still(); this.bones.forEach((b, i) => this.clip[i].copy(b.quaternion)); this.calm = CALM;

@@ -10,6 +10,7 @@
     "test": "node --test 'src/**/*.test.ts'",
     "smoke": "node tools/smoke.mjs",
     "shot": "node tools/shot.mjs",
+    "people": "node tools/people.mjs",
     "perf": "node tools/perf.mjs",
     "map": "python3 data/build/run.py && python3 tools/export/shoprooms.py && python3 tools/map_page.py town && node tools/schema.mjs"
   },

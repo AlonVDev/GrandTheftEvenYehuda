@@ -7,12 +7,12 @@ import type { World } from '../world/query.ts';
 import type { RoadGraph } from '../world/roadgraph.ts';
 import type { Car } from './car.ts';
 import { CROWD } from './config.ts';
-import { Umbrellas, clothe } from '../render/clothes.ts';
+import { Umbrellas, outfitOf } from '../render/clothes.ts';
 import { Figure } from './figure.ts';
 import { lie } from './moves.ts';
 import { lane } from './traffic.ts';
 
-interface Walker { who: Figure; /** Has an umbrella; the others run for shelter. */ brolly: boolean; way: XY[]; next: number; x: number; y: number; z: number; h: number; pace: number; speed: number; mode: 'walk' | 'run' | 'down'; t: number; fromX: number; fromZ: number; vx: number; vz: number }
+interface Walker { who: Figure; /** Metres to the player. */ seen: number; /** Has an umbrella; the others run for shelter. */ brolly: boolean; way: XY[]; next: number; x: number; y: number; z: number; h: number; pace: number; speed: number; mode: 'walk' | 'run' | 'down'; t: number; fromX: number; fromZ: number; vx: number; vz: number }
 const DOWN = 3.2, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Crowd {
@@ -21,27 +21,37 @@ export class Crowd {
   readonly places: number[] = [0, 0];
   private readonly ways: XY[][] = [];
   private readonly files: GLTF[] = [];
+  private readonly used = new Map<GLTF, number>();
   private readonly spare: Figure[] = [];
   /** How hard it rains, 0 to 1. */
   rain = 0;
   private umbrellas: Umbrellas | null = null;
   private readonly hand = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
   private made = 0;
   private tick = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly world: World, private readonly most: number, private readonly shadows: boolean, private readonly there: (x: number, y: number) => boolean, private readonly blocked: (x: number, y: number, z: number, dx: number, dz: number, far: number) => boolean) {}
+  /** Metres up to which somebody is drawn in the finest shape. */
+  private readonly close: number;
+  /** °C in the street. */
+  warm = 22;
+
+  constructor(private readonly scene: THREE.Scene, private readonly world: World, private readonly most: number, private readonly shadows: boolean, private readonly there: (x: number, y: number) => boolean, private readonly blocked: (x: number, y: number, z: number, dx: number, dz: number, far: number) => boolean) { this.close = shadows ? 11 : 0; }
 
   open(graph: RoadGraph, files: GLTF[]) {
-    this.files.push(...files); files.forEach((f, i) => clothe(f.scene, i)); this.umbrellas = new Umbrellas(this.scene, this.most);
+    this.files.push(...files); this.umbrellas = new Umbrellas(this.scene, this.most);
     for (const e of graph.edges) if (e.drive && !e.ring && e.len > 25 && e.kind !== 'service' && !e.kind.startsWith('trunk')) for (const side of [1, -1]) this.ways.push(lane(e.pts, side < 0, e.w / 2 + 1.1));
   }
+
+  /** More people, who arrive while the others walk already. */
+  add(file: GLTF) { this.files.push(file); }
 
   /** A body from the pool. */
   hire(): Figure | null {
     const old = this.spare.pop();
-    if (old) { old.model.visible = true; return old; }
+    if (old) { old.model.visible = true; old.level(1); Object.assign(old.life, { mood: 'calm', target: null, dry: 0 }); return old; }
     if (!this.files.length || this.made > this.most + 8) return null;
-    const f = new Figure(this.files[this.made++ % this.files.length], true, false, this.shadows);
+    const n = this.made++, file = this.files.reduce((a, b) => ((this.used.get(b) ?? 0) < (this.used.get(a) ?? 0) ? b : a)), copy = this.used.get(file) ?? 0, f = new Figure(file, outfitOf(n), false, this.shadows, n + 1, copy); this.used.set(file, copy + 1); f.level(1);
     this.scene.add(f.model);
     return f;
   }
@@ -49,16 +59,16 @@ export class Crowd {
 
   /** Somebody was thrown out of a car: lies there, gets up and runs away. */
   fallen(who: Figure, at: THREE.Vector3, heading: number, from: THREE.Vector3) {
-    this.walkers.push({ who, brolly: false, way: [], next: 0, x: at.x, y: at.y, z: at.z, h: heading, pace: 1.3, speed: 0, mode: 'down', t: 0, fromX: from.x, fromZ: from.z, vx: Math.sin(heading) * 2, vz: Math.cos(heading) * 2 });
+    this.walkers.push({ who, seen: 99, brolly: false, way: [], next: 0, x: at.x, y: at.y, z: at.z, h: heading, pace: 1.3, speed: 0, mode: 'down', t: 0, fromX: from.x, fromZ: from.z, vx: Math.sin(heading) * 2, vz: Math.cos(heading) * 2 });
   }
 
   update(dt: number, at: THREE.Vector3, look: THREE.Vector3, cars: readonly Car[]) {
     this.umbrellas?.begin();
-    this.places.length = 2; this.places[0] = at.x; this.places[1] = at.z;
+    this.places.length = 2; this.places[0] = at.x; this.places[1] = at.z; this.eye.set(at.x, at.y + 1.6, at.z);
     for (let i = this.walkers.length - 1; i >= 0; i--) {
       const w = this.walkers[i], d = Math.hypot(w.x - at.x, w.z - at.z);
       if (d > CROWD.far + 12 || !this.there(w.x, -w.z)) { this.dismiss(w.who); this.walkers.splice(i, 1); continue; }
-      this.live(w, dt, cars); this.places.push(w.x, w.z);
+      w.seen = d; w.who.seen(d, this.close); this.live(w, dt, cars); this.places.push(w.x, w.z);
     }
     this.umbrellas?.end();
     // In the rain half of them stay at home.
@@ -69,13 +79,16 @@ export class Crowd {
       const y = this.world.ground(x, 200, z, 300);
       if (y === null || Math.abs(y - (this.world.ground(way[i + 1][0], 200, way[i + 1][1], 300) ?? 0)) > 0.8 || this.blocked(x, y + 0.9, z, 1, 0, 0.6) || this.blocked(x, y + 0.9, z, -1, 0, 0.6)) continue;
       const who = this.hire();
-      if (who) this.walkers.push({ who, brolly: Math.random() < 0.6, way, next: i + 1, x, y, z, h: Math.atan2(way[i + 1][0] - x, way[i + 1][1] - z), pace: 1.15 + Math.random() * 0.45, speed: 1.2, mode: 'walk', t: Math.random() * 3, fromX: 0, fromZ: 0, vx: 0, vz: 0 });
+      if (who) this.walkers.push({ who, seen: 99, brolly: Math.random() < 0.6, way, next: i + 1, x, y, z, h: Math.atan2(way[i + 1][0] - x, way[i + 1][1] - z), pace: 1.15 + Math.random() * 0.45, speed: 1.2, mode: 'walk', t: Math.random() * 3, fromX: 0, fromZ: 0, vx: 0, vz: 0 });
       return;
     }
   }
 
   private live(w: Walker, dt: number, cars: readonly Car[]) {
-    const m = w.who.model; w.t += dt;
+    const m = w.who.model, life = w.who.life; w.t += dt;
+    // Who comes near is looked at; fear and pain show in the face.
+    life.target = w.mode === 'walk' && w.seen < 7 && w.t % 9 < 4.5 ? this.eye : null; life.mood = w.mode === 'down' ? 'hurt' : w.mode === 'run' ? 'scared' : w.seen < 4 && w.brolly ? 'glad' : 'calm';
+    life.sweat = THREE.MathUtils.smoothstep(this.warm, 27, 36) * 0.8; life.dry = this.rain > 0.12 && w.brolly ? 1 : 0;
     if (w.mode !== 'down') for (const c of cars) {
       const v = c.velocity, fast = Math.hypot(v.x, v.z), dx = w.x - c.position.x, dz = w.z - c.position.z;
       if (fast < 2 || Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
@@ -86,7 +99,7 @@ export class Crowd {
     if (w.mode === 'down') {
       const slow = Math.exp(-dt * 3.5); this.step(w, w.vx * dt, w.vz * dt); w.vx *= slow; w.vz *= slow;
       const up = THREE.MathUtils.smoothstep(w.t, DOWN - 0.9, DOWN), flat = THREE.MathUtils.smoothstep(w.t, 0, 0.35) * (1 - up);
-      w.who.still(); lie(w.who.bones, up); m.position.set(w.x, w.y + 0.14 * flat, w.z); m.rotation.set((-Math.PI / 2) * flat, w.h, 0, 'YXZ');
+      life.sit(dt); w.who.still(); lie(w.who.bones, up); m.position.set(w.x, w.y + 0.14 * flat, w.z); m.rotation.set((-Math.PI / 2) * flat, w.h, 0, 'YXZ');
       if (w.t > DOWN) { w.mode = 'run'; w.t = 0; m.rotation.order = 'XYZ'; w.who.stand(w.h); }
       return;
     }

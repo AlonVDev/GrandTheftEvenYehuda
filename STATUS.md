@@ -43,6 +43,9 @@ Updated 2027-01-01.
   trees seen bare in the photos change their crowns, people wear jackets in the cold and some shorts in the heat (src/game/climate.ts; the month averages are estimates, to be checked with the Meteorological Service).
   The weather is the real one of this moment (Open-Meteo), or the climate's, or picked: clouds, rain, thunderstorms, dust days, haze. Rain wets and darkens streets, fills puddles that mirror the street
   (desktop and strong), makes roads slippery, and brings out wipers and umbrellas; then it all dries. Rain and thunder can be heard.
+- People look and behave like people (docs/people.md): skin that light goes into, with pores, oil, freckles and moles; wet eyes with a drawn iris; hair that shines in two bands; cloth with threads,
+  folds and seams. They breathe, blink, look at you, shift their weight, sweat in the heat, get wet in the rain, smile and talk in shops and look frightened or hurt. Computers have 18 different
+  ones in three levels of detail, strong phones 8 and light phones 4 in two; the same person a second time wears other colours. Not on light phones: pores, threads, the second shine.
 - Cars drive, brake and slide with real weights, power and grip (src/game/carspecs.ts, from memory).
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.

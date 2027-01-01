@@ -1,7 +1,6 @@
 // What people wear when it is cold or hot: a jacket over shirt and arms, or trousers that end above the knee. Worked out in the shader of the
 // clothes they already have, from the bones that move them: no other model and no other draw call. All of them are made-up people.
 import * as THREE from 'three';
-import { lit } from './lit.ts';
 
 /** °C in the street, the same for everybody. */
 const air = { value: 22 };
@@ -19,34 +18,27 @@ const OUTFITS: Outfit[] = [
 export const MINE: Outfit = { jacket: '#2b3a4d', quilted: true, cold: 16, shorts: 999, skin: '#b07c5c' };
 
 // Places in the skeleton, the same in every file of tools/export: spine 1, chest 2, upper arms 4 and 7, lower arms 5 and 8, shins 11 and 14.
-const WEIGHTS = /* glsl */ `varying vec3 vWorn; varying vec3 vCut; uniform float uAir; uniform vec2 uWhen;
+export const JACKET_POINT_HEAD = /* glsl */ `varying vec3 vWorn; uniform float uAir; uniform vec2 uWhen;
 vec2 worn(vec4 j, vec4 w){ vec2 s = vec2(0.); for(int i = 0; i < 4; i++){ int b = int(j[i]+.5); if(b == 1 || b == 2 || b == 4 || b == 5 || b == 7 || b == 8) s.x += w[i]; if(b == 11 || b == 14) s.y += w[i]; } return s; }`;
-
-/** Teach the materials of one person's file to wear it. `who` counts the people, so that they differ. */
-export function clothe(model: THREE.Object3D, who: number, outfit = OUTFITS[who % OUTFITS.length]) {
-  const done = new Set<THREE.Material>(), when = { value: new THREE.Vector2(outfit.cold, outfit.shorts) }, jacket = { value: new THREE.Color(outfit.jacket) }, skin = { value: new THREE.Color(outfit.skin) }, quilt = { value: outfit.quilted ? 1 : 0 };
-  model.traverse((o) => {
-    const mat = (o as THREE.SkinnedMesh).material as THREE.Material | undefined;
-    if (!mat || done.has(mat) || !/^(body|head)$/.test(mat.name)) return;
-    done.add(mat);
-    const cloth = mat.name === 'body' ? '1.' : '0.';
-    mat.onBeforeCompile = (s) => {
-      lit(s); Object.assign(s.uniforms, { uAir: air, uWhen: when, uJacket: jacket, uSkin: skin, uQuilt: quilt });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + WEIGHTS).replace('#include <begin_vertex>', `#include <begin_vertex>
-        { vec2 k = worn(skinIndex,skinWeight)/max(.01,dot(skinWeight,vec4(1.))); float cold = step(uAir,uWhen.x), hot = step(uWhen.y,uAir)*${cloth}; vWorn = vec3(k.x*cold,k.y*hot,0.); vCut = position;
-          transformed += normal*(.017*smoothstep(.45,.75,vWorn.x)-.014*smoothstep(.55,.85,vWorn.y)); }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWorn; varying vec3 vCut; uniform vec3 uJacket, uSkin; uniform float uQuilt;').replace('#include <map_fragment>', `#include <map_fragment>
-        float coat = step(.55,vWorn.x);
-        if(coat > .5){
-          // Seams of a quilted jacket every seven centimetres, the zip in front, and a darker band at the hem.
-          float seam = abs(fract(vCut.y/.07)-.5)*2., fold = .9+.12*sin(vCut.y*31.+sin(vCut.x*23.)*2.+vCut.z*17.);
-          vec3 c = uJacket*fold*mix(1.,.55+.5*smoothstep(0.,.35,1.-seam),uQuilt); if(vCut.z > 0. && abs(vCut.x) < .007) c *= .35;
-          diffuseColor.rgb = c*(1.-.35*smoothstep(.66,.58,vWorn.x)); }
-        if(vWorn.y > .62) diffuseColor.rgb = uSkin*(.93+.07*sin(vCut.y*19.));`);
-    };
-    mat.customProgramCacheKey = () => 'worn' + cloth; mat.needsUpdate = true;
-  });
-}
+/** Moves the point `p`, in metres: a jacket is thicker than a shirt, and a leg thinner than its trousers. */
+export const JACKET_POINT = /* glsl */ `vWorn.z = 0.; vec2 k = worn(skinIndex,skinWeight)/max(.01,dot(skinWeight,vec4(1.))); float cold = step(uAir,uWhen.x), hot = step(uWhen.y,uAir);
+#ifdef USE_MAP
+float part = (mapTransform*vec3(uv,1.)).x; hot *= step(1.,part);
+// All of a shirt down to the hips is under the jacket, not only what hangs on the spine.
+vWorn.z = cold*step(1.,part)*step(part,2.); k.x = max(k.x,vWorn.z*smoothstep(-.84,-.76,p.y-uMouth.x));
+#endif
+vWorn.xy = vec2(k.x*cold,k.y*hot); p += normal*(.017*smoothstep(.45,.75,vWorn.x)-.014*smoothstep(.55,.85,vWorn.y));`;
+export const JACKET_HEAD = 'varying vec3 vWorn; uniform vec3 uJacket, uSkin; uniform float uQuilt;';
+export const JACKET_COLOR = /* glsl */ `float coat = vWorn.z > .5 ? step(uMouth.x-.80,vAt.y) : step(.55,vWorn.x);
+if(coat > .5){
+  // Seams of a quilted jacket every seven centimetres, the zip in front, and a darker band at the hem.
+  float seam = abs(fract(vAt.y/.07)-.5)*2., fold = .9+.12*sin(vAt.y*31.+sin(vAt.x*23.)*2.+vAt.z*17.);
+  vec3 c = uJacket*fold*mix(1.,(.84+.2*sqrt(1.-seam*seam))*(.6+.4*smoothstep(0.,.09,1.-seam)),uQuilt); if(vAt.z > 0. && abs(vAt.x) < .004) c *= .45;
+  diffuseColor.rgb = c*(vWorn.z > .5 ? 1.-.3*smoothstep(.022,.016,vAt.y-uMouth.x+.80) : 1.-.35*smoothstep(.66,.58,vWorn.x)); }
+if(vWorn.y > .62) diffuseColor.rgb = uSkin*(.93+.07*sin(vAt.y*19.));`;
+/** The values one person's jacket and shorts need. */
+export const jacket = (o: Outfit) => ({ uAir: air, uWhen: { value: new THREE.Vector2(o.cold, o.shorts) }, uJacket: { value: new THREE.Color(o.jacket) }, uSkin: { value: new THREE.Color(o.skin) }, uQuilt: { value: o.quilted ? 1 : 0 } });
+export const outfitOf = (who: number) => OUTFITS[who % OUTFITS.length];
 
 /** Umbrellas of everybody in the street, in one draw call. */
 export class Umbrellas {

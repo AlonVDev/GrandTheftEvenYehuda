@@ -5,6 +5,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Actions } from '../input/input.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
+import { MINE } from '../render/clothes.ts';
 import { FLY, WALK } from './config.ts';
 import { Figure } from './figure.ts';
 import { bodyUnder } from './head.ts';
@@ -35,7 +36,7 @@ export class Person {
   flying = false;
   private readonly half = WALK.height / 2 - WALK.radius;
 
-  constructor(physics: Physics, private readonly world: World, gltf: GLTF, far: boolean, at: THREE.Vector3, heading: number) {
+  constructor(physics: Physics, private readonly world: World, gltf: GLTF, at: THREE.Vector3, heading: number) {
     const { R, world: w } = physics;
     this.body = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y + WALK.height / 2, at.z));
     this.collider = w.createCollider(R.ColliderDesc.capsule(this.half, WALK.radius), this.body);
@@ -46,7 +47,7 @@ export class Person {
     this.control.setApplyImpulsesToDynamicBodies(false);
     this.position.copy(at); this.from.copy(at); this.to.copy(at);
     this.heading = heading;
-    this.figure = new Figure(gltf, far, true); this.model = this.figure.model;
+    this.figure = new Figure(gltf, MINE, true); this.model = this.figure.model;
   }
 
   get rigid() { return this.body; }
