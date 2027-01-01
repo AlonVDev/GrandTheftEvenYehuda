@@ -47,15 +47,24 @@ function corners(g: THREE.BufferGeometry, t: number, n: THREE.Vector3) { const p
 /** Axes of a flat thing that faces `n`: x to the right of who looks at it, y up. */
 function axes(n: THREE.Vector3) { Z.copy(n).normalize(); X.set(0, 1, 0).cross(Z).normalize(); Y.copy(Z).cross(X); return M.makeBasis(X, Y, Z); }
 
-/** The plates of a file, flat sheets, made into pressed ones of the same size in the same place. */
-export function pressed(q: Piece): Piece {
+/** Israel's long plate, half its width and height, metres. */
+const LONG = { w: 0.26, h: 0.055 };
+/** How far a long plate has to stand in front of a small one's place so that the body round it does not cut it, or null where it has no room: too much in the way, or hardly anything behind it. Its ends may reach over the opening of a grille. */
+function room(body: readonly Piece[], to: number, at: THREE.Vector3): number | null {
+  const cell = 0.02, nx = 26, ny = 6, { far } = outline(body, to, at.x - LONG.w, at.y - LONG.h, cell, nx, ny, -Infinity, Infinity), z = at.z * to; let most = -Infinity, held = 0;
+  for (const f of far) { if (f > z - 0.09) held++; most = Math.max(most, f - z); }
+  return most > 0.022 || held < far.length * 0.5 ? null : Math.max(0, most + 0.004);
+}
+
+/** The plates of a file, flat sheets, made into pressed ones in the same place: long ones, as cars have here, where `body` leaves the room, or else of the size in the file. */
+export function pressed(q: Piece, body: readonly Piece[]): Piece {
   const g = q.g, part: number[] = [], bit: number[] = [], all: Soup = { pos: [], nrm: [], col: [], srf: [] }, n = new THREE.Vector3(), sum = new THREE.Vector3(), v = new THREE.Vector3();
   for (const to of [1, -1]) {
     const pts: THREE.Vector3[] = []; let one = 0; sum.set(0, 0, 0);
     for (let t = 0; t < g.index!.count / 3; t++) { corners(g, t, n); if (A.z * to <= 0) continue; one = t; if (n.z * to > 0) sum.add(n); pts.push(A.clone(), B.clone(), C.clone()); }
     if (!pts.length || sum.lengthSq() < 1e-10) continue;
     const turn = axes(sum).clone(), back = turn.clone().invert(), box = new THREE.Box3().setFromPoints(pts.map((p) => p.applyMatrix4(back))), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()); if (size.x < 0.1 || size.y < 0.05) continue;
-    const s = plate(size.x / 2, size.y / 2);
+    const free = size.x / size.y > 3.5 ? null : room(body, to, v.copy(mid).setZ(box.max.z).applyMatrix4(turn)), s = free === null ? plate(size.x / 2, size.y / 2) : plate(LONG.w, LONG.h); if (free) box.max.z += free;
     for (let i = 0; i < s.pos.length; i += 3) { v.set(s.pos[i] + mid.x, s.pos[i + 1] + mid.y, s.pos[i + 2] + box.max.z).applyMatrix4(turn).toArray(s.pos, i); v.set(s.nrm[i], s.nrm[i + 1], s.nrm[i + 2]).transformDirection(turn).toArray(s.nrm, i); }
     for (const k of ['pos', 'nrm', 'col', 'srf'] as const) for (const x of s[k]) all[k].push(x);
     for (let i = 0; i < s.pos.length / 9; i++) { part.push(q.part[one]); bit.push(q.bit[one]); }
@@ -79,9 +88,25 @@ function outline(pieces: readonly Piece[], to: number, x0: number, y0: number, c
   return { far, who, tri, flat };
 }
 
+/** A grille whose opening has a floor in the colour of the body: that floor is cut out of the body and a black sheet hangs deep behind the bars. Only the upper opening counts, not the intake under it. */
+export function backing(bars: Piece, body: readonly Piece[], fine: boolean): Piece {
+  const cell = 0.004, nx = 225, ny = 125, x0 = -0.45, y0 = 0.45, step = fine ? 3 : 9, rows = fine ? 4 : 2, deep = 0.045, net = outline([bars], 1, x0, y0, cell, nx, ny, 0, Infinity).far, s: Soup = { pos: [], nrm: [], col: [], srf: [] };
+  let ends: ([number, number, number] | null)[] = [];
+  // Twice, for a second layer may lie right under the first.
+  for (let turn = 0; turn < 2; turn++) {
+    const { far, who, tri } = outline(body, 1, x0, y0, cell, nx, ny, 0, Infinity), cells = new Map<number, [number, number]>();
+    if (!turn) ends = Array.from({ length: nx }, (_, i) => { let lo = -1, hi = -1, front = -Infinity; for (let j = ny - 1; j >= 0 && (hi < 0 || lo - j < 15); j--) if (net[j * nx + i] > far[j * nx + i] - (fine ? 0 : 0.012)) { if (hi < 0) hi = j; lo = j; front = Math.max(front, net[j * nx + i]); } return hi > lo ? [lo, hi, front] : null; });
+    for (let o = 0; o < nx * ny; o++) if (who[o] >= 0) { const e = ends[o % nx], j = Math.floor(o / nx), id = who[o] * 1e7 + tri[o], c = cells.get(id) ?? [0, 0]; c[e && j >= e[0] && j <= e[1] && far[o] < e[2] + (fine ? 0 : 0.006) ? 0 : 1]++; cells.set(id, c); }
+    body.forEach((q, k) => { const index = q.g.index!.array; for (const [id, [inside, outside]] of cells) if (Math.floor(id / 1e7) === k && inside > outside) { const t = id % 1e7; index[t * 3 + 1] = index[t * 3 + 2] = index[t * 3]; } });
+  }
+  const at = (i: number, k: number) => { const [lo, hi, front] = ends[i]!; return [x0 + (i + 0.5) * cell, y0 + (lo - 2 + ((hi - lo + 4) * k) / rows + 0.5) * cell, front - deep]; };
+  for (let i = 0; i + step < nx; i += step) if (ends[i] && ends[i + step]) for (let k = 0; k < rows; k++) { const q = [at(i, k), at(i + step, k), at(i + step, k + 1), at(i, k + 1)]; for (const e of [0, 1, 2, 0, 2, 3]) { s.pos.push(...q[e]); s.nrm.push(0, 0, 1); s.col.push(...BLACK); s.srf.push(0.9, 0); } }
+  const n = s.pos.length / 9; return { g: shape(s), part: new Uint8Array(n).fill(bars.part[0]), bit: new Uint8Array(n).fill(bars.bit[0]) };
+}
+
 /** Plates for a file that has none: where the nose and the tail are flattest, in the middle between the bumper's foot and the lamps. */
 export function missing(pieces: readonly Piece[], high: number): Piece[] {
-  const out: Piece[] = [], n = new THREE.Vector3(), W = 0.26, H = 0.055, cell = 0.02, nx = 31, ny = 50, low = 0.16;
+  const out: Piece[] = [], n = new THREE.Vector3(), { w: W, h: H } = LONG, cell = 0.02, nx = 31, ny = 50, low = 0.16;
   for (const to of [1, -1]) {
     const { far } = outline(pieces, to, -0.3 - cell / 2, low - cell / 2, cell, nx, ny, 0, Infinity), s: Soup = { pos: [], nrm: [], col: [], srf: [] };
     let best = 0.16, spot: [number, number, number] | null = null;
@@ -152,8 +177,8 @@ export function mirrors(pieces: readonly Piece[], eye: readonly number[], half: 
   return out;
 }
 
-/** The rubber: millimetres from the edge of the glass inwards, and above it. */
-const RUBBER: P[] = [[-4, -1], [-3, 4], [0, 6], [5, 5.5], [9, 2.5], [10, -0.5], [9.5, -7], [-3, -8]], THIN: P[] = [[-4, -1], [0, 5], [8, 4], [10, -0.5]];
+/** The rubber: millimetres from the edge of the glass inwards, and above it. Two lips, and between them the slot (its steps are SLOT) that a window goes down into. */
+const SLOT = [3, 4, 5], RUBBER: P[] = [[-6, -1], [-5.5, 6], [-2.5, 9], [1, 8.5], [2, 1], [5, 1], [5.6, 5], [9, 4], [11, 0.3], [10.5, -7], [-3, -8]], THIN: P[] = [[-4, -1], [0, 5], [8, 4], [10, -0.5]];
 /** Rubber round every pane. It stays when the glass has gone and moves with its door. `fine`: round, and to be seen from inside as well. */
 export function seals(pieces: readonly Piece[], middle: THREE.Vector3, fine: boolean): Piece | null {
   const s: Soup = { pos: [], nrm: [], col: [], srf: [] }, parts: number[] = [], n = new THREE.Vector3(), key = (v: THREE.Vector3) => `${Math.round(v.x * 1500)},${Math.round(v.y * 1500)},${Math.round(v.z * 1500)}`, form = fine ? RUBBER : THIN;
@@ -174,7 +199,7 @@ export function seals(pieces: readonly Piece[], middle: THREE.Vector3, fine: boo
     for (let i = 0; i < form.length - (fine ? 0 : 1); i++) {
       const p = form[i], q = form[(i + 1) % form.length], [a, b] = right ? [e.a, e.b] : [e.b, e.a], c = [point(a, e, p, new THREE.Vector3()), point(b, e, p, new THREE.Vector3()), point(b, e, q, new THREE.Vector3()), point(a, e, q, new THREE.Vector3())];
       const nn = c[1].clone().sub(c[0]).cross(c[2].clone().sub(c[0])).normalize();
-      for (const k of [0, 1, 2, 0, 2, 3]) { s.pos.push(c[k].x, c[k].y, c[k].z); s.nrm.push(nn.x, nn.y, nn.z); s.col.push(0.013, 0.013, 0.014); s.srf.push(0.62, 0); } parts.push(e.part, e.part);
+      for (const k of [0, 1, 2, 0, 2, 3]) { s.pos.push(c[k].x, c[k].y, c[k].z); s.nrm.push(nn.x, nn.y, nn.z); const dark = fine && SLOT.includes(i) ? 0.002 : 0.013; s.col.push(dark, dark, dark * 1.05); s.srf.push(fine && i < 3 ? 0.42 : 0.72, 0); } parts.push(e.part, e.part);
     }
   }
   return parts.length ? { g: shape(s), part: Uint8Array.from(parts), bit: new Uint8Array(parts.length) } : null;
