@@ -22,7 +22,7 @@
     "plates": { "type": "array", "items": { "$ref": "#/$defs/Plate" } },
     "flags": { "description": "x, y, z of the pole's foot, direction, width and height of the cloth, length of the pole, how far it leans", "type": "array", "items": { "$ref": "#/$defs/Numbers" } },
     "boxes": { "description": "By surface: x, y, z of the foot, length, width, height, direction of the length, colour, colour of the top where it differs", "type": "object", "additionalProperties": { "type": "array", "items": { "type": "array", "items": { "type": ["number", "string"] } } } },
-    "shells": { "description": "Loose shapes by surface; cloth is seen from both sides", "type": "object", "additionalProperties": { "$ref": "#/$defs/Layer" } },
+    "shells": { "description": "Loose shapes by surface; cloth and goods are seen from both sides, goods (packs, fruit) only from near", "type": "object", "additionalProperties": { "$ref": "#/$defs/Layer" } },
     "shops": { "type": "array", "items": { "$ref": "#/$defs/Shop" } }
   },
   "$defs": {

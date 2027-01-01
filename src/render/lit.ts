@@ -87,6 +87,8 @@ if(uLampAt.w > 0.){
 #endif
       lamp.direction = (viewMatrix*vec4(d,0.)).xyz;
       RE_Direct( lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      // The lit pavement throws some of it back at what is turned away from the lamp.
+      reflectedLight.indirectDiffuse += lamp.color*BRDF_Lambert(material.diffuseColor)*.2*(.5-.5*(vec4(geometryNormal,0.)*viewMatrix).y);
     }
   }
 }

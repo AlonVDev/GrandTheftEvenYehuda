@@ -42,7 +42,7 @@ const WIRES = 90;
 /** Metres from which road cracks and street-name boards are drawn. */
 const CRACKS = 40, NAMES = 60, PLATES = 25;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; things: Float32Array; /** Boards that are lamps: x, y, z, how much they shine and whether white, five numbers each. */ glows: number[]; x0: number; y0: number }
+interface View { group: THREE.Group; goods?: THREE.Mesh; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; things: Float32Array; /** Boards that are lamps: x, y, z, how much they shine and whether white, five numbers each. */ glows: number[]; x0: number; y0: number }
 
 /** A strong lamp is turned to the pavement: the middle of its light lies some metres before the wall. */
 const ahead = (lit: number) => 0.6 + 2.6 * Math.min(1, lit);
@@ -177,6 +177,7 @@ export class Town {
     }
     if (this.q.phone || this.q.joined) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
     for (const lamp of [false, true]) { const sign = signs(t.shops, this.q.phone, lamp); if (sign) { group.add(sign); own.push(...parts(sign)); } }
+    if (t.goods) { const g = new THREE.Mesh(geometry(t.goods), this.surfaces.material.paint); g.geometry.computeBoundingBox(); g.castShadow = !this.q.phone; g.receiveShadow = true; g.name = 'goods'; group.add(g); own.push(g.geometry); }
     const names = streetNames(t.names, this.q.phone);
     if (names) { group.add(names); own.push(...parts(names)); }
     const numbers = plates(t.plates, this.q.phone);
@@ -191,7 +192,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, things: t.things, glows: t.shops.flatMap((s) => (s.lit ? [s.x + s.nx * ahead(s.lit), s.z, -(s.y + s.ny * ahead(s.lit)), s.lit, white(s.bg || s.fg) ? 1 : 0] : [])), x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), goods: group.getObjectByName('goods') as THREE.Mesh | undefined, names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, things: t.things, glows: t.shops.flatMap((s) => (s.lit ? [s.x + s.nx * ahead(s.lit), s.z, -(s.y + s.ny * ahead(s.lit)), s.lit, white(s.bg || s.fg) ? 1 : 0] : [])), x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -244,6 +245,7 @@ export class Town {
       if (t.cracks) t.cracks.visible = away < CRACKS;
       if (t.names) t.names.visible = away < NAMES;
       if (t.plates) t.plates.visible = away < PLATES;
+      if (t.goods) t.goods.visible = t.goods.geometry.boundingBox!.distanceToPoint(camera.position) < this.q.props;
     }
     this.flags.update(dt);
     this.furniture?.update(dt, camera);

@@ -175,7 +175,7 @@ export interface Tile {
   flags: Numbers[];
   /** By surface: x, y, z of the foot, length, width, height, direction of the length, colour, colour of the top where it differs */
   boxes: Record<string, (number | string)[][]>;
-  /** Loose shapes by surface; cloth is seen from both sides */
+  /** Loose shapes by surface; cloth and goods are seen from both sides, goods (packs, fruit) only from near */
   shells: Record<string, Layer>;
   shops: Shop[];
 }

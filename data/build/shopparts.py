@@ -135,10 +135,10 @@ def parasol(k, x, y, high=2.5, color="#b9ae96"):
 
 
 def ball(k, u, v, up, r, color):
-    """A fruit: eight faces."""
-    top, low = spot(k, u, v, up + r), spot(k, u, v, up - r)
+    """A fruit, as far as it shows over the edge of its crate: four faces."""
+    top = spot(k, u, v, up + r)
     ring = [spot(k, u + r * math.cos(t), v + r * math.sin(t), up) for t in (0.4, 1.97, 3.54, 5.11)]
-    k.triangles("cloth", color, [t for a, b in zip(ring, ring[1:] + ring[:1]) for t in ((a, b, top), (b, a, low))])
+    k.triangles("goods", color, [(a, b, top) for a, b in zip(ring, ring[1:] + ring[:1])])
 
 
 def stall(k, x, y, deg, colors, rows=2, low=0.45, high=0.85, crate="#3a4a3c"):
@@ -178,15 +178,15 @@ def trolleys(k, x, y, deg, n=3, color="#b9bdc0", grip="#c62f2f"):
         for t in (-0.27, 0.27):
             for j in range(4):
                 up = 0.52 + 0.15 * j
-                k.triangles("cloth", color, quad(corner(-0.4 + 0.05 * (3 - j) / 3, t, up), corner(0.42, t, up), corner(0.42, t, up + 0.018), corner(-0.4 + 0.05 * (3 - j) / 3, t, up + 0.018)))
+                k.triangles("goods", color, quad(corner(-0.4 + 0.05 * (3 - j) / 3, t, up), corner(0.42, t, up), corner(0.42, t, up + 0.018), corner(-0.4 + 0.05 * (3 - j) / 3, t, up + 0.018)))
             for j in range(8):
                 a = -0.38 + 0.11 * j
-                k.triangles("cloth", color, quad(corner(a, t, 0.52), corner(a + 0.014, t, 0.52), corner(a + 0.014, t, 0.98), corner(a, t, 0.98)))
+                k.triangles("goods", color, quad(corner(a, t, 0.52), corner(a + 0.014, t, 0.52), corner(a + 0.014, t, 0.98), corner(a, t, 0.98)))
             for a in (-0.34, 0.34):
                 k.box("paint", u + a, t, 0, 0.05, 0.035, 0.1, "#2a2b2c")
             k.box("paint", u, t, 0.1, 0.8, 0.025, 0.03, color)
             k.box("paint", u + 0.38, t, 0.1, 0.025, 0.025, 0.95, color)
-        k.triangles("cloth", color, quad(corner(-0.38, -0.27, 0.53), corner(0.42, -0.27, 0.53), corner(0.42, 0.27, 0.53), corner(-0.38, 0.27, 0.53)))
+        k.triangles("goods", color, quad(corner(-0.38, -0.27, 0.53), corner(0.42, -0.27, 0.53), corner(0.42, 0.27, 0.53), corner(-0.38, 0.27, 0.53)))
         k.box("paint", u + 0.44, 0, 1.03, 0.035, 0.58, 0.035, grip)
 
 
@@ -202,9 +202,10 @@ def rack(k, x, y, deg, wide, high, colors, rows=6, body="#6d6f70"):
         k.box("paint", 0, 0, up - 0.02, wide, 0.34, 0.02, body)
         for i in range(n):
             u, w, c = -wide / 2 + wide * (i + 0.5) / n, wide / n - 0.03, colors[int(rnd.integers(len(colors)))]
-            k.box("paint", u, 0.02, up, w, 0.24, h * 0.8, tone(c, 0.9 + 0.2 * rnd.random()))
-            for side in (-0.125, 0.145):
-                panel(k, u, side - 0.002 if side < 0 else side + 0.002, up + h * 0.3, up + h * 0.55, w * 0.7, "#f2f1ec")
+            shade = tone(c, 0.9 + 0.2 * rnd.random())
+            for side in (-0.12, 0.14):   # only its two faces: hundreds of whole boxes are too much for a phone
+                panel(k, u, side, up, up + h * 0.8, w, shade, "goods")
+            panel(k, u, -0.124, up + h * 0.3, up + h * 0.55, w * 0.7, "#f2f1ec", "goods")
 
 
 def buckets(k, x, y, deg, cols, rows, color="#eceae4", size=0.3):
@@ -214,10 +215,9 @@ def buckets(k, x, y, deg, cols, rows, color="#eceae4", size=0.3):
     for i in range(cols):
         for j in range(rows - int(rnd.integers(2))):
             u, up = (i - (cols - 1) / 2) * size * 1.02, j * size * 0.98
-            for t in (0, math.pi / 4):
-                k.box("paint", u, 0, up, size * 0.84, size * 0.5, size * 0.9, tone(color, 0.95 + 0.08 * rnd.random()), turn=t)
+            k.box("paint", u, 0, up, size * 0.84, size * 0.84, size * 0.9, tone(color, 0.95 + 0.08 * rnd.random()))
             k.box("paint", u, 0, up + size * 0.9, size * 0.9, size * 0.9, 0.02, ("#8d7ac0", "#f4f3ee", "#f4f3ee")[int(rnd.integers(3))])
-            panel(k, u, -size * 0.44, up + size * 0.2, up + size * 0.65, size * 0.5, "#b9c3c9")
+            panel(k, u, -size * 0.44, up + size * 0.2, up + size * 0.65, size * 0.5, "#b9c3c9", "goods")
 
 
 def dumpster(k, x, y, deg, color="#3f7a45", long=1.3, wide=0.95):

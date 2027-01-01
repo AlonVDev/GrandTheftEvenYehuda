@@ -22,7 +22,7 @@ GATE_BACK = 9  # metres
 INDOORS = 0.35  # metres: a wall this far inside a house stands in its rooms
 STOREY = 2.6    # metres over the ground: what starts higher stands on a roof or a balcony
 NOISE = ("#cdbda4", "#a6a299")
-EDGES = {"cloth": -1, "heap": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
+EDGES = {"cloth": -1, "goods": -1, "heap": -1, "brick": 0.99999}  # cloth is all smooth; every face of a round brick wall is laid flat
 
 
 def b64(a):
