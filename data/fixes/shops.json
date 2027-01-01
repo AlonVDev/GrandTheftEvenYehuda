@@ -1,9 +1,16 @@
 {
-  "note": "Corrections by hand to data/in/shops.json. match: part of the name. set: fields that replace the old ones.",
+  "note": "Corrections by hand to data/in/shops.json. match: part of the name. set: fields that replace the old ones. at: only the board at this place. drop: the board goes.",
   "shops": [
-    { "match": "הספרייה הציבורית", "set": { "name": "הספרייה הציבורית אבן יהודה", "w": 10.5, "h": 1.9, "bg": "#2f3a44", "fg": "#ffffff" }, "why": "no private person's name in the game; White City's board" },
-    { "match": "מועצה מקומית אבן יהודה", "set": { "w": 14, "h": 2.52, "bg": "#1c4f8a", "fg": "#ffffff" }, "why": "the big board on the roof, as in White City" },
-    { "match": "המרכז של קרסו", "set": { "bg": "#a01236", "fg": "#ffffff", "w": 10.1, "h": 2.9, "z": 58.15 }, "why": "the big red board on the roof, as in White City v174" },
-    { "match": "קניון ההדרים", "set": { "name": "קניון אבן יהודה", "sub": "המייסדים 41", "bg": "", "fg": "#d8d4cc", "x": 981.4, "y": 152.68, "z": 46.35, "w": 3.3, "h": 1.1 }, "why": "the letters on the brick wall beside the entrance, in Amit's video mall-entrance" }
+    {"match": "הספרייה הציבורית", "set": {"name": "הספרייה הציבורית אבן יהודה", "w": 10.5, "h": 1.9, "bg": "#2f3a44", "fg": "#ffffff"}, "why": "no private person's name in the game; White City's board"},
+    {"match": "מועצה מקומית אבן יהודה", "set": {"w": 14, "h": 2.52, "bg": "#1c4f8a", "fg": "#ffffff"}, "why": "the big board on the roof, as in White City"},
+    {"match": "המרכז של קרסו", "set": {"bg": "#a01236", "fg": "#ffffff", "w": 10.1, "h": 2.9, "z": 58.15}, "why": "the big red board on the roof, as in White City v174"},
+    {"match": "קניון ההדרים", "set": {"name": "קניון אבן יהודה", "sub": "המייסדים 41", "bg": "", "fg": "#d8d4cc", "x": 981.4, "y": 152.68, "z": 46.35, "w": 3.3, "h": 1.1}, "why": "the letters on the brick wall beside the entrance, in Amit's video mall-entrance"},
+    {"match": "המעדניה", "set": {"name": "המעדנייה", "sub": "", "category": "deli", "bg": "#161616", "fg": "#ffffff", "x": 675.45, "y": 170.65, "z": 53.35, "nx": 0.0286, "ny": 0.9996, "w": 1.5, "h": 0.3}, "why": "the oval board on the pavement before 1066, in Amit's video library-walk; it was on 1043"},
+    {"match": "שוק המייסדים", "set": {"name": "ניצת הדובדבן", "sub": "", "category": "super", "bg": "", "fg": "#3dff9a", "x": 627.37, "y": 165.11, "z": 55.0, "nx": -0.4258, "ny": 0.9048, "w": 5.6, "h": 1.3, "lit": 0.5}, "why": "the lit letters over this front in Amit's video library-walk"},
+    {"match": "אבן יהודה מרקט", "set": {"name": "סופר יבולי שדה", "sub": "", "bg": "#141414", "fg": "#ffffff", "x": 661.1, "y": 196.16, "z": 55.22, "nx": -0.0315, "ny": -0.9995, "w": 4.4, "h": 0.72, "lit": 0.6}, "why": "the board of the supermarket at HaMeyasdim 72 in Amit's video library-walk"},
+    {"match": "האיטליז", "set": {"name": "סופר יודה", "sub": "", "category": "super", "bg": "", "fg": "#1467ff", "x": 698.72, "y": 169.14, "z": 54.1, "nx": 0.0264, "ny": 0.9997, "w": 4.6, "h": 1.15, "major": true, "lit": 0.5}, "why": "the lit letters on 1068 in Amit's video library-walk; no restaurant is there"},
+    {"match": "פינת ההפתעות", "set": {"x": 674.89, "y": 195.6, "z": 54.26, "nx": -0.0414, "ny": -0.9991, "w": 3.6, "h": 0.82, "bg": "#ffd9f4", "fg": "#c0239a", "lit": 0.5}, "why": "GUESS: the gift shop with the pink lit board on 1029 in Amit's video library-walk, whose letters can't be read; where the board was, 1028 has only windows"},
+    {"match": "קפה פושה", "set": {"x": 686.47, "y": 194.81, "z": 53.5, "w": 3.6, "bg": "#e9e7e1", "fg": "#3b2a20"}, "why": "the third shop of 1029, with the white frame, in Amit's video library-walk"},
+    {"match": "מכבסת בועות", "at": [657.19, 168.75], "drop": true, "why": "the kiosk and the showroom stand before this wall, in Amit's video library-walk and on the aerial"}
   ]
 }

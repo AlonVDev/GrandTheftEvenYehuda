@@ -17,12 +17,13 @@ Updated 2027-01-01.
   furniture (src/world/home/), lit by the windows, the sun and at night by lamps. Cushions, bedding, books, taps and handles are modelled, and cloth,
   wood, leather, wicker and steel have their own surface. One sees with one's own eyes inside. The rooms are invented, but for
   Irus HaArgaman 8 and HaHadarim 149, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
-- 36 shops, cafés and restaurants can be walked into through their glass door, without loading: each sells what its kind sells, somebody stands at the till and greets, and
+- 37 shops, cafés and restaurants can be walked into through their glass door, without loading: each sells what its kind sells, somebody stands at the till and greets, and
   E buys from a list, for shekels (500 to begin with; the bank gives more). Only the shop nearby exists (src/game/shops.ts); the way into its building is cut open just for that time. Names, kinds and places are the map's;
-  rooms, goods, prices and staff are invented (data/facts/shoprooms.json). Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
+  rooms, goods, prices and staff are invented (data/facts/shoprooms.json). A door that stands over the pavement gets steps. Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
 - The Hadassim school is built after Amit's two walk videos and a photo (data/facts/hadassim.json): paths, yards, steps, benches, planters, rails, trees,
   the lawn, and the houses along the way with their real windows, doors and colours. The mall's entrance is built after Amit's third video (data/facts/mall.json):
-  the plaza level with the terrace, pillars, canopy, pyramid and curved front. Places come from the aerial; heights and small things are estimates.
+  the plaza level with the terrace, pillars, canopy, pyramid and curved front. HaMeyasdim Street from the library to Super Yuda is built after Amit's night walk (data/facts/meyasdim.json): the kerbs,
+  parking bays, shops with their lit signs, kiosk, terraces and the goods on the pavement. Places come from the aerial; heights and small things are estimates.
 - Data map: https://alonvdev.github.io/GrandTheftEvenYehuda/map/ (border, GovMap photos saved
   so far, the ones still to come by priority, and the game's own map, built again with every publish).
   A closed section lists every image and data file the map is made from, and draws them on the map.

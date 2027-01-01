@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WANT = {"super": (9, 11), "pharm": (8, 9), "deli": (6, 7), "cafe": (6.5, 7), "rest": (6.5, 8), "grill": (6, 7), "pizza": (5.5, 7), "bakery": (6, 7), "bar": (7, 8), "barber": (5.5, 7),
         "laundry": (5, 7), "fashion": (6, 7), "photo": (5, 6), "florist": (5, 6), "books": (6, 7), "bank": (7, 7), "clinic": (7, 8)}
 # What the category of a sign doesn't say: part of the name -> what the shop really is.
-IS = {"לחיות": "pets", "תומיק": "toys", "המעבדה": "tech", "שוק המייסדים": "greens", "שוק הרצל": "greens", "פרשייק": "juice", "פלאפל": "falafel", "Starving": "burger", "סושי": "sushi", "אישימוטו": "sushi",
-      "האיטליז": "meat", "ליטל סיסטר": "pizza", "בר הקינוחים": "sweets", "תיקים": "bags"}
+IS = {"לחיות": "pets", "תומיק": "toys", "המעבדה": "tech", "ניצת הדובדבן": "greens", "שוק הרצל": "greens", "פרשייק": "juice", "פלאפל": "falafel", "Starving": "burger", "סושי": "sushi", "אישימוטו": "sushi",
+      "ליטל סיסטר": "pizza", "בר הקינוחים": "sweets", "תיקים": "bags"}
 TYPE = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 
 
@@ -106,7 +106,7 @@ def main():
     seen = set()
     for s in sorted(signs, key=lambda s: s["z"]):
         what, name = s["category"], s["name"]
-        if what in ("sign", "public") or name in seen:
+        if what in ("sign", "flame", "public") or name in seen:
             continue
         want, kind = WANT[what], next((v for p, v in IS.items() if p in name), what)
         # In the centre: the picture of a room that looks the same way, on the sign's storey, nearest to it.

@@ -7,6 +7,7 @@ import type { CarShape } from '../render/carmodel.ts';
 import { type Base, Remake } from '../render/remake.ts';
 import { BOOK } from './carbook.ts';
 import { SPECS, deal } from './carspecs.ts';
+import type { Spot } from './garage.ts';
 
 const bases = BASES as unknown as Record<string, Base>, rims = fs.readFileSync(new URL('../render/rims.ts', import.meta.url), 'utf8');
 
@@ -34,4 +35,10 @@ test('a car made out of another gets the real one\'s length, height, wheelbase a
 
 test('every car of the book stands at least once in town', () => {
   const spots = JSON.parse(fs.readFileSync(new URL('../../public/cars/spots.json', import.meta.url), 'utf8')), kinds = new Set(deal(spots, 0.85).map((s) => s[3])); for (const k of BOOK.keys()) assert.ok(kinds.has(k), k);
+});
+
+test('every car that always stands at one place is a kind of car there is', () => {
+  const spots = JSON.parse(fs.readFileSync(new URL('../../public/cars/spots.json', import.meta.url), 'utf8')) as Spot[];
+  assert.deepEqual(spots.filter((s) => s[3] && !(s[3] in SPECS)).map((s) => s[3]), []);
+  assert.ok(spots.every((s) => !s[4] || Number.isFinite(Number(s[4]))));
 });

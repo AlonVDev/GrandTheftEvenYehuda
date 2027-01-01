@@ -70,6 +70,8 @@ One line each. Replace a line when it changes; git keeps the history.
   from the /map page turns debug mode on; an open game or map tab is used again (session, 2026-12-30).
 - Places filmed on foot are described in one facts file each (data/facts/, listed in PLACES of data/build/hadassim.py). One can cut a corner out of
   a White City building and give it a new one: the mall's entrance is level with its plaza and about a metre over the street, as in Amit's video (session, 2026-12-31).
+- A shop board with `lit` in the map is a lamp: it glows and lights the pavement before it, white or yellow after its own colour. Boards whose letters can't be read in a video stay blank,
+  and telephone numbers, people's names and makers' logos on real signs are left out (session, 2027-01-01).
 - Every house can be entered (Amit, with Alon's agreement as Amit reports it, 2026-12-31; was: not in the first version). The outside stays as it is. Rooms and
   furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 8
   and HaHadarim 149 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).

@@ -1,14 +1,16 @@
-"""The places Amit filmed on foot, the Hadassim school and the entrance of the mall: ground, paving, furniture, plants and the look of the buildings, all from PLACES."""
+"""The places Amit filmed on foot, the Hadassim school, the entrance of the mall and HaMeyasdim Street beside the library: ground, paving, furniture, plants and the look of the buildings, all from PLACES."""
 import math
 
 import frontparts
 import numpy as np
+import shopparts
 from common import Cells, pieces, poly, read, union
 from shapely.geometry import LineString, MultiPoint, Point, Polygon
 from yardparts import PARTS, Kit
 
-PLACES = ["data/facts/hadassim.json", "data/facts/mall.json"]
+PLACES = ["data/facts/hadassim.json", "data/facts/mall.json", "data/facts/meyasdim.json"]
 FLOOR = 0.055
+KERB = 0.15   # height and width of a kerb stone: a pavement is level with it and stops beside it
 TALL = 3      # metres: windows higher than this belong to the upper floor
 BAR = 0.02
 
@@ -61,7 +63,7 @@ def houses(out):
                 b.pop(k, None)
         b.update({k: v for k, v in f.items() if k in ("base", "top", "roof", "roofColor", "wall", "wings", "panels", "frame", "floors", "material", "low", "annex")})
         drawn = {o["edge"] for o in f["openings"]} | set(f.get("bare", []))
-        rest = [] if "ring" in f else [[o[0], o[1], o[2] - (f.get("drop", 0) if o[2] > TALL else 0), *o[3:]] for o in b["openings"] if o[0] not in drawn]
+        rest = [] if "ring" in f else [[o[0], o[1], o[2] - (f.get("drop", 0) if o[2] > TALL else 0), *o[3:]] for o in b["openings"] if o[0] not in drawn and o[2] + o[4] / 2 < b["top"] - b["base"] - 0.1]
         b["openings"] = rest + [[o["edge"], round(o["t"], 2), o["up"], o["w"], o["h"], o.get("kit", ""), 0] for o in series(f["openings"])]
 
 
@@ -94,27 +96,34 @@ def trim(kit, f, b):
 
 
 class Campus:
-    def __init__(self, T, buildings):
-        self.T, self.facts = T, {k: facts(k) for k in ("level", "floors", "covers", "houses", "parts", "palms", "manholes", "trees", "plants", "beds", "cut")}
-        self.turns = [(poly([q["area"]]), math.radians(q["turn"])) for q in map(read, PLACES)]
+    def __init__(self, T, buildings, asphalt):
+        self.T, self.facts = T, {k: facts(k) for k in ("level", "floors", "covers", "houses", "parts", "palms", "manholes", "trees", "plants", "beds", "cut", "signs", "flags", "props")}
+        self.turns = [(union([poly([r]) for r in (q["areas"] if "areas" in q else [q["area"]])]), math.radians(q["turn"])) for q in map(read, PLACES)]
         self.area = Cells(union([p for p, _ in self.turns]))
         self.strips = [(poly([q["ring"]]), q) for q in self.facts["level"]]
         bodies, taken = union([poly([b["ring"]]) for b in buildings if self.area.shape.intersects(poly([b["ring"]]))]), []
-        self.floors = {}
+        self.floors, walks, road = {}, [], asphalt.buffer(KERB, join_style=2)
         for q in reversed(self.facts["floors"]):  # what is written later lies on top
             p = (poly([q["ring"]]) if "ring" in q else LineString(q["line"]).buffer(q["width"] / 2, cap_style=2, join_style=2)).difference(union([bodies, *taken]))
+            if q.get("walk"):
+                p = p.difference(road)
+                walks.append(p)
             taken.append(p)
             self.floors.setdefault(q["kind"], []).append(p)
-        self.floor = Cells(union(taken))
+        self.floor, self.walks = Cells(union(taken)), Cells(union(walks))
         self.covers = [(q["kind"], poly([q["ring"]])) for q in self.facts["covers"]]
         self.kit = Kit(self.ground)
         by = {b["id"]: b for b in buildings}
         for f in self.facts["houses"]:
             trim(self.kit, f, by[f["id"]])
         self.places = {"palm_trunk": self.facts["palms"], "manhole": self.facts["manholes"]}
+        for name, *q in self.facts["props"]:
+            self.places.setdefault(name, []).append(q)
         for name, *values in self.facts["parts"]:
             opts = values.pop() if values and isinstance(values[-1], dict) else {}
-            {**PARTS, **frontparts.PARTS}[name](self.kit, *values, **opts)
+            self.kit.base = opts.pop("base", None)
+            {**PARTS, **frontparts.PARTS, **shopparts.PARTS}[name](self.kit, *values, **opts)
+        self.flags = [[x, y, round(self.ground(x, y) + up, 2), *q] for x, y, up, *q in self.facts["flags"]]
         self.trees = [[*q[:2], 0, *q[2:]] for q in self.facts["trees"]]
         self.plants = [[*q[:2], (i * 2.4) % 6.28, *q[2:5], q[5] if len(q) > 5 else 0] for i, q in enumerate([*self.facts["plants"], *self.beds()])]
 
@@ -128,7 +137,7 @@ class Campus:
         return 0
 
     def lift(self, x, y):
-        return self.over(x, y) + (FLOOR if self.floor.has(x, y) else 0)
+        return self.over(x, y) + (KERB if self.walks.has(x, y) else FLOOR if self.floor.has(x, y) else 0)
 
     def ground(self, x, y):
         return self.T.at(x, y) + self.lift(x, y)

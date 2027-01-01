@@ -19,7 +19,7 @@ The /map page shows the first table.
 | Ground heights already in White City (AWS terrain tiles) | https://registry.opendata.aws/terrain-tiles/ | per source, see the link | as in White City | listed here |
 | Tree heights already in White City (Meta and WRI canopy height maps, 1 m) | https://registry.opendata.aws/dataforgood-fb-forestsv2/ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | as in White City | "Tree heights: Meta and World Resources Institute, CC BY 4.0" |
 | KartaView street photos, looked at for White City's garden walls, pavements and house colours; no picture is kept here (places: data/in/wc/photo_spots.json) | https://kartaview.org | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | photographed 2017 to 2026, used by White City in December 2026 | listed here and on the /map page |
-| Videos by Amit, looked at for White City's walls, streets, Karaso centre, mall and campus; no picture is kept here (places: data/in/wc/photo_spots.json) | https://github.com/amitagiv/white-city | our own | December 2026 | "White City by Amit" |
+| Videos by Amit, looked at for White City's walls, streets, Karaso centre, mall, campus and HaMeyasdim Street beside the library; no picture is kept here (places: data/in/wc/photo_spots.json) | https://github.com/amitagiv/white-city | our own | December 2026 | "White City by Amit" |
 
 ## Models, textures and movement
 

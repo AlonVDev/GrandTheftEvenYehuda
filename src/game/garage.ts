@@ -14,7 +14,8 @@ import { type CarKind, SPECS, deal, noise, pickCar } from './carspecs.ts';
 import { GARAGE } from './config.ts';
 
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
-export type Spot = [number, number, number, CarKind?];
+/** East, north, heading; and where it is known, what kind of car stands there and in which colour. */
+export type Spot = [number, number, number, CarKind?, string?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null; bb: number[] }
 interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number; /** Cars within `reach` metres get the finest light model, the `most` nearest of them. */ fine: { files: string[]; reach: number; most: number } }
 
@@ -168,9 +169,9 @@ export class Garage {
   /** Find the exact place of the cars in one bay whose street has loaded: on even ground, clear of everything. */
   private settle(at: THREE.Vector3) {
     for (let n = 0; n < 6 && this.waiting.length; n++) {
-      const i = this.cursor++ % this.waiting.length, [x, y, h, kept] = this.waiting[i];
+      const i = this.cursor++ % this.waiting.length, [x, y, h, kept, paint] = this.waiting[i];
       if (Math.hypot(x - at.x, -y - at.z) > GARAGE.seen || !this.there(x, y)) continue;
-      const { kind, color } = pickCar(noise(x, y, 2), noise(x, y, 3), kept); if (!this.primed(kind)) { this.cursor--; return; }
+      const { kind, color } = pickCar(noise(x, y, 2), noise(x, y, 3), kept, paint); if (!this.primed(kind)) { this.cursor--; return; }
       this.waiting.splice(i, 1);
       const shape = this.shape(kind), side = [Math.cos(h), -Math.sin(h)];
       // The town's streets are redrawn from time to time: a car stands beside today's kerb, not in the place it once had.

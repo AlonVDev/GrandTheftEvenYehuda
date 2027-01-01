@@ -42,7 +42,12 @@ const WIRES = 90;
 /** Metres from which road cracks and street-name boards are drawn. */
 const CRACKS = 40, NAMES = 60, PLATES = 25;
 
-interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; things: Float32Array; x0: number; y0: number }
+interface View { group: THREE.Group; cracks?: THREE.Object3D; names?: THREE.Object3D; plates?: THREE.Object3D; wires?: THREE.LineSegments; /** Height of its ground, metres. */ low: number; own: { dispose(): void }[]; bays: Float32Array; things: Float32Array; /** Boards that are lamps: x, y, z, how much they shine and whether white, five numbers each. */ glows: number[]; x0: number; y0: number }
+
+/** A strong lamp is turned to the pavement: the middle of its light lies some metres before the wall. */
+const ahead = (lit: number) => 0.6 + 2.6 * Math.min(1, lit);
+/** Neither yellow nor pink: a lamp of this colour shines white. */
+const white = (c: string) => { const { r, g, b } = new THREE.Color(c); return b > r * 0.8 && g > r * 0.9; };
 
 export class Town {
   readonly field: PropField;
@@ -171,8 +176,7 @@ export class Town {
       group.add(mesh); own.push(mesh.geometry);
     }
     if (this.q.phone || this.q.joined) { const s = sheets(t.shade); group.add(s); own.push(s.geometry); }
-    const sign = signs(t.shops, this.q.phone);
-    if (sign) { group.add(sign); own.push(...parts(sign)); }
+    for (const lamp of [false, true]) { const sign = signs(t.shops, this.q.phone, lamp); if (sign) { group.add(sign); own.push(...parts(sign)); } }
     const names = streetNames(t.names, this.q.phone);
     if (names) { group.add(names); own.push(...parts(names)); }
     const numbers = plates(t.plates, this.q.phone);
@@ -187,7 +191,7 @@ export class Town {
     group.name = t.key; group.position.y = 0; group.userData.centre = [t.x0 + half, t.y0 + half];
     this.surfaces.setCover(t.x0, t.y0, t.cover.n, t.cover.rgba);
     for (const [name, list] of t.items) { this.field.add(t.key, name, list); if (this.q.phone && name === 'bush') this.field.add(t.key, 'coat_any', list); }
-    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, things: t.things, x0: t.x0, y0: t.y0 });
+    this.tiles.set(t.key, { group, cracks: group.getObjectByName('crack'), names: names ?? undefined, plates: numbers ?? undefined, wires, low: t.solid[0]?.pos[1] ?? 0, own, bays: t.bays, things: t.things, glows: t.shops.flatMap((s) => (s.lit ? [s.x + s.nx * ahead(s.lit), s.z, -(s.y + s.ny * ahead(s.lit)), s.lit, white(s.bg || s.fg) ? 1 : 0] : [])), x0: t.x0, y0: t.y0 });
     this.scene.add(group);
     this.loaded.set(t.x0, t.y0, true);
   }
@@ -221,6 +225,8 @@ export class Town {
   onDrop: (key: string) => void = () => {};
   /** The built tiles, for what breaks in them. */
   *stretches(): Generator<{ key: string; bays: Float32Array; things: Float32Array; group: THREE.Group; x0: number; y0: number }> { for (const [key, v] of this.tiles) yield { key, bays: v.bays, things: v.things, group: v.group, x0: v.x0, y0: v.y0 }; }
+  /** What the lit boards of the shops shine on is for the lamps to draw. */
+  *glows(): Generator<number[]> { for (const v of this.tiles.values()) if (v.glows.length) yield v.glows; }
   get size() { return this.index.size; }
   group(key: string) { return this.tiles.get(key)?.group ?? null; }
   get masonry() { return this.surfaces.material.plaster; }

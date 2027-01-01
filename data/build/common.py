@@ -99,11 +99,11 @@ DRIVE = {"primary", "secondary", "tertiary", "residential", "living_street", "un
 
 
 class Cells:
-    """A shape that covers the whole town, cut into squares so that a small place can be looked at quickly."""
+    """A shape that covers the whole town, cut into squares so that a small place can be looked at quickly. It may be a list of shapes: joining thousands of them first takes minutes."""
 
     def __init__(self, shape, size=64):
         self.shape, self.parts = shape, []
-        todo = pieces(shape, 0)
+        todo = [q for s in shape for q in pieces(s, 0)] if isinstance(shape, list) else pieces(shape, 0)
         while todo:
             p = todo.pop()
             x0, y0, x1, y1 = p.bounds

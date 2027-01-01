@@ -100,12 +100,12 @@ def nearest(points):
     return lambda x, y: tree.query((x, y))[0] if tree else math.inf
 
 
-def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops, paid):
+def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops, paid, blue):
     """Kerb stones along the pavement edge: red and white near crossings, corners and all along main streets, red and yellow at
-    bus stops, blue and white beside paid bays. Plain stretches are joined into long pieces where the line and the ground are straight."""
+    bus stops, blue and white beside paid bays and at the points of `blue`, where that was seen. Plain stretches are joined into long pieces where the line and the ground are straight."""
     out = []
     to_cross, to_joint, to_stop = nearest(cross), nearest(joints), nearest([p[:2] for p in stops])
-    to_paid = nearest(paid)
+    to_paid, to_blue = nearest(paid), nearest(blue)
     edge = asphalt.shape.boundary
     prepare(edge)
     for l in lines(line_merge(MultiLineString(lines(edge.intersection(sidewalk.buffer(0.06))))), 0.2):
@@ -123,8 +123,8 @@ def kerbs(asphalt, sidewalk, T, cross, joints, roads, stops, paid):
             side = side or (-1 if asphalt.has(mx + nx * 0.08, my + ny * 0.08) else 1)
             nx, ny = nx * side, ny * side
             r = roads.near(mx, my, DRIVE, 14)
-            red = to_cross(mx, my) < 9 or to_joint(mx, my) < 15 or (r is not None and r[0]["w"] >= 10)
-            paint = (1 + 2 * (k % 2)) if to_stop(mx, my) < 14 else (1 + k % 2) if red else (2 + 2 * (k % 2)) if to_paid(mx, my) < 3 else 0
+            red = to_blue(mx, my) >= 2.6 and (to_cross(mx, my) < 9 or to_joint(mx, my) < 15 or (r is not None and r[0]["w"] >= 10))
+            paint = (1 + 2 * (k % 2)) if to_stop(mx, my) < 14 else (1 + k % 2) if red else (2 + 2 * (k % 2)) if to_paid(mx, my) < 3 or to_blue(mx, my) < 2.6 else 0
             q = [a.x, a.y, T.at(a.x, a.y), b.x, b.y, T.at(b.x, b.y), nx, ny, paint]
             p = out[-1] if out else None
             if paint == 0 and p and p[8] == 0 and p[3] == q[0] and p[4] == q[1] and p[6] * nx + p[7] * ny > 0.9995:
@@ -166,7 +166,7 @@ def main():
     shapes = [{**i, "shape": poly(i["shape"])} for i in isles]
     small = union([i["shape"] for i in shapes if i["kind"] == "splitter"])
     stripes, used, lying = crossings(d["wc"]["crossings"], read("data/fixes/crossings.json"), roads, Cells(asphalt.union(small)), Cells(asphalt))
-    K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []), [q[2:4] for q in items["bays"] if q[5]]) + island_kerbs(isles, T)
+    K = kerbs(Cells(asphalt.intersection(frame.buffer(2))), sidewalk.intersection(frame), T, used, junctions(d["wc"]["roads"]), roads, lay["places"].get("bus_stop", []), [q[2:4] for q in items["bays"] if q[5]], read("data/fixes/streets.json")["paid"]) + island_kerbs(isles, T)
     bumps = paint.fit_bumps(items["bumps"], asphalt, used, shapes)
     painted, unpainted = paint.lay(paint.redrawn(items["paint"], read("data/fixes/streets.json")["streets"]), asphalt, shapes, lying, bumps)
     sidewalk = sidewalk.union(union([i["shape"] for i in shapes]))
@@ -188,7 +188,7 @@ def main():
     changed.update(last)
     none = sum(q is not None and q[1][5] == 2 for q in changed.values())
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)
-    solid = union([walk] + stairs + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates])
+    solid = [walk, *stairs] + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates]
     taken = Cells(solid, 12)
     plants, cut = details.with_room(lay["plants"], taken)
     plants, aside, none_left = details.behind_walls(plants, F, [poly([b["ring"]]) for b in B])

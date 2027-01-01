@@ -140,6 +140,8 @@ export interface Shop {
   /** height of the board, 0.82 when missing */
   h?: number;
   major: boolean;
+  /** the board is a lamp: how much of a street lamp it throws on what stands round it; none when missing */
+  lit?: number;
   source: string;
 }
 /** One 128 m square of the town, written by data/build/6_tiles.py. Metres, x east, y north, z up. Base64 fields hold little-endian numbers. */

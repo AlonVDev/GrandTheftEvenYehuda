@@ -11,6 +11,8 @@ export const LIT = {
   uLampAt: { value: new THREE.Vector4(0, 0, 0.01, 0) },
   uLampY: { value: 0 },
   uLampColor: { value: new THREE.Color('#ffbe5e') },
+  /** Shop fronts with white lamps near the player: x, z, how much of a street lamp they are, and the square of how far they reach. */
+  uShopAt: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) },
   /** The two lamps with a shadow map (lampshade.ts): where they are and how far their shadows are faded in; for a headlamp the way it shines, then its power and height as in lamps.ts. */
   uCast: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uCastWay: { value: [new THREE.Vector4(0, 0, 1, 5.8), new THREE.Vector4(0, 0, 1, 5.8)] },
@@ -43,7 +45,7 @@ export const MOVING = new WeakMap<THREE.Material, THREE.Material>();
 export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT, ROOM); }
 
 export const LIT_HEAD = /* glsl */ `
-uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize; uniform vec3 uRoom; uniform vec4 uYear, uWet;
+uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize, uShopAt[4]; uniform vec3 uRoom; uniform vec4 uYear, uWet;
 /** 1 in the rooms of the house that stands open, 0 outside. */
 float inRoom(vec3 w){ vec2 d = w.xz-uRoomAt.xy, q = abs(vec2(dot(d,uRoomAt.zw),dot(d,vec2(-uRoomAt.w,uRoomAt.z)))); return uRoomSize.x > 0. && q.x < uRoomSize.x-.4 && q.y < uRoomSize.y-.4 && w.y > uRoomSize.z-.1 && w.y < uRoomSize.w ? 1. : 0.; }
 /** The light of one of the two lamps with a shadow at a place: the same sum as in the picture of the lamps. */
@@ -73,7 +75,10 @@ if(uLampAt.w > 0.){
     if(L.r > .0002){
       vec3 d = vec3(L.g,L.a-(at.y-uLampY)*L.r,L.b)/L.r; float far = length(d); d /= max(far,.01);
       // Lamps shine down: what is above them stays dark.
-      IncidentLight lamp; lamp.visible = true; lamp.color = uLampColor*(L.r*uLampAt.w*smoothstep(-.02,.3,d.y)*(1.-smoothstep(.42,.5,rim)));
+      IncidentLight lamp; lamp.visible = true;
+      // The share of white lamps in this light.
+      float white = 0.; for(int i=0;i<4;i++){ vec2 to = at.xz-uShopAt[i].xy; float r = dot(to,to), k = max(0.,1.-r/uShopAt[i].w); white += uShopAt[i].z*k*k/(33.64+r); }
+      lamp.color = mix(uLampColor,vec3(.84,.92,1.),min(1.,white/L.r))*(L.r*uLampAt.w*smoothstep(-.02,.3,d.y)*(1.-smoothstep(.42,.5,rim)));
 #if defined( USE_SHADOWMAP ) && NUM_SPOT_LIGHT_SHADOWS == 2
       if(receiveShadow){ float gone = 0., l0 = uCast[0].w > 0. && vSpotLightCoord[0].w > .3 ? lampAt(0,at) : 0., l1 = uCast[1].w > 0. && vSpotLightCoord[1].w > .3 ? lampAt(1,at) : 0.; SpotLightShadow z = spotLightShadows[0];
         if(l0 > 0.) gone += l0*uCast[0].w*(1.-getShadow(spotShadowMap[0],z.shadowMapSize,1.,z.shadowBias,z.shadowRadius,vSpotLightCoord[0]));

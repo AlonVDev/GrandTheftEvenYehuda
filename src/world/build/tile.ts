@@ -36,7 +36,7 @@ export interface BuiltTile {
   homes: Home[];
 }
 
-const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e') };
+const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e'), blue: rgb('#4c6284') };
 /** Triangles. */
 const SOLID_PIECE = 6000;
 const RAIL = { half: 2, thick: 0.1, height: 0.86 };
