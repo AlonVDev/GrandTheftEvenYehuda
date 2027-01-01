@@ -289,7 +289,7 @@ const ownEyes = async () => {
   let lo = 9, hi = -9; go(25, { moveY: -1 }); go(50, { moveY: -1 }, () => { const y = c.position.y - t.me.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }); out.bob = hi - lo;
   t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); // until he has landed
   go(1, { use: true }); go(500, {}, () => { if (v.doing === 'door') out.doors++; }); out.in = t.ride.driven; out.kind = v.doing;
-  const stood = t.ride.position.clone(); go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); }); go(60, { moveY: -1 }); go(120);
+  const stood = t.ride.position.clone(); go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); out.fast = Math.max(out.fast ?? 0, Math.abs(t.ride.speed)); }); out.went = stood.distanceTo(t.ride.position); go(60, { moveY: -1 }); go(120);
   // Back where there is room beside the door to get out.
   t.ride.place(stood.x, stood.y + 0.1, stood.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, {}); go(1, { use: true }); go(400);
   out.back = !t.ride.driven && v.doing === 'foot'; v.inside = was; t.renderer.render = real; v.jump(); t.frame(1 / 60, {});
