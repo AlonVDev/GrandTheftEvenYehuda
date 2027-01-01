@@ -58,7 +58,12 @@ float cloudShade(vec3 w){ return 1.-uShadeAt.w*texture2D(tShade,(w.xz-uShadeAt.x
 /** After the sun: what the ground throws back, less where it lies in the shade itself. `sunny` is the share of the sun that arrives here. */
 export const BOUNCE_LIGHT = /* glsl */ `
 #if defined( RE_IndirectDiffuse )
-irradiance += uBounce*(.5-.5*(vec4(geometryNormal,0.)*viewMatrix).y)*mix(.35,1.,sunny);
+{ float sunlit = sunny;
+  #if NUM_DIR_LIGHTS > 0
+  // What is turned away from the sun only shades itself there: its shadow map holds noise, seen as stripes and blots on smooth paint.
+  sunlit *= smoothstep(.02,.22,dot(geometryNormal,directionalLights[0].direction));
+  #endif
+  irradiance += uBounce*(.5-.5*(vec4(geometryNormal,0.)*viewMatrix).y)*mix(.35,1.,sunlit); }
 if(uRoom.r > 0.) irradiance += uRoom*inRoom(worldOf(geometryPosition))*(.75+.25*(vec4(geometryNormal,0.)*viewMatrix).y);
 #endif
 `;

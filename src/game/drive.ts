@@ -16,7 +16,7 @@ const ROLL = 0.14, COAST = 0.9, REVERSE = 9;
 /** Roads: how well they hold, as a share of dry asphalt. */
 export const ROAD = { dry: 1, wet: 0.68 };
 /** How fast the hands turn the wheel and let it back, and the car follows it, shares a second; at speed the hands are calmer. `grab`: how well tyres stop a slide, in shares of the grip: more than 1, as stability control brakes single wheels. */
-const HANDS = { turn: 12, fast: 9, back: 16, follow: 14, slide: 4, grab: 1.4 };
+const HANDS = { turn: 32, fast: 26, back: 36, follow: 30, slide: 4, grab: 1.4 };
 
 const toZero = (v: number, by: number) => v - Math.sign(v) * Math.min(Math.abs(v), by);
 /** Metres per second at which the air takes all the engine gives. */

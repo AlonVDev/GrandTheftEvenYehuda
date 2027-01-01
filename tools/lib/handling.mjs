@@ -34,6 +34,11 @@ const drive = (BENDS) => {
     for (let i = 0; i < 60; i++) { step({ moveX: 1, moveY: 0.5 }); const w = now(); lean = Math.max(lean, Math.abs(w.roll)); slip = Math.max(slip, Math.abs(w.slip)); side = Math.max(side, Math.abs(w.yaw * w.v)); at(); }
     return { h: Math.abs(at()), lean, slip, side };
   });
+  // How long after the key goes down the car turns at 80% of its full rate, and after it goes up at less than 20%.
+  out.answers = BENDS.map((v) => {
+    put(v); const rate = []; for (let i = 0; i < 40; i++) { step({ moveX: 1, moveY: 0.3 }); rate.push(Math.abs(now().yaw)); } const full = Math.max(...rate); let off = 0; while (Math.abs(now().yaw) > full * 0.2 && off < 60) { step({ moveY: 0.3 }); off++; }
+    return [(rate.findIndex((w) => w > full * 0.8) + 1) * DT, off * DT];
+  });
   put(16); { const at = unroll(); out.slide = []; for (let i = 0; i < 60; i++) { step({ moveX: 1, jumpHeld: true }); const h = at(); if (i % 10 === 9) out.slide.push(h); } }
   // Every kind of car there is, asleep as after parking: full gas for two and a half seconds, and then a bend.
   out.stuck = []; out.kinds = 0;
@@ -56,6 +61,7 @@ export async function handling(page) {
   checks.push(['every kind of car drives off and turns', r.kinds > 140 && !r.stuck.length, `${r.kinds} kinds, ${r.stuck.length} bad: ${r.stuck.slice(0, 8).join('; ')}`]);
   real('seconds to 100 km/h', r.to100, 7, 10.5); real('metres to stop from 100', r.brake, 37, 47); real('metres on a wet road', r.wet, 57, 78); real('nose-dive in degrees', Math.abs(r.dive), 0.8, 4); real('20 m/s after a second without gas', r.coast, 18, 19.6); real('reverse', Math.abs(r.reverse), 4, 9);
   r.turns.forEach((t, i) => { const at = `in a bend at ${BENDS[i]} m/s`; real(`turn in a second ${at}`, t.h, [40, 20, 9][i], [110, 48, 24][i]); real(`pull to the side ${at}`, t.side, 5, 10.8); real(`lean ${at}`, t.lean, 0.8, 6.5); real(`slip angle ${at}`, t.slip, 0, 9); });
+  r.answers.forEach(([on, off], i) => checks.push([`steering answers at once at ${BENDS[i]} m/s`, on <= 0.1 && off <= 0.1, `${f(on * 1000, 0)} ms in, ${f(off * 1000, 0)} ms out, at most 100`]));
   real('handbrake turn in a second', Math.abs(r.slide.at(-1)), 45, 120);
-  return { checks, line: `${r.kinds} kinds of car drive, 0-100 in ${f(r.to100, 2)} s, stops from 100 in ${f(r.brake)} m and ${f(r.wet)} m on a wet road, a second of full lock turns ${r.turns.map((t, i) => `${f(t.h, 0)}° at ${BENDS[i]} m/s`).join(', ')}, leans ${f(r.turns[1].lean)}°, dives ${f(Math.abs(r.dive))}°, handbrake turn ${f(Math.abs(r.slide.at(-1)), 0)}°` };
+  return { checks, line: `${r.kinds} kinds of car drive, 0-100 in ${f(r.to100, 2)} s, stops from 100 in ${f(r.brake)} m and ${f(r.wet)} m on a wet road, a second of full lock turns ${r.turns.map((t, i) => `${f(t.h, 0)}° at ${BENDS[i]} m/s`).join(', ')}, leans ${f(r.turns[1].lean)}°, dives ${f(Math.abs(r.dive))}°, steering answers in ${r.answers.map(([on]) => f(on * 1000, 0)).join('/')} ms, handbrake turn ${f(Math.abs(r.slide.at(-1)), 0)}°` };
 }

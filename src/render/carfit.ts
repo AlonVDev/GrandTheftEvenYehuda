@@ -76,21 +76,3 @@ export function wells(shapes: Iterable<THREE.BufferGeometry>, wheels: readonly (
   g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.016), 3)); g.setAttribute('surf', packed(Array.from({ length: n * 2 }, (_, i) => (i % 2 ? 0 : 0.92)))); g.setIndex(Array.from({ length: n }, (_, i) => i));
   return g;
 }
-
-/** Points at one place share one direction of the surface where the faces meet at a blunt angle: a body made of few faces looks round. */
-export function smooth(g: THREE.BufferGeometry, blunt = 0.77) {
-  const p = g.getAttribute('position'), idx = g.index!, at = new Map<string, number[]>(), n = idx.count / 3, face = new Float32Array(n * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  const key = new Array<string>(p.count); for (let i = 0; i < p.count; i++) key[i] = `${Math.round(p.getX(i) * 2000)},${Math.round(p.getY(i) * 2000)},${Math.round(p.getZ(i) * 2000)}`;
-  for (let t = 0; t < n; t++) {
-    const i = idx.getX(t * 3), j = idx.getX(t * 3 + 1), k = idx.getX(t * 3 + 2); a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j).sub(a); c.fromBufferAttribute(p, k).sub(a); b.cross(c).toArray(face, t * 3);
-    for (const v of [i, j, k]) { const l = at.get(key[v]); if (l) l.push(t); else at.set(key[v], [t]); }
-  }
-  const out = new Float32Array(p.count * 3), own = new Float32Array(p.count * 3);
-  for (let t = 0; t < n; t++) for (let q = 0; q < 3; q++) { const v = idx.getX(t * 3 + q) * 3; for (let e = 0; e < 3; e++) own[v + e] += face[t * 3 + e]; }
-  for (let v = 0; v < p.count; v++) {
-    a.fromArray(own, v * 3).normalize(); b.set(0, 0, 0);
-    for (const t of at.get(key[v]) ?? []) { c.fromArray(face, t * 3); if (c.dot(a) > blunt * c.length()) b.add(c); }
-    (b.lengthSq() > 1e-20 ? b.normalize() : a).toArray(out, v * 3);
-  }
-  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
-}
