@@ -268,7 +268,7 @@ const ownEyes = async () => {
   // Both hands stay on the rim, and the wheel turns the way the car does.
   const wheel = c.position.clone(), hand = c.position.clone(), hold = () => { const r = t.ride, m = r.dressed.full?.rim, h = r.hands; if (!m) return; out.left = Math.max(out.left, h.angle * Math.sign(r.steering)); wheel.copy(m.middle).applyQuaternion(r.turn).add(r.position); for (const [i, b] of [[0, 6], [1, 9]]) if (h.hands[i].k === 1 && h.lever === 0) { const d = hand.setFromMatrixPosition(t.me.figure.bones[b].matrixWorld).distanceTo(wheel); if (h.reach < 0.45 && t.ride.driven) out.off = Math.max(out.off, Math.abs(d - m.far[0])); } };
   let lo = 9, hi = -9; go(25, { moveY: -1 }); go(50, { moveY: -1 }, () => { const y = c.position.y - t.me.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }); out.bob = hi - lo;
-  t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); t.frame(1 / 60, {}); t.frame(1 / 60, {}); t.frame(1 / 60, {});
+  t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); // until he has landed
   go(1, { use: true }); go(500, {}, () => { if (v.doing === 'door') out.doors++; }); out.in = t.ride.driven; out.kind = v.doing;
   const stood = t.ride.position.clone(); go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); }); go(60, { moveY: -1 }); go(120);
   // Back where there is room beside the door to get out.

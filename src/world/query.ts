@@ -11,6 +11,9 @@ export type { Home } from './home/plan.ts';
 export type { BuiltHome } from './home/home.ts';
 export { type XY, pointInRing } from './geom.ts';
 
+/** Metres to both sides. */
+const BESIDE = [[0.09, 0.09], [-0.09, -0.09], [0.09, -0.09], [-0.09, 0.09]] as const;
+
 export class World {
   private readonly physics: Physics;
   private readonly area: PlayArea;
@@ -20,7 +23,9 @@ export class World {
 
   /** Height of the highest solid thing below y, Three.js frame. */
   ground(x: number, y: number, z: number, down = 40): number | null {
-    const d = this.physics.below({ x, y, z }, down);
+    let d = this.physics.below({ x, y, z }, down);
+    // Between a road and its pavement there can be a gap as wide as a finger or a hand: then the ground beside it counts.
+    for (let i = 0; d === null && i < 4; i++) d = this.physics.below({ x: x + BESIDE[i][0], y, z: z + BESIDE[i][1] }, down);
     return d === null ? null : y - d;
   }
 
