@@ -131,8 +131,11 @@ export class Rooms {
     this.material = new THREE.ShaderMaterial({ glslVersion: null, vertexShader: VERTEX, fragmentShader: FRAGMENT(this.most, !phone), uniforms: { tLook: { value: null }, uDay: { value: new THREE.Color() }, uLamp: { value: new THREE.Color(LOOK.lampColor).multiplyScalar(LOOK.lamp) }, uSun: { value: new THREE.Color() }, uFloor: { value: 0 }, tBlocks: { value: null }, uFrame: { value: new THREE.Vector4() }, uFrom: { value: new THREE.Vector4() }, uCubes: { value: new THREE.Vector3() }, uBody: { value: new THREE.Vector4() }, uBulbs: { value: 0 }, uBulb: { value: Array.from({ length: BULBS }, () => new THREE.Vector4()) }, uToSun: { value: LIGHT.toSun }, uOn: { value: 0 }, uWin: { value: list() }, uPane: { value: list() }, uOpen: { value: new Float32Array(this.most) }, uCount: { value: 0 } } });
   }
 
+  /** Draws the surfaces rooms are made of. It takes a moment, so it is done while the game still loads. */
+  prepare() { this.material.uniforms.tLook.value ??= looks(this.phone); }
+
   add(b: BuiltHome): RoomView {
-    this.material.uniforms.tLook.value ??= looks(this.phone);
+    this.prepare();
     const g = new THREE.BufferGeometry(), s = b.inside, put = (k: string, a: Float32Array | Int8Array | Uint8Array, n: number, norm: boolean) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
     put('position', s.pos, 3, false); put('normal', s.nrm, 4, true); put('aCol', s.col, 4, true); put('aMap', s.map, 3, false); put('aLight', s.light, 4, true); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
     const f = new THREE.BufferGeometry(), n = b.shadows.length / 5, pos = new Float32Array(n * 3), at = new Float32Array(n * 2);
@@ -152,7 +155,7 @@ export class Rooms {
     const on = (k: number) => Math.abs(eye.y - v.base - k * v.storey - EYE) < v.storey * 0.7, ends = v.storeys; let last = 1; for (let k = 1; k < ends.length - 1; k++) if (on(k)) last = k + 1;
     const from = on(0) || eye.y < v.base ? 0 : ends[0]; v.inside.setDrawRange(from, ends[last] - from);
     const u = this.material.uniforms, w = v.suns, order = this.order, away = (i: number) => Math.hypot(w[i * 9] - eye.x, (w[i * 9 + 1] - eye.y) * 3, w[i * 9 + 2] - eye.z);
-    (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day).multiply(this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = INDOOR.lamps; roomLight.copy(u.uLamp.value as THREE.Color).multiplyScalar(INDOOR.lamps * 2.4); u.uFloor.value = v.base + v.storey * Math.max(0, Math.round((eye.y - v.base - EYE) / v.storey));
+    (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day).multiply(this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = v.built.lit ? Math.max(0.55, INDOOR.lamps) : INDOOR.lamps; roomLight.copy(u.uLamp.value as THREE.Color).multiplyScalar(u.uOn.value * 2.4); u.uFloor.value = v.base + v.storey * Math.max(0, Math.round((eye.y - v.base - EYE) / v.storey));
     const k3 = v.built.blocks; (u.uCubes.value as THREE.Vector3).setScalar(0); u.tBlocks.value = v.cubes;
     if (k3) { (u.uCubes.value as THREE.Vector3).fromArray(k3.size).multiplyScalar(k3.cell); (u.uFrame.value as THREE.Vector4).fromArray(k3.frame); (u.uFrom.value as THREE.Vector4).set(...k3.from, k3.cell); }
     (u.uBody.value as THREE.Vector4).set(body?.x ?? 0, body?.y ?? 0, body?.z ?? 0, body ? 1 : 0);

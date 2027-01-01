@@ -124,7 +124,8 @@ export class Boarding {
   private walk(dt: number, x: number, z: number, speed: number, face: number | null) {
     const p = this.me.position, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), v = d < 0.015 ? 0 : Math.min(speed, (d / Math.max(dt, 1e-3)) * 0.35);
     if (v) { p.x += (dx / d) * v * dt; p.z += (dz / d) * v * dt; }
-    p.y += (this.ground(this.car!, p.x, p.z) - p.y) * 0.4;
+    // Down a kerb in a step, not in one picture.
+    p.y += (this.ground(this.car!, p.x, p.z) - p.y) * (1 - Math.exp(-dt * 10));
     this.me.heading += wrap((face ?? Math.atan2(dx, dz)) - this.me.heading) * Math.min(1, dt * 11);
     this.me.figure.walk(dt, v); this.me.model.position.copy(p); this.me.model.rotation.set(0, this.me.heading, 0); this.me.model.updateMatrixWorld(true);
     return d - v * dt;

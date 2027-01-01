@@ -134,6 +134,23 @@ const visit = async () => {
   t.renderer.render = real; return out;
 };
 
+/** Into a shop through its door, to the till, buy the second thing on the list, and out again. */
+const shopping = async () => {
+  const t = window.__test, wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = t.renderer.render, s = t.shops.list.find((q) => q.kind === 'falafel'), p = t.me.position, out = {}; t.renderer.render = () => {};
+  const go = (n, a = {}) => { for (let i = 0; i < n; i++) t.frame(1 / 60, a); }, x = s.x + s.nx * 2.2, y = s.y + s.ny * 2.2;
+  t.tiles.around(x, y); for (let i = 0; i < 4000 && !(t.tiles.complete && t.tiles.under(x, y)); i++) { t.tiles.step(20); await wait(3); }
+  t.me.place(x, t.world.ground(x, s.base + 1.5, -y, 4) + 0.05, -y); const inward = Math.atan2(-s.nx, s.ny); t.view.behind(inward);
+  for (let i = 0; i < 1200 && t.shops.ready !== s; i++) { t.frame(1 / 60, {}); await wait(10); }
+  out.ready = t.shops.ready === s; go(50); const depth = () => -((p.x - s.x) * s.nx + (-p.z - s.y) * s.ny);
+  for (let i = 0; i < 400 && depth() < 1; i++) go(1, { moveY: 0.6 }); out.inside = t.shops.within === s; out.floor = p.y - s.base; out.eyes = t.view.inside; out.hello = !document.getElementById('say').hidden;
+  // Round the tables, to where one pays.
+  const c = t.shops.pay, off = () => Math.hypot(c[0] - p.x, c[1] + p.z); for (let i = 0; i < 600 && off() > 0.6; i++) { t.view.behind(Math.atan2(c[0] - p.x, -c[1] - p.z)); go(1, { moveY: 0.5 }); } go(5); out.till = t.shops.till === s; out.off = off();
+  const till = t.hud.till, had = till.money; t.renderer.render = real; go(1); out.calls = t.renderer.info.render.calls; t.renderer.render = () => {};
+  go(1, { open: true }); go(2); out.open = till.open; go(2, { moveY: -1 }); go(2); go(1, { jump: true }); go(3); out.paid = had - till.money; out.bought = till.bought; go(1, { open: true }); out.closed = !till.open;
+  const back = () => Math.atan2(s.x - s.ny * 0 - p.x, -s.y - p.z); for (let i = 0; i < 700 && depth() > 0.5; i++) { t.view.behind(back()); go(1, { moveY: 0.5 }); } t.view.behind(inward + Math.PI); go(110, { moveY: 0.6 }); out.left = t.shops.within === null && depth() < -0.3;
+  t.renderer.render = real; return out;
+};
+
 const streets = async () => {
   const t = window.__test, L = t.life, real = t.renderer.render, wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {}; t.renderer.render = () => {};
   if (t.ride.driven) t.use();
@@ -272,7 +289,7 @@ const ownEyes = async () => {
   let lo = 9, hi = -9; go(25, { moveY: -1 }); go(50, { moveY: -1 }, () => { const y = c.position.y - t.me.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }); out.bob = hi - lo;
   t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); // until he has landed
   go(1, { use: true }); go(500, {}, () => { if (v.doing === 'door') out.doors++; }); out.in = t.ride.driven; out.kind = v.doing;
-  const stood = t.ride.position.clone(); go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); }); go(60, { moveY: -1 }); go(120);
+  const stood = t.ride.position.clone(); go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); out.fast = Math.max(out.fast ?? 0, Math.abs(t.ride.speed)); }); out.went = stood.distanceTo(t.ride.position); go(60, { moveY: -1 }); go(120);
   // Back where there is room beside the door to get out.
   t.ride.place(stood.x, stood.y + 0.1, stood.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, {}); go(1, { use: true }); go(400);
   out.back = !t.ride.driven && v.doing === 'foot'; v.inside = was; t.renderer.render = real; v.jump(); t.frame(1 / 60, {});
@@ -353,7 +370,7 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), shop = await page.evaluate(shopping), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
@@ -368,6 +385,7 @@ async function play(b, url, size) {
       ['clouds stand in the sky, with gaps, and the wind moves them', !above || (above.cover > 0.05 && above.cover < 0.8 && above.moved > 5), JSON.stringify(above)],
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
       ['a winter storm falls, wets the road and goes away', rain.drops > 0 && rain.road < 0.7 && rain.grass > 0.8 && rain.cold < 18 && !rain.dry && rain.again === 1 && rain.straw < 0.1 && rain.warm > 22, JSON.stringify(rain)],
+      ['a shop can be entered, sells, and lets one out', shop.ready && shop.inside && Math.abs(shop.floor) < 0.2 && shop.eyes && shop.hello && shop.till && shop.open && shop.paid === 14 && shop.bought === 1 && shop.closed && shop.left, JSON.stringify(shop)],
       ['a house opens its door', home.door === 1 && home.rooms > 0, JSON.stringify(home)], ['one walks in and sees with his own eyes', home.inside && home.eyes && Math.abs(home.floor) < 0.2, JSON.stringify(home)], ['a key opens and shuts the door', String(home.key) === '0,true,1,0', JSON.stringify(home)], ['one walks out and the door shuts', home.left && home.shut === 0, JSON.stringify(home)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a pin links to its tile on the data map', /\/map\/#tile=\d+\/\d+$/.test(pins.link), pins.link], ['a tile sent by the data map is a place to go to', pins.sent[0] < 60 && Math.abs(pins.sent[1]) < 0.3 && !pins.sent[2], pins.sent], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);

@@ -11,6 +11,8 @@ import { Outdoors } from './game/outdoors.ts';
 import { type SeasonChoice, Weather, type WeatherChoice } from './game/weather.ts';
 import { Travel } from './game/travel.ts';
 import { Homes } from './game/homes.ts';
+import type { Crowd } from './game/crowd.ts';
+import { Shops } from './game/shops.ts';
 import { Life } from './game/life.ts';
 import { Dash } from './render/dash.ts';
 import type { CarPart } from './render/carmodel.ts';
@@ -45,7 +47,7 @@ import { Tiles } from './world/load.ts';
 import { Physics, STEP } from './world/physics.ts';
 import { loadPlan } from './world/plan.ts';
 import { PlayArea } from './world/playarea.ts';
-import { World } from './world/query.ts';
+import { type Home, World } from './world/query.ts';
 import type { RoadGraph } from './world/roadgraph.ts';
 import type { WorldIndex } from './world/schema.gen.ts';
 import { TAB, takeTile, tileMiddle } from './map/link.ts';
@@ -84,14 +86,15 @@ async function start() {
   const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area);
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
-  const homes = new Homes(physics, town, new Rooms(scene, q.phone), scene, (h) => tiles.inside(h, q.tier === 'desktop', !q.phone));
+  const rooms = new Rooms(scene, q.phone), build = (h: Home) => tiles.inside(h, q.tier === 'desktop', !q.phone);
+  const homes = new Homes(physics, town, rooms, scene, build), shops = new Shops(physics, town, rooms, scene, () => crowd, sky.street, !q.phone, build); let crowd: Crowd | null = null;
   tiles.onTile = (t) => [() => { town.add(t); if (map) map.stale = true; }, ...physics.addTile(t), () => homes.add(t.key, t.homes)];
-  tiles.onDrop = (k) => { homes.drop(k); town.drop(k); physics.dropTile(k); };
+  tiles.onDrop = (k) => { homes.drop(k); shops.drop(k); town.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
   const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer, weather.day), town.landmark(), assets.land()]);
   const built = await distant, far = town.far(built, picture), land = new Heights(built.land, index, q.town.land);
-  physics.mesh(solid.pos, solid.idx);
+  physics.landmark(solid.pos, solid.idx);
   while (!tiles.complete) { tiles.step(20); await new Promise((r) => setTimeout(r, 0)); }
   physics.world.step();
   const grass = map && new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, index.landmarks[0].street);
@@ -109,6 +112,7 @@ async function start() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) view.nods.much = 0.2;
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
   const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
+  crowd = life.crowd;
   // The browser tests need the same light every time, so there the clock stands.
   const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
   const outdoors = new Outdoors({ sky, air, town, world, rain: new Rain(scene, q.phone ? 900 : q.joined ? 2200 : 4200, map, index.landmarks[0].street) }, weather);
@@ -150,7 +154,9 @@ async function start() {
   const dash = new Dash(q.phone); let keyed: Car | null = null;
   // Rooms are too small to look over somebody's shoulder: inside, one sees with one's own eyes, and outside again as before.
   let before = false;
-  homes.onStep = (inside) => { if (inside) before = view.inside; view.inside = inside || before; view.jump(); };
+  homes.onStep = shops.onStep = (inside) => { if (inside) before = view.inside; view.inside = inside || before; view.jump(); };
+  shops.onGuest = (s) => hud.till.welcome(s.name);
+  const indoors = () => !!(homes.within || shops.within);
   const swap = () => {
     if (life.boarding.busy) return;
     if (ride.driven) {
@@ -178,13 +184,13 @@ async function start() {
     camera.updateMatrixWorld();
     sky.follow(camera, view.look); sky.update(dt, camera.position);
     lamps.update(dt, camera.position, view.look, garage.live, sky.dark); shades?.update(dt, sky.dark, at, lamps.bulbs, garage.live, ride.driven ? ride : null);
-    town.field.indoors(!!homes.within); town.update(camera, view.look, dt);
+    town.field.indoors(indoors()); town.update(camera, view.look, dt);
     far.update(camera, view.look);
     sky.updateFar(renderer, scene, at, far);
     map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
     renderer.info.reset();
     grass?.update(dt, camera, view.look);
-    if (post) { post.reach.value = homes.within ? 0.6 : 1.7; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || homes.within ? 0 : sky.rays }, EYES.value && !ends ? { dt, dark: sky.dark, lids: view.lids, fresh: travel.busy } : null); } else renderer.render(scene, camera);
+    if (post) { post.reach.value = indoors() ? 0.6 : 1.7; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || indoors() ? 0 : sky.rays }, EYES.value && !ends ? { dt, dark: sky.dark, lids: view.lids, fresh: travel.busy } : null); } else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
     renderer, camera, far, built, index, quality: q, landmark: town.centre, land, border,
@@ -194,7 +200,10 @@ async function start() {
 
   /** Advance the game by dt seconds and draw it. */
   const frame = (dt: number, forced?: Partial<Actions>) => {
-    const read = input.read(dt, ride.driven), a: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
+    const read = input.read(dt, ride.driven), asked: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
+    // While one buys, the keys choose from the list.
+    const buying = hud.till.open; hud.till.update(!!shops.till, asked.moveY, asked.jump); const a: Actions = buying ? { ...NO_ACTIONS, open: asked.open, map: asked.map } : asked;
+    if (a.open && buying) { hud.till.close(); input.lock(); a.open = false; } else if (a.open && shops.till && !part) { hud.till.show(shops.till); a.open = false; }
     jump ||= a.jump;
     if (a.use) swap();
     else if (ride.stopping && Math.abs(ride.speed) < CAR.leave * 0.4) { ride.stopping = false; if (ride.driven) swap(); }
@@ -236,20 +245,21 @@ async function start() {
     view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
-    clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, !!homes.within, (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; sky.set(clock.hour); air.update(dt, at, sky.height);
+    clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, indoors(), (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; sky.set(clock.hour); air.update(dt, at, sky.height);
     homes.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying);
+    shops.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying, !!homes.within || homes.state.turn > 0);
     test.pose?.(camera, view.look);
     show(at, dt);
     hud.where(where());
     model.showMini();
     const drawn = renderer.info.render.calls;
-    hud.update(ride.driven, me.flying, near, part?.name ?? (homes.door ? 'home' : null), part ? !!part.car.standsOpen(part.name) : !!homes.door?.open, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+    hud.update(ride.driven, me.flying, near, part?.name ?? (hud.till.open ? null : shops.till ? 'buy' : homes.door ? 'home' : null), part ? !!part.car.standsOpen(part.name) : !!homes.door?.open, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
     // Door mirrors: of the car you look out of, or stand beside.
     if (behind && renderer.info.render.calls === drawn) behind.update(ride.driven ? (view.inside ? ride : null) : garage.live.find((c) => c.dressed.full && c.position.distanceToSquared(camera.position) < 12) ?? null);
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, mirror, clock, sky, outdoors, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, shops, mirror, clock, sky, outdoors, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
@@ -273,7 +283,7 @@ async function start() {
     const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.joined || q.phone ? '_s' : ''}.glb`)))]);
     const roads = graph.default as unknown as RoadGraph; dash.roads(roads.edges); life.open(roads, files);
   };
-  void Promise.all([town.extras(), fleet().then(people)]).then(() => { test.extras = true; }, (e) => console.error(e));
+  void Promise.all([town.extras(), fleet().then(people)]).then(() => { rooms.prepare(); test.extras = true; }, (e) => console.error(e));
   test.ready = true;
 }
 
