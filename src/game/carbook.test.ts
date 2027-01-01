@@ -8,16 +8,16 @@ import { type Base, Remake } from '../render/remake.ts';
 import { BOOK } from './carbook.ts';
 import { SPECS, deal } from './carspecs.ts';
 
-const bases = BASES as unknown as Record<string, Base>, face = fs.readFileSync(new URL('../render/face.ts', import.meta.url), 'utf8');
+const bases = BASES as unknown as Record<string, Base>, rims = fs.readFileSync(new URL('../render/rims.ts', import.meta.url), 'utf8');
 
-test('the book has 144 cars that can be real, each made from a file we have, with a face that is drawn', () => {
+test('the book has 144 cars that can be real, each made from a file we have, with rims that are drawn', () => {
   assert.equal(BOOK.size, 144);
-  for (const [k, { base, sizes: z, style, hp, mass, often }] of BOOK) {
+  for (const [k, { base, sizes: z, rim, hp, mass, often }] of BOOK) {
     assert.ok(bases[base], `${k}: ${base}`); assert.ok(SPECS[k].mass === mass && hp > 50 && often > 0, k);
     assert.ok(z.long > 3 && z.long < 7.5 && z.wide > 1.5 && z.wide < 2.15 && z.high > 1.1 && z.high < 2.8 && mass > 650 && mass < 3000, k);
     // The wheels lie within the car.
     assert.ok(z.nose > z.tyre && z.long - z.nose - z.axles > z.tyre, k);
-    for (const s of Object.values(style)) assert.ok(s === 'none' || s === 'own' || new RegExp(`\\b${s}\\b`).test(face), `${k}: ${s}`);
+    assert.ok(rim === 'steel' || rims.includes(`'${rim}'`), `${k}: ${rim}`);
   }
 });
 
