@@ -16,7 +16,8 @@ import { merge, standIn, surf, tint, tyreRound } from './carshapes.ts';
 import { type Faces, type Style, drawFaces, drawRim, hidden, kept } from './face.ts';
 import type { Field } from './facefield.ts';
 import { Remake, type Sizes } from './remake.ts';
-import { CHANNEL, Surfaces } from './carlook.ts';
+import { CHANNEL, DAY, Surfaces } from './carlook.ts';
+import { INDOOR } from './light.ts';
 import { lit } from './lit.ts';
 
 export interface CarShape {
@@ -124,7 +125,7 @@ export class CarModel {
       }
       if (mat === lens) { const red = kind.startsWith('lensR'), over = name.startsWith('glass_x'); tint(g, red ? c : [0.05, 0.055, 0.06], red ? (over ? 0.34 : 0.7) : over ? 0.08 : 0.13); }
       else tint(g, c, 1, paints ? undefined : own);
-      if (mat === lamps) { const uv = g.getAttribute('uv'), k = new Float32Array(n); for (let i = 0; i < n; i++) k[i] = lamp || uv.getX(i); g.setAttribute('kind', new THREE.BufferAttribute(k, 1)); }
+      if (mat === lamps) { const uv = g.getAttribute('uv'), k = new Float32Array(n); for (let i = 0; i < n; i++) k[i] = lamp || Math.floor(uv.getX(i) * 16); if (!lamp && k.includes(CHANNEL.left)) look.turn.value.z = 0; g.setAttribute('kind', new THREE.BufferAttribute(k, 1)); }
       if (cab) g.deleteAttribute('ao'); // the ceiling belongs to the cabin, not to the closed-in underside of the roof
       surf(g, lamp === CHANNEL.bowl ? 0.12 : lamp >= 0 ? 0.22 : cab ? Math.max(0.6, src.roughness) : src.roughness, lamp === CHANNEL.bowl ? 1 : lamp >= 0 ? 0 : cab ? 0.05 : src.metalness);
       const picture = textured && (mat as THREE.MeshStandardMaterial).map; if (!picture && mat !== this.panel) g.deleteAttribute('uv'); if (mat === src || mat === this.panel) g.deleteAttribute('color');
@@ -350,7 +351,10 @@ export class CarModel {
 
   setPaint(color: number) { this.look.setPaint(color); }
   mirror(street: THREE.Texture) { this.look.mirror(street); }
-  setLamps(brake: boolean, reverse: boolean) { this.look.glow.value.z = brake ? 1 : 0; this.look.glow.value.w = reverse ? 1 : 0; }
+  /** Somebody drives it: daytime lamps, or the real ones in the dark. A parked car has none on. */
+  run(on: boolean) { const g = this.look.glow.value, dark = Math.min(1, INDOOR.lamps); g.x = on ? DAY + dark * 1.5 : 0; g.y = on ? 0.06 + dark * 1.1 : 0; }
+  setTurn(side: number) { const t = this.look.turn.value; t.x = side > 0 ? 1 : 0; t.y = side < 0 ? 1 : 0; }
+  setLamps(brake: boolean, reverse: boolean) { this.look.glow.value.z = brake ? 2.4 : 0; this.look.glow.value.w = reverse ? 1 : 0; }
 }
 
 

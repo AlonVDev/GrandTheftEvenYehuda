@@ -12,6 +12,7 @@ import { wayOut } from './wayout.ts';
 import { redo, show } from './wreckshow.ts';
 import { type Break, Wreck } from './wreck.ts';
 import type { CarKind, CarSpec } from './carspecs.ts';
+import { Signal } from './signal.ts';
 import { CAR } from './config.ts';
 import { type Crash, type Hit, blows, touches } from './crash.ts';
 import { NOT_LOOSE } from './debris.ts';
@@ -33,7 +34,7 @@ const BRAKES: Actions = { ...NO_ACTIONS, jumpHeld: true };
 interface Wheel { at: THREE.Vector3; offset: number; soft: number; rise: number; roll: number; load: number; hit: boolean; normal: THREE.Vector3; ground: THREE.Vector3 }
 
 /** How a car is drawn: the full model, or one of the light ones. */
-export interface CarLook { place(at: THREE.Vector3, turn: THREE.Quaternion): void; setWheel(i: number, key: keyof CarShape['wheels'], drop: number, steer: number, roll: number): void; setLamps(brake: boolean, reverse: boolean): void; full: CarModel | null }
+export interface CarLook { place(at: THREE.Vector3, turn: THREE.Quaternion): void; setWheel(i: number, key: keyof CarShape['wheels'], drop: number, steer: number, roll: number): void; setLamps(brake: boolean, reverse: boolean): void; /** Which indicators shine now: 1 left, -1 right. */ setTurn(side: number): void; full: CarModel | null }
 interface Swing { to: number; v: number; rate: number }
 
 export class Car {
@@ -81,6 +82,7 @@ export class Car {
   private readonly base: number;
   private readonly tyreR: number;
   private flipped = 0;
+  private readonly signal = new Signal();
   private readonly motion: Motion = { ahead: 0, aside: 0, yaw: 0, steer: 0 };
   private readonly spring: { rate: number; travel: number; bar: number };
   private held = false;
@@ -136,7 +138,7 @@ export class Car {
     drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road);
     const does = this.does; does.gas = gas; does.hand = !!a && !this.stopping && hand; does.brake = !!a && (this.stopping || gas * was < -0.4 || (hand && Math.abs(was) < 0.3)); does.back = !!a && (was < -0.4 || (gas < 0 && was < 0.4) || (does.back && was < 0.4 && gas <= 0)); does.aside = m.yaw * m.ahead; does.ahead += ((m.ahead - was) / dt - does.ahead) * Math.min(1, dt * 10);
     this.braking = !!a && (hand || gas * was < -0.4);
-    this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5);
+    this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5); this.look.setTurn(this.signal.step(dt, a ? a.moveX : 0, was));
     for (const w of this.wheels) { this.push.copy(w.normal).multiplyScalar(w.load * dt); if (w.hit) this.body.applyImpulseAtPoint(this.push, w.ground, true); if (!(hand && a)) w.roll = (w.roll + (m.ahead / this.tyreR) * dt) % (2 * Math.PI); }
     if (hits) {
       // The tyres answer to nothing but the rules above: a slope does not pull the car along.
@@ -226,7 +228,7 @@ export class Car {
   draw(alpha: number, dt = 0) {
     this.position.lerpVectors(this.from.p, this.to.p, alpha);
     this.turn.slerpQuaternions(this.from.q, this.to.q, alpha);
-    this.look.place(this.position, this.turn); this.swing(dt); this.look.full?.wipers?.update(dt, this.driven || !!this.driver);
+    this.look.place(this.position, this.turn); this.swing(dt); const full = this.look.full, on = this.driven || !!this.pilot; if (full) { full.run(on); full.wipers?.update(dt, on); }
     for (let i = 0; i < 4; i++) { const w = this.wheels[i]; this.look.setWheel(i, WHEELS[i], -Math.min(w.offset, this.spring.travel + 0.02), i < 2 ? this.motion.steer : 0, w.roll); }
   }
 

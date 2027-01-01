@@ -160,7 +160,7 @@ function rear(pen: Pen, s: Style) {
   pen.lay(o, 4, [0.16, 0.003, 0.006], 0.07, 0, CHANNEL.tail); pen.line([...o, o[0]], 0.006, 5, [0.03, 0.004, 0.005], 0.3, 0);
   // Inside: the brake lamp, the reversing lamp and the indicator.
   const box = [Math.min(...T.out.map((p) => p[0])), Math.max(...T.out.map((p) => p[0])), Math.min(...T.out.map((p) => p[1])), Math.max(...T.out.map((p) => p[1]))], in1 = (u: number, v: number) => pen.at([box[0] + (box[1] - box[0]) * u, box[2] + (box[3] - box[2]) * v]), upright = (box[3] - box[2]) * pen.tall > (box[1] - box[0]) * pen.f.half;
-  for (const [k, c, kind] of [[0.26, CLEAR, CHANNEL.reverse], [0.5, AMBER, 0], [0.74, RED, CHANNEL.brake]] as const) { const [x, y] = upright ? in1(0.6, k) : in1(k, 0.42); pen.lay(round([[x - 0.028, y - 0.014], [x + 0.028, y - 0.014], [x + 0.028, y + 0.014], [x - 0.028, y + 0.014]]), 6, c, 0.15, 0, kind); }
+  for (const [k, c, kind] of [[0.26, CLEAR, CHANNEL.reverse], [0.5, AMBER, CHANNEL.turn], [0.74, RED, CHANNEL.brake]] as const) { const [x, y] = upright ? in1(0.6, k) : in1(k, 0.42); pen.lay(round([[x - 0.028, y - 0.014], [x + 0.028, y - 0.014], [x + 0.028, y + 0.014], [x - 0.028, y + 0.014]]), 6, c, 0.15, 0, kind); }
   if (T.line.length) pen.line(M(T.line), 0.013, 8, [0.8, 0.02, 0.025], 0.2, 0, CHANNEL.tail);
   if (s.tail === 'claw') for (const u of [0.76, 0.88]) pen.line(M([[u, 0.77], [u + 0.04, 0.87]]), 0.018, 8, [0.8, 0.02, 0.025], 0.2, 0, CHANNEL.tail);
   if (s.tail === 'round') for (const u of [0.72, 0.87]) { const [x, y] = pen.at([u, 0.81]); pen.disc(x, y, 0.036, 7, [0.8, 0.02, 0.025], 0.2, 0, CHANNEL.tail); pen.disc(x, y, 0.02, 9, [0.1, 0.004, 0.006], 0.1, 0); }

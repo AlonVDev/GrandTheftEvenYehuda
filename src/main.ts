@@ -274,7 +274,7 @@ async function start() {
   });
   hud.ready();
   const fleet = async () => {
-    const level = async (name: string) => { const [index, data] = await Promise.all([fetch(`${BASE}cars/${name}.json`).then((r) => r.json() as Promise<FleetIndex>), fetch(`${BASE}cars/${name}.bin`).then((r) => r.arrayBuffer())]); return { index, data }; };
+    const level = async (name: string) => { const [index, data] = await Promise.all([fetch(`${BASE}cars/${name}.json`).then((r) => r.json() as Promise<FleetIndex>), assets.file(`cars/${name}.bin`)]); return { index, data }; };
     const levels = await Promise.all(q.fine.files.map(level));
     garage.open({ fleet: new Fleet(levels, 512, sky.street, !q.phone, BOOK), load: (kind) => assets.late(`cars/${kind}${q.suffix}.glb`), inner: (kind) => assets.late(`cars/${kind}_in${q.phone ? '_s' : ''}.glb`), envMap: sky.street, detail: q.phone ? 'far' : 'full', live: q.cars, fine: q.fine });
   };
