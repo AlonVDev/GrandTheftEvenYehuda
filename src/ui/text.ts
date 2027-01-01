@@ -1,7 +1,9 @@
 // Every text a player sees, in Hebrew and English.
+import { PHONE_EN, PHONE_HE } from './text.phone.ts';
 export type Lang = 'he' | 'en';
 
 const he = {
+  ...PHONE_HE,
   title: 'גרנד ת׳פט אבן יהודה',
   subtitle: 'משחק חינמי ברחובות האמיתיים של אבן יהודה',
   play: 'שחק',
@@ -10,10 +12,10 @@ const he = {
   credits: 'קרדיטים',
   close: 'סגירה',
   help_keyboard: 'WASD הליכה · Shift ריצה · רווח קפיצה · עכבר מבט · N מבט מהעיניים · F כניסה לרכב · E פתיחת דלת בית או רכב · T שעה ביום · M מפה',
-  help_touch: 'צד ימין: הליכה (עד הסוף: ריצה) · צד שמאל: מבט',
+  help_touch: 'הסטיק: הליכה, ועד הקצה ריצה · החלקה על המסך: מבט',
   help_gamepad: 'סטיק שמאלי הליכה · סטיק ימני מבט · RT ריצה · לחיצה עליו: מבט מהעיניים · Y כניסה לרכב · X פתיחת דלת בית או רכב · חץ שמאלה: שעה ביום',
   drive_keyboard: 'W גז · S בלם ורוורס · A/D היגוי · רווח בלם יד · N מבט מבפנים · E תא כפפות · F יציאה · M מפה',
-  drive_touch: 'צד ימין: היגוי וגז · צד שמאל: מבט',
+  drive_touch: 'דוושות: גז ובלם · החלקה על המסך: מבט',
   drive_gamepad: 'RT גז · LT בלם · לחיצה על הסטיק הימני: מבט מבפנים · Y יציאה',
   enter: 'היכנס לרכב',
   leave: 'צא מהרכב',
@@ -79,7 +81,7 @@ const he = {
   up: 'למעלה',
   down: 'למטה',
   fly_keyboard: 'WASD תעופה · Shift מהר · רווח למעלה · C למטה · V נחיתה',
-  fly_touch: 'צד ימין: תעופה (עד הסוף: מהר) · צד שמאל: מבט',
+  fly_touch: 'הסטיק: תעופה, ועד הקצה מהר · החלקה על המסך: מבט',
   fly_gamepad: 'סטיק שמאלי תעופה · RT מהר · A למעלה · B למטה · חץ למעלה: נחיתה',
   debug_keyboard: 'מצב בדיקה: V תעופה · M מפה ושיגור',
   debug_touch: 'מצב בדיקה: תעופה בכפתור, שיגור מהמפה',
@@ -96,6 +98,7 @@ const he = {
 };
 
 const en: Record<keyof typeof he, string> = {
+  ...PHONE_EN,
   title: 'Grand Theft Even Yehuda',
   subtitle: 'A free game in the real streets of Even Yehuda',
   play: 'Play',
@@ -104,10 +107,10 @@ const en: Record<keyof typeof he, string> = {
   credits: 'Credits',
   close: 'Close',
   help_keyboard: 'WASD walk · Shift run · Space jump · Mouse look · N first person · F get in the car · E open house and car doors · T time of day · M map',
-  help_touch: 'Left side: walk (all the way: run) · Right side: look',
+  help_touch: 'Stick: walk, to its edge run · Slide on the screen: look',
   help_gamepad: 'Left stick walk · Right stick look · RT run · Press right stick: first person · Y get in the car · X open house and car doors · D-pad left: time of day',
   drive_keyboard: 'W gas · S brake and reverse · A/D steer · Space handbrake · N driver’s view · E glovebox · F get out · M map',
-  drive_touch: 'Left side: steer and gas · Right side: look',
+  drive_touch: 'Pedals: gas and brake · Slide on the screen: look',
   drive_gamepad: 'RT gas · LT brake · Press right stick: driver’s view · Y get out',
   enter: 'Get in the car',
   leave: 'Get out',
@@ -173,7 +176,7 @@ const en: Record<keyof typeof he, string> = {
   up: 'Up',
   down: 'Down',
   fly_keyboard: 'WASD fly · Shift fast · Space up · C down · V land',
-  fly_touch: 'Left side: fly (all the way: fast) · Right side: look',
+  fly_touch: 'Stick: fly, to its edge fast · Slide on the screen: look',
   fly_gamepad: 'Left stick fly · RT fast · A up · B down · D-pad up: land',
   debug_keyboard: 'Debug mode: V fly · M map and teleport',
   debug_touch: 'Debug mode: fly with the button, teleport from the map',

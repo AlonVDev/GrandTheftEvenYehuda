@@ -68,6 +68,10 @@ Updated 2027-01-01.
   plots, and houses that may be missing. Two streets share road 665, so only המחתרת is written on it and not יסמין.
 - Graphics: every device is measured at the start and gets what it can draw; on the big map you can pick high, medium or light yourself (src/render/quality.ts).
   The smoke test drives every kind of car there is.
+- On a phone: a stick under one thumb, gas and brake pedals under the other, a finger anywhere else looks round; buttons come when they are of use. The menu stops the game
+  and sets steering (stick or arrows), the stick's side, look speed, sound, vibration, screen and graphics (src/input/touch.ts, feel.ts, src/ui/menu.ts, phone.css).
+- The game is an app: it can be put on the home screen (public/app.webmanifest), opens over the whole screen, and keeps what it loaded (public/sw.js, files.json from the build),
+  so that it starts without a network where one has been before. Not tried on a real phone yet.
 - Known gaps: nearly all trees of the map are evergreen kinds, because which ones shed their leaves is not known from the aerial; awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.

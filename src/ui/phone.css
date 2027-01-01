@@ -1,0 +1,81 @@
+/* Fingers: stick, pedals and buttons, and the menu. Quiet until touched, so that the town is what one sees.
+   The stick's side is "start" and the buttons' side "end": .lefty turns both round. */
+#touch { --edge: max(1.1rem, env(safe-area-inset-left), env(safe-area-inset-right)); --low: max(1.1rem, env(safe-area-inset-bottom)); position: absolute; inset: 0; direction: ltr; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#touch.lefty { direction: rtl; }
+#touch button { padding: 0; display: grid; place-items: center; color: #fff; background: #141b2170; border: 1.5px solid #ffffff3d; touch-action: none; transition: background .18s, scale .18s cubic-bezier(.3, 1.6, .5, 1), opacity .25s; }
+#touch button.held { background: #f0a93bd9; border-color: #ffffffa6; color: var(--ink); scale: .93; transition-duration: .04s; }
+#touch svg { width: 46%; height: 46%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 1px 1px #0006); }
+#touch button span { pointer-events: none; }
+
+#stick { position: absolute; inset-inline-start: calc(var(--edge) + 1rem); bottom: calc(var(--low) + .9rem); width: 112px; height: 112px; border-radius: 50%; border: 1.5px solid #ffffff3d; background: radial-gradient(circle, #141b2126 40%, #141b2170); opacity: .6; transition: opacity .25s, border-color .2s; pointer-events: none; }
+#stick.on { inset: 0 auto auto 0; opacity: 1; }
+#stick.run { border-color: var(--sun); }
+#knob { position: absolute; left: 31px; top: 31px; width: 50px; height: 50px; border-radius: 50%; background: #fffffff0; box-shadow: 0 2px 8px #0005; transition: translate .14s ease-out; }
+#stick.on #knob { transition: none; }
+#stick.run #knob { background: var(--sun); }
+
+.round { position: absolute; width: 68px; height: 68px; border-radius: 50%; }
+#touch .small { position: static; width: 46px; height: 46px; }
+#jump { inset-inline-end: var(--edge); bottom: var(--low); }
+#sink { inset-inline-end: calc(var(--edge) + 82px); bottom: var(--low); }
+#corner { position: absolute; left: var(--edge); direction: ltr; top: max(.7rem, env(safe-area-inset-top)); display: flex; gap: .55rem; }
+/* What can be done right here: one clear button that comes when it is of use. */
+#deeds { position: absolute; inset-inline-end: var(--edge); bottom: calc(var(--low) + 84px); display: flex; flex-direction: column; align-items: flex-end; gap: .55rem; pointer-events: none; }
+#touch .deed { display: flex; align-items: center; gap: .5rem; height: 50px; padding: 0 1.05rem; border-radius: 25px; font-size: .95rem; white-space: nowrap; pointer-events: auto; animation: come .25s ease-out; }
+#touch .deed svg { width: 24px; height: 24px; }
+#touch #use:not(.held) { background: #f0a93be6; border-color: #fff6; color: var(--ink); text-shadow: none; }
+@keyframes come { from { opacity: 0; transform: translateY(10px); } }
+
+.pedal, .arrow { display: none !important; }
+[data-mode=drive] .pedal, .arrows[data-mode=drive] .arrow { display: grid !important; }
+.pedal { position: absolute; border-radius: 20px; }
+#gas { inset-inline-end: var(--edge); bottom: var(--low); width: 78px; height: 122px; }
+#brake { inset-inline-end: calc(var(--edge) + 92px); bottom: var(--low); width: 88px; height: 84px; }
+#touch #gas svg, #touch #brake svg { width: 38px; height: 38px; }
+#left { inset-inline-start: var(--edge); bottom: calc(var(--low) + .4rem); }
+#right { inset-inline-start: calc(var(--edge) + 92px); bottom: calc(var(--low) + .4rem); }
+/* The arrows point where they steer, whichever hand has them. */
+.lefty #left { inset-inline-start: calc(var(--edge) + 92px); }
+.lefty #right { inset-inline-start: var(--edge); }
+#touch .arrow { width: 80px; height: 80px; }
+[data-mode=drive] #jump { inset-inline-end: calc(var(--edge) + 116px); bottom: calc(var(--low) + 96px); width: 56px; height: 56px; }
+[data-mode=drive] #deeds { bottom: calc(var(--low) + 136px); flex-direction: row-reverse; }
+#touch[data-mode=drive] .deed { width: 50px; padding: 0; justify-content: center; }
+#touch[data-mode=drive] #use:not(.held) { background: #141b2170; border-color: #ffffff3d; color: #fff; }
+
+.touch #mini:not(.model) { background: #141b2170; }
+.touch #mini { left: auto; bottom: auto; top: max(.7rem, env(safe-area-inset-top)); right: max(1.1rem, env(safe-area-inset-right)); width: 122px; height: 92px; border-radius: 14px; box-shadow: 0 0 0 2px #f3f5f1cc, 0 4px 14px #0004; }
+.touch #speed { right: auto; left: 50%; translate: -50% 0; bottom: max(.5rem, env(safe-area-inset-bottom)); direction: ltr; opacity: .9; }
+.touch #speed-value { font-size: 2rem; }
+.touch #help { bottom: auto; top: max(.8rem, env(safe-area-inset-top)); font-size: .88rem; max-width: 46vw; animation: come .4s ease-out; }
+.touch #say { top: calc(3.6rem + env(safe-area-inset-top)); }
+#turn { position: absolute; left: 50%; top: 40%; translate: -50% 0; display: none; background: #0f151ad9; border-radius: 14px; padding: .7em 1.2em; text-align: center; width: max-content; max-width: 80vw; animation: gone 6s forwards; }
+@keyframes gone { 0%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@media (orientation: portrait) {
+  .touch #turn { display: block; }
+  .touch #help { top: calc(10.4rem + env(safe-area-inset-top)); max-width: 88vw; }
+  #touch { --low: max(2.2rem, env(safe-area-inset-bottom)); }
+  .touch #speed { bottom: auto; top: calc(6.9rem + env(safe-area-inset-top)); left: auto; right: max(1.1rem, env(safe-area-inset-right)); translate: none; }
+}
+
+/* A sheet over the still game. */
+.sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: max(.7rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-left)) max(.7rem, env(safe-area-inset-bottom)); background: #0b1014a6; animation: fade .2s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+.paper { width: min(38rem, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain; display: grid; gap: .9rem; padding: 1.1rem 1.3rem; border-radius: 22px; background: #172027f5; box-shadow: 0 12px 40px #0007; }
+.paper h2 { font-size: 1.35rem; line-height: 1.1; }
+.paper ol { padding-inline-start: 1.4em; display: grid; gap: .5rem; }
+.paper .row { flex-wrap: wrap; }
+.paper .row button { min-height: 48px; border-radius: 24px; padding: 0 1.4em; }
+#menu-rows { display: grid; gap: .1rem; }
+#menu-rows > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; padding: .32rem 0; border-top: 1px solid #ffffff14; }
+#menu:not(.touch) .row-touch { display: none !important; }
+.set { display: flex; gap: 3px; padding: 3px; border-radius: 22px; background: #ffffff14; }
+.set button { min-height: 40px; min-width: 64px; padding: 0 .9em; border-radius: 20px; background: none; color: inherit; font-weight: 500; font-size: .92rem; transition: background .15s; }
+.set button[aria-pressed=true] { background: var(--sun); color: var(--ink); font-weight: 700; }
+#start .row { flex-wrap: wrap; }
+#play { min-height: 58px; border-radius: 29px; }
+#start .quiet { min-height: 44px; border-radius: 22px; }
+/* A phone on its side is wide and low: two rows side by side. */
+@media (max-height: 480px) and (min-width: 640px) { .paper { width: min(54rem, 100%); gap: .6rem; padding: .8rem 1.1rem; } #menu-rows { grid-template-columns: 1fr 1fr; column-gap: 1.6rem; } #menu-rows .row-touch:last-child, #menu-rows > div:last-child { grid-column: 1 / -1; } .set button { min-width: 54px; padding: 0 .75em; } }
+@media (max-height: 480px) { .card { gap: .6rem; } #start { padding-block: 1rem; } }
+@media (prefers-reduced-motion: reduce) { #touch button, #knob, .sheet, #touch .deed { transition: none; animation: none; } }

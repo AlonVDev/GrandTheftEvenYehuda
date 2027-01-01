@@ -70,7 +70,9 @@ export class Tiles {
   }
   private dismiss() { this.rooms?.terminate(); this.rooms = null; const all = [...this.insides.values()]; this.insides.clear(); for (const done of all) done(null); }
 
-  private url(name: string) { return new URL(`${this.base}world/${name}.json`, location.href).href; }
+  /** Everything the worker fetched: the page itself never hears of it. */
+  readonly asked = new Set<string>();
+  private url(name: string) { const u = new URL(`${this.base}world/${name}.json`, location.href).href; this.asked.add(u); return u; }
 
   /** Data frame metres. Call a few times a second; it asks for near tiles and drops far ones. */
   around(x: number, y: number) {
