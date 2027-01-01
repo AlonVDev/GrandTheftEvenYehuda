@@ -7,7 +7,7 @@ import { measureRim, type Rim } from '../game/wheelman.ts';
 import type { Tyre } from '../game/wreck.ts';
 import { Dents } from './dent.ts';
 import { type Bit, Bits, bitsOf, type Held } from './carbits.ts';
-import { ARCH, clearWheels, smooth } from './carfit.ts';
+import { ARCH, clearWheels, smooth, wells } from './carfit.ts';
 import { type Extras, PARTS, STEER, WHOLE, partsOf } from './carparts.ts';
 import { mirrors, missing, pressed, seals } from './cardepth.ts';
 import { type Wipers, wipers } from './wipers.ts';
@@ -101,7 +101,7 @@ export class CarModel {
     const look = this.look = new Surfaces(envMap), { paint, solid, lens, lamps } = look, glass = this.glass = look.glass;
     this.setPaint(new THREE.Color(color).getHex());
     let plated = !!made && made.style.lamp !== 'own';
-    const groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    const flatPlates: Piece[] = [], groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>();
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -133,8 +133,9 @@ export class CarModel {
       if (name.startsWith('body_caliper')) { grips.push(g); return; }
       if (bald && name.startsWith('wheel_')) g.scale(bald, bald, bald);
       if (name.startsWith('wheel_')) { g.computeBoundingBox(); half = Math.max(half, g.boundingBox!.max.x, -g.boundingBox!.min.x); }
-      if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else { const q = { g, part: partsOf(o.name, g, this.file), bit: bitsOf(o.name, g, this.file.parts?.[o.name] ?? [], mat === glass, this.file) }; groups.set(mat, [...(groups.get(mat) ?? []), kind === 'plate' && mat === solid ? pressed(q) : q]); plated ||= kind === 'plate'; }
+      if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else { const q = { g, part: partsOf(o.name, g, this.file), bit: bitsOf(o.name, g, this.file.parts?.[o.name] ?? [], mat === glass, this.file) }; groups.set(mat, [...(groups.get(mat) ?? []), q]); if (kind === 'plate' && mat === solid) flatPlates.push(q); plated ||= kind === 'plate'; }
     });
+    if (flatPlates.length) { const body = [...groups.values()].flat().filter((q) => !flatPlates.includes(q)); groups.set(solid, groups.get(solid)!.map((q) => (flatPlates.includes(q) ? pressed(q, body) : q))); }
     if (own || this.file.ownWheel) { this.file.ownWheel = true; const g = standIn(this.file.steer!, this.file.steerAxis!); for (const v of g.getAttribute('position').array) ring.push(v * scale); surf(g, 0.5, 0); groups.set(solid, [...(groups.get(solid) ?? []), { g, part: partsOf('steer_own', g, this.file), bit: new Uint8Array(g.index!.count / 3) }]); }
     const e = this.shape.eye; this.rim = measureRim(ring, this.shape.steer ?? [e[0], e[1] - 0.42, e[2] + 0.5], this.file.steerAxis ?? [0, 0.408, -0.913]);
     if (made) { this.fields = drawFaces(groups as never, { paint, solid, lamps, glass, lens }, made.style, this.file, ready); half = drawRim(made.style.wheel, wheels.get(look.tyre)!, half, (g) => wheels.set(solid, [g])); }
@@ -145,6 +146,7 @@ export class CarModel {
     // Nothing of the body where a wheel goes.
     const W = this.file.wheels, middles = WHEELS.map((k) => W[k]), solids: THREE.BufferGeometry[] = []; for (const [mat, list] of groups) if (mat !== glass && mat !== lens) for (const q of list) solids.push(q.g);
     clearWheels(solids, middles, this.file.tireR, half * this.size.x);
+    { const g = wells(solids, middles, this.file.tireR, half * this.size.x, detail === 'full' ? 28 : 14), n = g.index!.count / 3; groups.set(solid, [...at(solid), { g, part: new Uint8Array(n), bit: new Uint8Array(n) }]); }
     const held: Held[] = [];
     for (const [mat, list] of groups) {
       const mesh = new THREE.Mesh(merge(list.map((q) => q.g)), mat), { from, bits } = sorted(mesh.geometry, list);

@@ -42,3 +42,15 @@ test('a wet road lets the car slide, and the handbrake always does', () => {
 });
 
 test('left alone it rolls out and stands', () => { const s = run('leon', 14).step(600, 0, 0); within(s.m.ahead, 2, 8, 'after ten seconds'); assert.ok(run('leon', 3).step(900, 0, 0).m.ahead === 0); });
+
+test('the car answers the wheel at once and straightens out quickly, on dry and wet roads', () => {
+  for (const road of [ROAD.dry, ROAD.wet]) for (const v of [6, 14, 22]) {
+    const full = Math.abs(run('leon', v, road).step(50, 0.35, 1).m.yaw), s = run('leon', v, road).step(14, 0.35, 1);
+    assert.ok(Math.abs(s.m.yaw) > full * 0.88, `${v} m/s: ${s.m.yaw} of ${full} after a quarter of a second`);
+    s.step(40, 0.35, 1).step(20, 0.35, 0); assert.ok(Math.abs(s.m.yaw) < full * 0.12, `${v} m/s: still turns with ${s.m.yaw}`);
+  }
+});
+
+test('a slide ends soon after the handbrake is let go', () => {
+  for (const road of [ROAD.dry, ROAD.wet]) { const s = run('leon', 14, road).step(36, 0, 1, true); assert.ok(Math.abs(s.m.aside) > 2); s.step(27, 0.5, 0); assert.ok(Math.abs(s.m.aside) < s.m.ahead * 0.07, `${road}: ${s.m.aside}`); }
+});

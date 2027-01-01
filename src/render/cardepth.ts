@@ -47,15 +47,24 @@ function corners(g: THREE.BufferGeometry, t: number, n: THREE.Vector3) { const p
 /** Axes of a flat thing that faces `n`: x to the right of who looks at it, y up. */
 function axes(n: THREE.Vector3) { Z.copy(n).normalize(); X.set(0, 1, 0).cross(Z).normalize(); Y.copy(Z).cross(X); return M.makeBasis(X, Y, Z); }
 
-/** The plates of a file, flat sheets, made into pressed ones of the same size in the same place. */
-export function pressed(q: Piece): Piece {
+/** Israel's long plate, half its width and height, metres. */
+const LONG = { w: 0.26, h: 0.055 };
+/** How far a long plate has to stand in front of a small one's place so that the body round it does not cut it, or null where it has no room: too much in the way, or hardly anything behind it. Its ends may reach over the opening of a grille. */
+function room(body: readonly Piece[], to: number, at: THREE.Vector3): number | null {
+  const cell = 0.02, nx = 26, ny = 6, { far } = outline(body, to, at.x - LONG.w, at.y - LONG.h, cell, nx, ny, -Infinity, Infinity), z = at.z * to; let most = -Infinity, held = 0;
+  for (const f of far) { if (f > z - 0.09) held++; most = Math.max(most, f - z); }
+  return most > 0.022 || held < far.length * 0.5 ? null : Math.max(0, most + 0.004);
+}
+
+/** The plates of a file, flat sheets, made into pressed ones in the same place: long ones, as cars have here, where `body` leaves the room, or else of the size in the file. */
+export function pressed(q: Piece, body: readonly Piece[]): Piece {
   const g = q.g, part: number[] = [], bit: number[] = [], all: Soup = { pos: [], nrm: [], col: [], srf: [] }, n = new THREE.Vector3(), sum = new THREE.Vector3(), v = new THREE.Vector3();
   for (const to of [1, -1]) {
     const pts: THREE.Vector3[] = []; let one = 0; sum.set(0, 0, 0);
     for (let t = 0; t < g.index!.count / 3; t++) { corners(g, t, n); if (A.z * to <= 0) continue; one = t; if (n.z * to > 0) sum.add(n); pts.push(A.clone(), B.clone(), C.clone()); }
     if (!pts.length || sum.lengthSq() < 1e-10) continue;
     const turn = axes(sum).clone(), back = turn.clone().invert(), box = new THREE.Box3().setFromPoints(pts.map((p) => p.applyMatrix4(back))), mid = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()); if (size.x < 0.1 || size.y < 0.05) continue;
-    const s = plate(size.x / 2, size.y / 2);
+    const free = size.x / size.y > 3.5 ? null : room(body, to, v.copy(mid).setZ(box.max.z).applyMatrix4(turn)), s = free === null ? plate(size.x / 2, size.y / 2) : plate(LONG.w, LONG.h); if (free) box.max.z += free;
     for (let i = 0; i < s.pos.length; i += 3) { v.set(s.pos[i] + mid.x, s.pos[i + 1] + mid.y, s.pos[i + 2] + box.max.z).applyMatrix4(turn).toArray(s.pos, i); v.set(s.nrm[i], s.nrm[i + 1], s.nrm[i + 2]).transformDirection(turn).toArray(s.nrm, i); }
     for (const k of ['pos', 'nrm', 'col', 'srf'] as const) for (const x of s[k]) all[k].push(x);
     for (let i = 0; i < s.pos.length / 9; i++) { part.push(q.part[one]); bit.push(q.bit[one]); }
@@ -81,7 +90,7 @@ function outline(pieces: readonly Piece[], to: number, x0: number, y0: number, c
 
 /** Plates for a file that has none: where the nose and the tail are flattest, in the middle between the bumper's foot and the lamps. */
 export function missing(pieces: readonly Piece[], high: number): Piece[] {
-  const out: Piece[] = [], n = new THREE.Vector3(), W = 0.26, H = 0.055, cell = 0.02, nx = 31, ny = 50, low = 0.16;
+  const out: Piece[] = [], n = new THREE.Vector3(), { w: W, h: H } = LONG, cell = 0.02, nx = 31, ny = 50, low = 0.16;
   for (const to of [1, -1]) {
     const { far } = outline(pieces, to, -0.3 - cell / 2, low - cell / 2, cell, nx, ny, 0, Infinity), s: Soup = { pos: [], nrm: [], col: [], srf: [] };
     let best = 0.16, spot: [number, number, number] | null = null;

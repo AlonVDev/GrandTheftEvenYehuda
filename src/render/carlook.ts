@@ -85,7 +85,8 @@ const FLAKES: Edit = (f) => f.replace('void main() {', RELIEF + 'uniform float u
   // A picture of the street has no lamp as bright as the real sky has: lacquer gets some of it back.
   .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
   #ifdef USE_CLEARCOAT
-    clearcoatRadiance *= 1.45;
+    // Seen flat along the side lacquer mirrors nearly everything by itself: more there would bleach the colour.
+    clearcoatRadiance *= mix(1.45, .7, pow(1. - saturate(dot(clearcoatNormal, normalize(vViewPosition))), 2.));
   #endif`)
   // Police and the like: where the picture is solid it lies over the paint.
   .replace('#include <map_fragment>', `#ifdef USE_MAP

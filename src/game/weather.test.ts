@@ -6,7 +6,7 @@ const winter = () => new Date(2027, 0, 15), summer = () => new Date(2027, 6, 15)
 
 test('rain makes the street wet and slippery, and it dries again', () => {
   const w = new Weather(() => 0.5, winter); w.pick('rain', 'date', 12);
-  for (let i = 0; i < 1200; i++) w.update(0.05, 12); assert.ok(w.wet > 0.95 && w.puddles > 0.3, `${w.wet} ${w.puddles}`); assert.ok(w.road < 0.66);
+  for (let i = 0; i < 1200; i++) w.update(0.05, 12); assert.ok(w.wet > 0.95 && w.puddles > 0.3, `${w.wet} ${w.puddles}`); assert.ok(w.road < 0.72);
   w.pick('clear', 'date', 12); for (let i = 0; i < 8000; i++) w.update(0.05, 12); assert.equal(w.wet, 0); assert.equal(w.road, 1);
 });
 

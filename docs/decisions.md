@@ -111,7 +111,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Building models change only when they are wrong against the real building. A request such as "make it a lot
   bigger" gets a no, because it would break the model (Alon, 2026-12-28).
 - Cars drive like real ones (Amit, 2027-01-01, in place of White City's rules of 2026-12-28): real weight, horsepower, air and tyres (src/game/carspecs.ts, estimates from memory), one grip shared by
-  braking and bends (src/game/drive.ts), 9.81 m/s² of fall. Wet roads hold 62 %. `npm run smoke -- handling` checks it against what real cars of this size do.
+  braking and bends (src/game/drive.ts), 9.81 m/s² of fall. Wet roads hold 68 %, an estimate. The wheel answers within 0.2 s and slides are caught as with stability control (HANDS in drive.ts; Amit, 2027-01-01). `npm run smoke -- handling` checks it against what real cars of this size do.
 - Hands hold the steering wheel's real rim, measured from each car's file (src/game/wheelman.ts, src/render/grip.ts); the wheel shown turns 4 times as far as the road wheels, no faster than hands can.
   Where the gear lever stands is a guess, and the Cybertruck's wheel is our own shape: its file has none (Amit, 2026-12-31).
 - Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,
@@ -137,6 +137,8 @@ One line each. Replace a line when it changes; git keeps the history.
   presses a key for the indicators: whoever turns the wheel well at a junction's speed shows them (src/game/signal.ts).
 - Every car gets pressed number plates without a number, rubber round its panes and real door mirrors when it is loaded (src/render/cardepth.ts), so no car file grows. The mirrors of the car
   you sit in or stand beside show the street behind, drawn small every second frame (src/render/rearview.ts). Metal, plastic and paint have a fine relief in the shader (Amit, 2027-01-01).
+- Every car gets black wells over its wheels (src/render/carfit.ts) and Israel's long plates, 52 x 11 cm, where its bumper has room for them (src/render/cardepth.ts; Amit, 2027-01-01).
+- Car models are fetched nearest first, two files at once, and up to 40 m ahead at walking pace (src/game/carqueue.ts; session, 2027-01-01).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
   Only the nearest are real cars; the others are light models drawn in one go: the finest within 120 m (100 m on strong phones, 60 m on others),
   a middle one, and the lightest far away. Where many cars stand together, only the nearest get the finest (Amit, 2026-12-28).

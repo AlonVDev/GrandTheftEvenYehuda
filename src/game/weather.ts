@@ -1,5 +1,6 @@
 // The weather of the game: what the sky does now, how wet the street is, and what time of the year it is. It follows the climate of the town
 // (climate.ts), or the real weather there at this moment when the device is online (Open-Meteo, CC BY 4.0), or what the player picked.
+import { ROAD } from './drive.ts';
 import { DAY, type Season, type Sky, dayOf, growthAt, pickSky, seasonOf, skyOfCode, warmth } from './climate.ts';
 
 /** The middle of the town, rounded: nothing about the player is sent. */
@@ -50,7 +51,7 @@ export class Weather {
   get live() { return this.choice === 'real' && !!this.real && this.season === 'date'; }
   warm(hour: number) { return this.live ? this.real!.warm : warmth(this.day, hour, this.sky); }
   /** How well the roads hold, as a share of dry asphalt. */
-  get road() { return 1 - 0.38 * Math.min(1, this.wet * 1.1); }
+  get road() { return 1 - (1 - ROAD.wet) * Math.min(1, this.wet * 1.1); }
 
   /** The player picked something: the climate starts anew, too. `at once`: without the slow change of the sky. */
   pick(choice: WeatherChoice, season: SeasonChoice, hour: number) { this.choice = choice; this.season = season; this.spell = 0; this.turn(hour); }
