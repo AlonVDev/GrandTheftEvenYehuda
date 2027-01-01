@@ -71,6 +71,7 @@ export class Figure {
   /** How finely somebody is drawn: 0 close, 1 from ten metres on, 2 from twenty-five on. */
   level(k: number) {
     k = this.levels.length - 3 + k; k = Math.max(0, Math.min(this.levels.length - 1, k));
+    if (this.life) this.life.far = this.levels.length > 1 && k === this.levels.length - 1;
     if (k === this.shown) return;
     const on = this.fists; if (on) this.hold(false);
     this.levels.forEach((l, i) => { l.visible = i === k; }); this.shown = k; if (on) this.hold(true);

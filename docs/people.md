@@ -35,3 +35,15 @@ Nobody blinked, breathed or looked at anything.
 | F09 | the same | fringe of flat boards |
 
 The game has no police, thugs or shopkeepers of their own: shop staff and drivers come from the same people. Eight faces for the whole town, so the same one often stood twice.
+
+## After the upgrade (2027-01-01)
+
+| | Before | Now |
+|---|---|---|
+| Player, triangles near / middle / far | 8.0k on phones, one shape | computers 70k / 19k / 7.7k, strong phones 22k / 7.4k / 3.5k, light phones 7.4k / 3.5k |
+| Different people in the streets | 8, light phones 4 | computers 18, strong phones 8, light phones 4, each with other colours the second time |
+| Skin, eyes, hair, cloth | one plain surface | own light for each (src/render/skin.ts) |
+| Life | recorded walk only | breath, weight, blinks, gaze, speech, fear, pain, sweat, rain (src/game/alive.ts) |
+
+Light phones do without pores, threads, the second shine of hair and the finest shape: each is work per pixel or download that those phones don't have to spare.
+Still weak: hair of cut-out locks looks a little rough at the edge, clothes swing but don't fold anew, a jacket is the shirt made thicker, and hands have one relaxed pose and a fist.

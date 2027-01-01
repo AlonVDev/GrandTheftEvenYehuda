@@ -17,6 +17,8 @@ export class Alive {
   sweat = 0;
   /** 1 under an umbrella or a roof. */
   dry = 0;
+  /** Too far away for anybody to see a face: only the recorded movement. */
+  far = false;
   private readonly living: Living;
   private readonly chest: THREE.Object3D;
   private readonly head: THREE.Object3D;
@@ -31,6 +33,7 @@ export class Alive {
   private glance = [0, 0];
   private until = 0;
   private speed = 0;
+  private stride = 0;
   private readonly was: [THREE.Quaternion, THREE.Quaternion];
   private moved = false;
   private readonly q = new THREE.Quaternion();
@@ -48,7 +51,8 @@ export class Alive {
 
   /** After the recorded movement of this frame, for somebody who goes `speed` metres per second. */
   move(dt: number, speed: number) {
-    this.t += dt; const t = this.t, still = 1 - Math.min(1, speed / 0.6); this.rest(); this.was[0].copy(this.chest.quaternion); this.was[1].copy(this.head.quaternion); this.moved = true;
+    this.t += dt; if (this.far) { this.rest(); return; }
+    const t = this.t, still = 1 - Math.min(1, speed / 0.6); this.rest(); this.was[0].copy(this.chest.quaternion); this.was[1].copy(this.head.quaternion); this.moved = true;
     // Standing, the weight goes slowly from one side to the other, and the head stays nearly level.
     const lean = (Math.sin(t * 0.37) + 0.5 * Math.sin(t * 0.83 + 1)) * 0.016 * still;
     this.chest.quaternion.multiply(this.q.setFromEuler(this.e.set(Math.sin(t * 0.29) * 0.008 * still, lean * 0.9, lean)));
@@ -57,7 +61,7 @@ export class Alive {
   }
 
   /** For somebody whose body is held in a pose: at a wheel, or on the ground. Only the face lives. */
-  sit(dt: number) { this.t += dt; this.face(dt, 0); }
+  sit(dt: number) { this.t += dt; if (!this.far) this.face(dt, 0); }
 
   private look(dt: number, still: number) {
     let yaw = this.glance[0], pitch = this.glance[1];
@@ -89,8 +93,8 @@ export class Alive {
     this.tired += ((speed > 3.5 ? 1 : 0) - this.tired) * Math.min(1, dt * (speed > 3.5 ? 0.25 : 0.08));
     const b = Math.sin(t * (1.6 + 2.2 * this.tired)); body.x = (0.5 + 0.5 * b) * (1 + 1.6 * this.tired); body.y = Math.max(this.sweat, this.tired * 0.6); body.z += (this.dry - body.z) * k;
     // Hair and wide clothes come after the body, and swing with every step.
-    const a = THREE.MathUtils.clamp((speed - this.speed) / Math.max(dt, 0.001), -12, 12), step = speed * 3.9; this.speed = speed;
-    swing.z += (-0.007 * speed - 0.004 * a - swing.z) * k; swing.x = Math.sin(t * step * 0.5) * 0.006 * Math.min(1.6, speed) + Math.sin(t * 1.1) * 0.0015; swing.y = Math.abs(Math.sin(t * step * 0.5)) * 0.004 * Math.min(2, speed);
+    const a = THREE.MathUtils.clamp((speed - this.speed) / Math.max(dt, 0.001), -12, 12), step = Math.sin((this.stride = (this.stride + dt * speed * 1.95) % (2 * Math.PI))); this.speed = speed;
+    swing.z += (-0.007 * speed - 0.004 * a - swing.z) * k; swing.x = step * 0.006 * Math.min(1.6, speed) + Math.sin(t * 1.1) * 0.0015; swing.y = Math.abs(step) * 0.004 * Math.min(2, speed);
   }
 }
 const SCALE = new THREE.Vector3();

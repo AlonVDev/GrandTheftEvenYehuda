@@ -31,3 +31,8 @@ test('a scared face has an open mouth and raised brows, a calm one a shut mouth'
   const { life, living } = body(); life.mood = 'scared'; for (let i = 0; i < 60; i++) life.move(1 / 60, 4.6); assert.ok(living.face.y > 0.4 && living.face.w > 0.7);
   life.mood = 'calm'; for (let i = 0; i < 900; i++) life.move(1 / 60, 0); assert.ok(living.face.y < 0.12 && living.face.w < 0.2);
 });
+
+test('hair and clothes swing without a jump while somebody starts to run after an hour in town', () => {
+  const { life, living } = body(); for (let i = 0; i < 3600; i++) life.sit(1); let was = living.swing.x, most = 0;
+  for (let i = 0; i < 120; i++) { life.move(1 / 60, Math.min(4.6, i * 0.05)); most = Math.max(most, Math.abs(living.swing.x - was)); was = living.swing.x; } assert.ok(most < 0.003, String(most));
+});

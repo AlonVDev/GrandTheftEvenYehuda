@@ -28,6 +28,8 @@ HEAD = 1900
 STRIDE_MPS = {"walk": 2.1, "run": 5.8}
 
 
+# Triangles of hair up close.
+HAIR = 21000
 # Triangles of the middle and the far level; of the hair a share of the locks.
 MID = {"head": HEAD, "body": 0.8, "hair": 1}
 FAR = {"head": 420, "body": 900, "hair": 0.34}
@@ -107,7 +109,9 @@ def person(wc, name, kind, out):
     if name in ("M08", "C1", "C2", "C3"):  # M08 has the face of a real person; the others are police
         sys.exit(f"FAIL {name} is not for the streets")
     M, pos, nrm, uv, skin, weight, live, parts, simple, mouth = read(wc, name, light)
-    levels = [] if phone else [("person", parts)]
+    # The densest hair has more locks than one can see.
+    hair = {"hair": parts["hair"]} if "hair" in parts else {}
+    levels = [] if phone else [("person", parts | fewer(pos, uv, M, hair, {"hair": min(1, HAIR / len(hair["hair"]))} if hair else {}, True))]
     levels.append(("person_mid", fewer(pos, uv, M, simple, MID, True)))
     levels.append(("person_far", fewer(pos, uv, M, levels[-1][1], FAR, False)))
     # Only the points somebody uses.
