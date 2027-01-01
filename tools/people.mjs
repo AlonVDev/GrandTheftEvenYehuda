@@ -1,5 +1,5 @@
-// npm run people -- <out.jpg> [tier] [who,who] [what:person:hour[:turn[:mood[:lids]]] ...] [0|1|2: how finely] [wet] [walk] [12C: how warm]: people of public/people in one sheet of pictures, in the game's own
-// light, without the town. what: face, eyes, chest, hand, body, group; person: place in the list.
+// npm run people -- <out.jpg> [tier] [who,who] [what:person:hour[:turn[:mood[:lids]]] ...] [0|1|2: how finely] [wet] [shade] [walk|run] [12C: how warm]: people of public/people in one sheet of pictures, in the game's own
+// light, without the town. what: face, head, eyes, chest, hand, body, group; person: place in the list.
 import fs from 'node:fs';
 import { browser, serve } from './lib/page.mjs';
 
@@ -11,11 +11,11 @@ try {
   page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`${server.url}tools/studio/index.html?quality=${tier}&who=${who}&level=${flags.find((f) => /^[012]$/.test(f)) ?? 0}&warm=${flags.find((f) => /^\d+C$/.test(f))?.slice(0, -1) ?? 22}`);
   await page.waitForFunction(() => window.__studio, null, { timeout: 60000 });
-  const sheet = await page.evaluate(async ([shots, W, H, COLS, wet, walk]) => {
+  const sheet = await page.evaluate(async ([shots, W, H, COLS, wet, walk, shade]) => {
     const s = window.__studio, c = Object.assign(document.createElement('canvas'), { width: W * COLS, height: H * Math.ceil(shots.length / COLS) }), g = c.getContext('2d');
-    for (const [i, t] of shots.entries()) { const [what, k, hour, turn = 0, mood = 'calm', shut] = t.split(':'), im = new Image(); im.src = s.shoot(what, +k, +hour, { w: W, h: H, turn: +turn, mood, shut: shut === undefined ? undefined : +shut, wet, walk }); await im.decode(); g.drawImage(im, (i % COLS) * W, Math.floor(i / COLS) * H); }
+    for (const [i, t] of shots.entries()) { const [what, k, hour, turn = 0, mood = 'calm', shut] = t.split(':'), im = new Image(); im.src = s.shoot(what, +k, +hour, { w: W, h: H, turn: +turn, mood, shut: shut === undefined ? undefined : +shut, wet, walk, shade }); await im.decode(); g.drawImage(im, (i % COLS) * W, Math.floor(i / COLS) * H); }
     return { url: c.toDataURL('image/jpeg', 0.93), ...s.info };
-  }, [shots, W, H, COLS, flags.includes('wet') ? 1 : 0, flags.includes('walk') ? 1.4 : 0]);
+  }, [shots, W, H, COLS, flags.includes('wet') ? 1 : 0, flags.includes('run') ? 4.6 : flags.includes('walk') ? 1.4 : 0, flags.includes('shade')]);
   fs.mkdirSync('out', { recursive: true }); fs.writeFileSync(out, Buffer.from(sheet.url.split(',')[1], 'base64'));
   console.log(`${errors.length ? 'FAIL' : 'PASS'} ${out}: ${shots.length} pictures, last one ${sheet.calls} calls, ${sheet.tris} triangles`);
 } catch (e) { console.log('FAIL', String(e).slice(0, 400)); code = 1; } finally { await b.close(); await server.close(); }

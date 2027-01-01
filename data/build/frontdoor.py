@@ -79,7 +79,8 @@ class Fronts:
         self.own = {b["id"]: k for k, b in enumerate(buildings)}
         self.tree = STRtree(self.shapes)
         self.trees = cKDTree([t[:2] for t in trees])
-        self.ways = [(LineString(r["pts"]), 0 if r["class"] in DRIVE else LESSER[r["class"]]) for r in roads if r["class"] in DRIVE or r["class"] in LESSER]
+        roads = [r for r in roads if r["class"] in DRIVE or r["class"] in LESSER]
+        self.ways, self.names = [(LineString(r["pts"]), 0 if r["class"] in DRIVE else LESSER[r["class"]]) for r in roads], [r.get("name") for r in roads]
         self.lines = STRtree([w for w, _ in self.ways])
         pave, self.fronts = Cells(paving.buffer(AT_STREET)), {}
         for p in plots:
@@ -90,9 +91,11 @@ class Fronts:
                     self.fronts[i] = front
 
     def goal(self, b):
-        """What the door should look at: the side of the plot along the street of the house, or that street itself. Of a corner plot the nearer street counts."""
+        """What the door should look at: the side of the plot along the street of the house, or that street itself. Of a corner plot the street of the address counts, or else the nearer one."""
         shape, front = self.shapes[self.own[b["id"]]], self.fronts.get(b["id"])
         near = [k for k in self.lines.query(shape.buffer(90)) if front is None or self.ways[k][0].distance(front) < BESIDE]
+        streets = {q[1] for q in b.get("numbers", ())}
+        near = [k for k in near if self.names[k] in streets] or near
         k = min(near, key=lambda k: (self.ways[k][0].distance(shape) + self.ways[k][1], k), default=None)
         if k is None:
             return front

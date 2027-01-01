@@ -22,6 +22,13 @@ Tests: `.venv/bin/pytest tools`.
   each. The /map page shows the same queue. Run only one download at a time.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
 
+## council_addresses.py: house numbers and street names
+
+    .venv/bin/python tools/council_addresses.py /mnt/project-files/govmap-shapes/raw/layers/town
+
+- Turns the council's raw answers (not in git) into data/facts/addresses.json. It asks GovMap for nothing.
+- data/build/addresses.py puts them in the map: names on roads and boards, and a sign on the wall for every number.
+
 ## photo_check.py: our map against the aerial photo
 
     .venv/bin/python data/build/run.py 1_import 2_layout

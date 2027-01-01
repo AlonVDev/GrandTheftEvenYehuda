@@ -33,7 +33,8 @@ export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, 
   else if (gas > 0) pull = gas * Math.min(hold * PULL, (spec.hp * HP * REACHES) / (spec.mass * Math.max(3, fast)));
   else if (gas < 0) pull = gas * Math.min(2.6, hold * PULL) * Math.max(0, 1 - Math.max(0, -v) / REVERSE);
   else v = toZero(v, COAST * Math.min(1, fast / 4 + 0.25) * dt);
-  const before = v; v += pull * dt; if (pull * before < 0 && v * before < 0) v = 0;
+  // Braking ends at a stand. A car that stands still is never quite still, and must be free to go either way.
+  const before = v; v += pull * dt; if (Math.abs(before) > 0.02 && v * before < 0) v = 0;
   v = toZero(v, (ROLL + (spec.air * fast * fast) / spec.mass) * dt);
   if (hand) v = toZero(v, hold * (driven ? 0.55 : 0.9) * dt);
   // What is left of the grip for going round the bend. Brakes that don't lock leave the front wheels something.

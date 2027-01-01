@@ -1,4 +1,4 @@
-"""White City's patios, carports, roof rooms, solar fields, wall panels, pergolas, gas cylinders, garden tables and house numbers
+"""White City's patios, carports, roof rooms, solar fields, wall panels, pergolas, gas cylinders and garden tables
 (data/in/wc/houses.json), moved along with our houses. What has no room at our house is left out."""
 import math
 from collections import Counter
@@ -15,7 +15,6 @@ SLAB, HEAD = 0.15, 2.35  # a patio over its highest ground; its roof over that
 TUCK = 0.3            # a patio may reach this far under the wall of the house
 POST, BEAM = 0.1, (0.07, 0.14)
 PERGOLA = {"wide": 3.2, "deep": 2.4, "high": 2.65, "from": 3.1, "slope": 0.6}
-PLATE = {"up": 1.95, "flat": 2.35, "half": 0.24, "over": 2.38, "aside": (1.17, 0.95, 1.4, 1.7, 2.1, 2.6)}
 TONE = {"stone": "#efe7d6", "wood": "#a8784f"}
 
 
@@ -49,7 +48,7 @@ def corners(x, y, w, d, yaw, m=0.0):
 class HouseParts:
     def __init__(self, buildings, before, T, paving, fences, steps, trees):
         self.T, self.paving, self.count = T, paving, Counter()
-        self.boxes, self.places, self.plates, self.slabs = [], {"kit_gas": [], "kit_gset": []}, [], []
+        self.boxes, self.places, self.slabs = [], {"kit_gas": [], "kit_gset": []}, []
         self.rings = [Polygon(b["ring"]) for b in buildings]
         self.walls = [LineString([p[:2] for p in f["pts"]]) for f in fences]
         self.trunks = [Point(t[0], t[1]) for t in trees]
@@ -85,8 +84,6 @@ class HouseParts:
                 self.places["kit_gas"].append([round(x, 2), round(y, 2), round(z + 0.02, 2), round(r[2] + turn, 3), 1])
         if "pergola" in q and b.get("doorAt"):
             self.pergola(b, q["pergola"][2])
-        if "number" in q and b.get("doorAt"):
-            self.plate(b, *q["number"])
 
     def free(self, shape, steps=True):
         """No other wall, road, pavement or door step there."""
@@ -178,22 +175,3 @@ class HouseParts:
             self.add("paint", *at(k * (W / 2 - 0.08), D / 2 + 0.1), z + H - 0.2, D + 0.2, 0.1, 0.2, yaw + math.pi / 2, color)
         for k in range(8):
             self.add("paint", *at(0, 0.25 + 0.32 * k), z + H, W + 0.25, 0.05, 0.1, yaw, color)
-
-    def plate(self, b, number, street):
-        """The number beside the front door, clear of windows; over the door where there is no room."""
-        x, y, nx, ny = b["doorAt"][:4]
-        e, t0 = b["door"][:2]
-        a, c = b["ring"][e], b["ring"][(e + 1) % len(b["ring"])]
-        l = math.dist(a, c)
-        ux, uy = (c[0] - a[0]) / l, (c[1] - a[1]) / l
-        up = PLATE["flat"] if b["kind"] == "apartments" else PLATE["up"]
-        busy = [(o[1], o[3] / 2) for o in b["openings"] if o[0] == e and abs(o[2] - up) < o[4] / 2 + 0.25] + [(q[1], 0.15) for q in b.get("parts", []) if q[0] == e and q[2] < up + 0.2]
-        for aside in PLATE["aside"]:
-            for t in (t0 + aside, t0 - aside):
-                if PLATE["half"] + 0.05 < t < l - PLATE["half"] - 0.05 and all(abs(t - o) > half + PLATE["half"] + 0.05 for o, half in busy):
-                    return self.nail(a[0] + ux * t, a[1] + uy * t, b["base"] + up, nx, ny, number, street)
-        self.nail(x, y, b["base"] + PLATE["over"], nx, ny, number, street)
-
-    def nail(self, x, y, z, nx, ny, number, street):
-        self.count["house numbers"] += 1
-        self.plates.append({"x": round(x, 2), "y": round(y, 2), "z": round(z, 2), "nx": round(nx, 3), "ny": round(ny, 3), "number": number, "street": street})

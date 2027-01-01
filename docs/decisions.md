@@ -34,7 +34,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite (Alon, 2026-12-26,
   with the plan).
 - White City is copied only at v191, commit 491586d, its last update, and GEY only at acd86b3
-  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 4 (building 2799, White City v194) and HaHadarim 78 (1220 and its wing 211220, v165) have
+  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 8 (building 2799, White City v194) and HaHadarim 149 (1220 and its wing 211220, v165) have
   their doors, windows and rooms from there, within the aerial's outline. v193 had taken the corner house, 2796, for number 4 (Amit, 2026-12-31).
 - White City's tone curve is used on every device, with less brightening of shade and less added
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
@@ -71,8 +71,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Places filmed on foot are described in one facts file each (data/facts/, listed in PLACES of data/build/hadassim.py). One can cut a corner out of
   a White City building and give it a new one: the mall's entrance is level with its plaza and about a metre over the street, as in Amit's video (session, 2026-12-31).
 - Every house can be entered (Amit, with Alon's agreement as Amit reports it, 2026-12-31; was: not in the first version). The outside stays as it is. Rooms and
-  furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 4
-  and HaHadarim 78 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
+  furniture are invented for each house from its outline, storeys, windows and front door, and nothing is downloaded for them. Irus HaArgaman 8
+  and HaHadarim 149 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
 - Shops can be walked into (Amit, 2026-12-31). Their rooms are a usual shop of their kind, as deep as the building allows, never a copy claimed to be the real one. The wall is opened by cutting the town's triangles
   (src/world/cut.ts) while one is near, so the map build stays as it is. Goods have no brands, prices are estimates, staff are the same made-up people as in the streets (session, 2027-01-01).
 - Money is only for shops: ₪500 at the start, kept in the browser, and the bank hands out more, so that nobody is ever stuck (session, 2027-01-01).
@@ -97,7 +97,11 @@ One line each. Replace a line when it changes; git keeps the history.
 - The simple phone may draw 450,000 triangles and 200 calls: the old limits were set for one
   street, and the town in the distance needs the rest (session, 2026-12-27).
 - Where GEY's corrections made houses overlap, they step apart (session, 2026-12-27).
-- A front door is on the wall towards the street its plot opens to, clear of corners, windows, garden walls, trees and neighbours, with its gate in front
+- House numbers and street names are the council's, from GovMap (data/facts/addresses.json, made by tools/council_addresses.py). A house with several numbers has a sign for each,
+  at its own part of the house (data/build/addresses.py); a house the council has no number for has no sign. A street takes the council's name where the middle of the council's
+  street lies on ours or the houses along it have that address; streets outside the council's list keep theirs (Alon, 2027-01-01).
+- Irus HaArgaman 8 is the west half of house 2799, and 6 the east half; the rooms and the front door belong to 8 (doorNumber in data/fixes/buildings.json) (Alon, 2027-01-01).
+- A front door is on the wall towards the street its plot opens to (on a corner, the street of its address), clear of corners, windows, garden walls, trees and neighbours, with its gate in front
   (data/build/frontdoor.py). It is a rule, and a guess: only doors known from a photo or a video are real, and those stay (Alon asked for better doors, 2026-12-31).
 - Small models of which few of a kind are in view (window frames, signs, garden plants) are drawn together in one
   call per material, src/render/batch.ts (session, 2026-12-28).
@@ -105,7 +109,7 @@ One line each. Replace a line when it changes; git keeps the history.
   shapes per tile (data/build/built.py); their equipment loads after Play (session, 2026-12-28).
 - A roof has the colour the aerial shows: flat ones from data/facts/roofs.json, tiled ones from White City's measured colours. The tile picture gives only the pattern; before, it
   turned every roof red, also beige and slate ones (session, 2027-01-01). Slopes of roofs traced by hand are estimates.
-- Patios, carports, pergolas, roof rooms, solar panels and house numbers move with their house (data/build/houseparts.py);
+- Patios, carports, pergolas, roof rooms and solar panels move with their house (data/build/houseparts.py);
   what has no room there is left out. School gates step back until they are off the road (session, 2026-12-28).
 - A school or library named after a person carries its name without the person (session, 2026-12-28).
 - Building models change only when they are wrong against the real building. A request such as "make it a lot

@@ -54,3 +54,11 @@ test('the car answers the wheel at once and straightens out quickly, on dry and 
 test('a slide ends soon after the handbrake is let go', () => {
   for (const road of [ROAD.dry, ROAD.wet]) { const s = run('leon', 14, road).step(36, 0, 1, true); assert.ok(Math.abs(s.m.aside) > 2); s.step(27, 0.5, 0); assert.ok(Math.abs(s.m.aside) < s.m.ahead * 0.07, `${road}: ${s.m.aside}`); }
 });
+
+test('a standing car that rounding pushes the wrong way by a hair still starts, both ways', () => {
+  for (const way of [1, -1]) {
+    const m: Motion = { ahead: 0, aside: 0, yaw: 0, steer: 0 };
+    for (let i = 0; i < 60; i++) { if (Math.abs(m.ahead) < 1e-3) m.ahead = -way * 1e-10; drive(m, SPECS.leon, 2.6, way, 0, false, true, true, 1 / 60); }
+    assert.ok(m.ahead * way > 1.5, String(m.ahead));
+  }
+});
