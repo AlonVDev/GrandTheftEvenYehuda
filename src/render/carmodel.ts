@@ -10,6 +10,7 @@ import { type Bit, Bits, bitsOf, type Held } from './carbits.ts';
 import { ARCH, clearWheels, smooth } from './carfit.ts';
 import { type Extras, PARTS, STEER, WHOLE, partsOf } from './carparts.ts';
 import { mirrors, missing, pressed, seals } from './cardepth.ts';
+import { type Wipers, wipers } from './wipers.ts';
 import type { Glasses } from './rearview.ts';
 import { merge, standIn, surf, tint, tyreRound } from './carshapes.ts';
 import { type Faces, type Style, drawFaces, drawRim, hidden, kept } from './face.ts';
@@ -51,6 +52,8 @@ export class CarModel {
   private readonly at = new THREE.Vector3();
   private readonly size: THREE.Vector3;
   private readonly glass: THREE.MeshStandardMaterial;
+  /** Null on a car without a windscreen to wipe, or with a broken one. */
+  readonly wipers: Wipers | null;
   private readonly bits: Bits;
   /** Half the width of a tyre, in radii. */
   private readonly half: number;
@@ -156,6 +159,7 @@ export class CarModel {
       this.wheel.push(mesh); this.group.add(mesh);
     }
     this.bits = new Bits(held); this.half = half;
+    this.wipers = wipers(groups.get(glass) ?? [], solid); if (this.wipers) this.group.add(this.wipers.mesh);
     // The brakes sit on the axle: they turn with the front wheels but don't roll. One shape for all four.
     for (const g of grips) {
       const w = W.fl, idx = g.index!, p = g.getAttribute('position'), mine: number[] = []; for (let t = 0; t < idx.count; t += 3) { const i = idx.getX(t); if (p.getX(i) > 0 && Math.abs(p.getZ(i) - w[2]) < this.file.tireR) mine.push(i, idx.getX(t + 1), idx.getX(t + 2)); }

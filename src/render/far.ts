@@ -54,7 +54,7 @@ export class FarTown {
   private readonly lastLook = new THREE.Vector3();
 
   constructor(private readonly scene: THREE.Scene, far: BuiltFar, private readonly index: WorldIndex, private readonly loaded: Loaded, picture: THREE.Texture, cards: TreeCards, private readonly levels: Map<string, Level[][]>, private readonly reach: Quality['town']) {
-    const walls = houseMaterial(), ground = new THREE.MeshStandardMaterial({ map: picture, roughness: 1 }), solid = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const walls = houseMaterial(), ground = landMaterial(picture), solid = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
     for (const h of far.houses) {
       const g = geometry(h), s = new THREE.BufferGeometry(), bodies: number[] = [];
       g.setAttribute('color', new THREE.BufferAttribute(h.col, 4, true));
@@ -159,4 +159,17 @@ function geometry(p: FarMesh): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.BufferAttribute(p.nrm, 4, true));
   g.computeBoundingSphere();
   return g;
+}
+
+/** The picture of the land was taken in the dry months: after the rains its straw and much of its earth are green. Rain darkens it. */
+function landMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: 1 });
+  m.onBeforeCompile = (s) => {
+    lit(s);
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 c = diffuseColor.rgb; float l = dot(c,vec3(.35,.5,.15)), dry = smoothstep(.02,.16,(c.r-c.b)/max(c.r,.01)-.22)*smoothstep(-.02,.06,(c.r-c.g)/max(c.r,.01)+.05);
+        c = mix(c,l*vec3(.70,1.10,.36),uYear.x*dry*.8); diffuseColor.rgb = c*mix(1.,.68,uWet.x); }`);
+  };
+  m.customProgramCacheKey = () => 'land';
+  return m;
 }

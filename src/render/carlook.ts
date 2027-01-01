@@ -58,6 +58,12 @@ const MIRRORS: Edit = (f) => f.replace('void main() {', RELIEF + 'void main() {'
     vec3 wave = vec3(lump(vOwn * 7.), lump(vOwn * 7. + 31.), lump(vOwn * 7. + 67.)) - .5;
     m += getIBLRadiance(to, normalize(normal + wave * .05), .03) * vec3(.8, 1., .9) * (.03 + .35 * pow(1. - flat1, 4.));
   #endif
+  // Drops of rain on the panes, each a little lens that shows the bright sky; the wipers and the wind take them along again and again.
+  float rain = uWet.z > .02 ? uWet.z * (1. - smoothstep(5., 9., length(vViewPosition))) : 0.;
+  #ifdef USE_ENVMAP
+  if (rain > 0.) { vec3 q = vOwn * 42., e = floor(q); float one = fract(sin(dot(e, vec3(12.99, 78.23, 37.72))) * 43758.5), age = fract(uWet.w * .7 + one * 7.); vec3 o = fract(q) - .5; float d = length(o) / (.2 + .24 * fract(one * 9.7)), drop = step(one, rain * .55) * smoothstep(1., .75, d) * smoothstep(0., .15, age) * smoothstep(1., .9, age);
+    m += drop * vec3(.5, .56, .62) * (.12 + .9 * smoothstep(.2, .9, d) * step(0., o.y)) * getIBLIrradiance((viewMatrix * vec4(0., 1., 0., 0.)).xyz) * .5; a = mix(a, a * .7, drop); }
+  #endif
   float b = clamp(a + max(m.r, max(m.g, m.b)), 0., 1.);
   outgoingLight = ((outgoingLight - m) * a + m) / max(b, .001); diffuseColor.a = b; }\n#include <opaque_fragment>`);
 

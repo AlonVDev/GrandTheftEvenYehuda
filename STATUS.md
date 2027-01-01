@@ -36,6 +36,11 @@ Updated 2027-01-01.
   looks at, gets used to light and dark, loses colours at night and keeps a spot after looking into the sun. At night the street lamp overhead and the nearest headlights throw
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
   things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.
+- The year goes by the real date, or as picked on the big map: wild grass is green after the rains and straw in summer, meadows bloom in spring, plum, jacaranda and the few
+  trees seen bare in the photos change their crowns, people wear jackets in the cold and some shorts in the heat (src/game/climate.ts; the month averages are estimates, to be checked with the Meteorological Service).
+  The weather is the real one of this moment (Open-Meteo), or the climate's, or picked: clouds, rain, thunderstorms, dust days, haze. Rain wets and darkens streets, fills puddles that mirror the street
+  (desktop and strong), makes roads slippery, and brings out wipers and umbrellas; then it all dries. Rain and thunder can be heard.
+- Cars drive, brake and slide with real weights, power and grip (src/game/carspecs.ts, from memory).
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
@@ -54,7 +59,7 @@ Updated 2027-01-01.
   Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
 - Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). When the real addresses are in, corner
   houses may need another street.
-- Known gaps: awnings. The strong
+- Known gaps: nearly all trees of the map are evergreen kinds, because which ones shed their leaves is not known from the aerial; awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
 - Waiting: GovMap's list of layers (does it have roads and street names?).

@@ -20,7 +20,7 @@ import { Flags } from './flags.ts';
 import { plates, signs, streetNames } from './signs.ts';
 import { stopPictures } from './busstop.ts';
 import { Surfaces, shopLight } from './surfaces.ts';
-import { type TreeCards, loadTrees, photographTrees } from './trees.ts';
+import { type TreeCards, type Year, loadTrees, photographTrees } from './trees.ts';
 
 /** Surfaces that lie on the ground and throw no shadow. */
 const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack']);
@@ -53,6 +53,7 @@ export class Town {
   /** The Karaso centre, once landmark() is done. */
   centre = new THREE.Object3D();
   cards!: TreeCards;
+  private year!: Year;
   readonly loaded: Loaded;
   private readonly wire = new THREE.LineBasicMaterial({ color: 0x24211d, transparent: true, opacity: 0.75 });
 
@@ -64,7 +65,7 @@ export class Town {
   }
 
   /** Load every model the tiles refer to. */
-  async models(renderer: THREE.WebGLRenderer): Promise<void> {
+  async models(renderer: THREE.WebGLRenderer, day: number): Promise<void> {
     const [walls, street, trees] = await Promise.all([this.assets.model(`props/walls${this.q.suffix}.glb`), this.assets.model(`props/street${this.q.suffix}.glb`), loadTrees(this.assets, this.q, this.index.treeKinds)]);
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
@@ -73,12 +74,16 @@ export class Town {
     const trunk = new THREE.MeshStandardMaterial({ map: this.assets.tex.bark_c, color: 0xd9c8ae, vertexColors: true, roughness: 0.95 });
     const own: Record<string, THREE.Material> = { palm_crown: palm, palm_trunk: trunk, ey_cypress: bush, ey_cypress2: bush };
     for (const [scene, base] of [[walls.scene, paint], [street.scene, metal]] as const) this.define(scene, base, own);
+    this.year = trees.year; trees.year.dress(day);
     for (const [kind, levels] of trees.levels) this.field.define('tree_' + kind, levels);
     this.field.define('hedge_leaves', hedgeLevels(trees.leaf, this.q, HEDGE_BAY));
     this.shapes = trees.levels;
     this.cards = photographTrees(renderer, this.scene, trees.levels, this.q.treePicture, this.loaded, this.border);
     this.cards.material.uniforms.from.value = this.q.treeFar;
   }
+
+  /** Another day of the year: the trees that change get other crowns, and their pictures are taken again. The light must be that of the morning. */
+  onDay(day: number) { const kinds = this.year.dress(day); for (const k of kinds) this.field.redefine('tree_' + k, this.shapes.get(k)!); this.cards.retake(kinds); }
 
   /** The distant copy of the whole town. Call after models(). */
   far(built: BuiltFar, picture: THREE.Texture): FarTown { return new FarTown(this.scene, built, this.index, this.loaded, picture, this.cards, this.shapes, this.q.town); }

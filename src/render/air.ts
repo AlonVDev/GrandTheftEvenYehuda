@@ -17,6 +17,9 @@ export class Air {
   private wait = 0;
   private drop = 0;
   private time = 0;
+  /** How fast leaves fall, 1 as in autumn, and how hard the wind blows, 1 as on a fair day. */
+  falls = 1;
+  blows = 1;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly e = new THREE.Euler();
@@ -49,7 +52,7 @@ export class Air {
 
   update(dt: number, at: THREE.Vector3, sunHeight: number) {
     this.time += dt;
-    const w = LIT.uWind.value; w.x += dt; w.y = 0.75 + 0.45 * Math.sin(w.x * 0.11) + 0.3 * Math.sin(w.x * 0.037 + 1);
+    const w = LIT.uWind.value; w.x += dt * (0.6 + 0.4 * this.blows); w.y = (0.75 + 0.45 * Math.sin(w.x * 0.11) + 0.3 * Math.sin(w.x * 0.037 + 1)) * this.blows;
     this.fall(dt, at, w);
     this.fly(dt, at, sunHeight);
   }
@@ -61,7 +64,7 @@ export class Air {
       this.field.near(names, at.x, at.z, NEAR, (name, l, i) => { const [r, h] = this.size[names[name]]; if (this.trees.length < 160) this.trees.push(l[i], l[i + 1], l[i + 2], r * l[i + 4], h * l[i + 5]); });
     }
     const L = this.leaf, count = this.trees.length / 5; let n = 0;
-    this.drop += dt * Math.min(count, 8) * 0.7 * w.y;
+    this.drop += dt * Math.min(count, 8) * 0.7 * w.y * this.falls;
     for (let i = 0; i < this.q0.leaves; i++) {
       const k = i * 8;
       if (L[k + 3] < -9000) {

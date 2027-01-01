@@ -7,11 +7,12 @@ import type { World } from '../world/query.ts';
 import type { RoadGraph } from '../world/roadgraph.ts';
 import type { Car } from './car.ts';
 import { CROWD } from './config.ts';
+import { Umbrellas, clothe } from '../render/clothes.ts';
 import { Figure } from './figure.ts';
 import { lie } from './moves.ts';
 import { lane } from './traffic.ts';
 
-interface Walker { who: Figure; way: XY[]; next: number; x: number; y: number; z: number; h: number; pace: number; speed: number; mode: 'walk' | 'run' | 'down'; t: number; fromX: number; fromZ: number; vx: number; vz: number }
+interface Walker { who: Figure; /** Has an umbrella; the others run for shelter. */ brolly: boolean; way: XY[]; next: number; x: number; y: number; z: number; h: number; pace: number; speed: number; mode: 'walk' | 'run' | 'down'; t: number; fromX: number; fromZ: number; vx: number; vz: number }
 const DOWN = 3.2, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Crowd {
@@ -21,13 +22,17 @@ export class Crowd {
   private readonly ways: XY[][] = [];
   private readonly files: GLTF[] = [];
   private readonly spare: Figure[] = [];
+  /** How hard it rains, 0 to 1. */
+  rain = 0;
+  private umbrellas: Umbrellas | null = null;
+  private readonly hand = new THREE.Vector3();
   private made = 0;
   private tick = 0;
 
   constructor(private readonly scene: THREE.Scene, private readonly world: World, private readonly most: number, private readonly shadows: boolean, private readonly there: (x: number, y: number) => boolean, private readonly blocked: (x: number, y: number, z: number, dx: number, dz: number, far: number) => boolean) {}
 
   open(graph: RoadGraph, files: GLTF[]) {
-    this.files.push(...files);
+    this.files.push(...files); files.forEach((f, i) => clothe(f.scene, i)); this.umbrellas = new Umbrellas(this.scene, this.most);
     for (const e of graph.edges) if (e.drive && !e.ring && e.len > 25 && e.kind !== 'service' && !e.kind.startsWith('trunk')) for (const side of [1, -1]) this.ways.push(lane(e.pts, side < 0, e.w / 2 + 1.1));
   }
 
@@ -44,24 +49,27 @@ export class Crowd {
 
   /** Somebody was thrown out of a car: lies there, gets up and runs away. */
   fallen(who: Figure, at: THREE.Vector3, heading: number, from: THREE.Vector3) {
-    this.walkers.push({ who, way: [], next: 0, x: at.x, y: at.y, z: at.z, h: heading, pace: 1.3, speed: 0, mode: 'down', t: 0, fromX: from.x, fromZ: from.z, vx: Math.sin(heading) * 2, vz: Math.cos(heading) * 2 });
+    this.walkers.push({ who, brolly: false, way: [], next: 0, x: at.x, y: at.y, z: at.z, h: heading, pace: 1.3, speed: 0, mode: 'down', t: 0, fromX: from.x, fromZ: from.z, vx: Math.sin(heading) * 2, vz: Math.cos(heading) * 2 });
   }
 
   update(dt: number, at: THREE.Vector3, look: THREE.Vector3, cars: readonly Car[]) {
+    this.umbrellas?.begin();
     this.places.length = 2; this.places[0] = at.x; this.places[1] = at.z;
     for (let i = this.walkers.length - 1; i >= 0; i--) {
       const w = this.walkers[i], d = Math.hypot(w.x - at.x, w.z - at.z);
       if (d > CROWD.far + 12 || !this.there(w.x, -w.z)) { this.dismiss(w.who); this.walkers.splice(i, 1); continue; }
       this.live(w, dt, cars); this.places.push(w.x, w.z);
     }
-    if (++this.tick % 15 || this.walkers.length >= this.most || !this.ways.length) return;
+    this.umbrellas?.end();
+    // In the rain half of them stay at home.
+    if (++this.tick % 15 || this.walkers.length >= this.most * (1 - 0.5 * this.rain) || !this.ways.length) return;
     for (let n = 0; n < 30; n++) {
       const way = this.ways[Math.floor(Math.random() * this.ways.length)], i = Math.floor(Math.random() * (way.length - 2)), [x, z] = way[i], dx = x - at.x, dz = z - at.z, d = Math.hypot(dx, dz), seen = dx * look.x + dz * look.z > d * 0.3;
       if (d > CROWD.far || d < (seen ? CROWD.far * 0.7 : CROWD.near) || !this.there(x, -z)) continue;
       const y = this.world.ground(x, 200, z, 300);
       if (y === null || Math.abs(y - (this.world.ground(way[i + 1][0], 200, way[i + 1][1], 300) ?? 0)) > 0.8 || this.blocked(x, y + 0.9, z, 1, 0, 0.6) || this.blocked(x, y + 0.9, z, -1, 0, 0.6)) continue;
       const who = this.hire();
-      if (who) this.walkers.push({ who, way, next: i + 1, x, y, z, h: Math.atan2(way[i + 1][0] - x, way[i + 1][1] - z), pace: 1.15 + Math.random() * 0.45, speed: 1.2, mode: 'walk', t: Math.random() * 3, fromX: 0, fromZ: 0, vx: 0, vz: 0 });
+      if (who) this.walkers.push({ who, brolly: Math.random() < 0.6, way, next: i + 1, x, y, z, h: Math.atan2(way[i + 1][0] - x, way[i + 1][1] - z), pace: 1.15 + Math.random() * 0.45, speed: 1.2, mode: 'walk', t: Math.random() * 3, fromX: 0, fromZ: 0, vx: 0, vz: 0 });
       return;
     }
   }
@@ -88,11 +96,15 @@ export class Crowd {
       const [nx, nz] = w.way[w.next] ?? [w.x, w.z]; to = Math.atan2(nx - w.x, nz - w.z);
       if (Math.hypot(nx - w.x, nz - w.z) < 1.2 && ++w.next >= w.way.length) { w.way = [...w.way].reverse(); w.next = 1; this.join(w); }
     }
-    w.h += wrap(to - w.h) * Math.min(1, dt * 6); w.speed += ((w.mode === 'run' ? 4.6 : w.pace) - w.speed) * Math.min(1, dt * 4);
+    w.h += wrap(to - w.h) * Math.min(1, dt * 6); w.speed += ((w.mode === 'run' ? 4.6 : this.rain > 0.3 && !w.brolly ? 2.6 + w.pace : w.pace) - w.speed) * Math.min(1, dt * 4);
     const s = Math.sin(w.h), c = Math.cos(w.h);
     // Something in the way: turn back. Checked a few times a second.
     if (Math.floor(w.t * 3) !== Math.floor((w.t - dt) * 3) && this.blocked(w.x, w.y + 0.9, w.z, s, c, 0.9)) { if (w.mode === 'run') { w.fromX = w.x + s; w.fromZ = w.z + c; } else { w.way = [...w.way].reverse(); w.next = Math.max(1, w.way.length - w.next); } }
     this.step(w, s * w.speed * dt, c * w.speed * dt); w.who.walk(dt, w.speed); m.position.set(w.x, w.y, w.z); m.rotation.set(0, w.h, 0, 'XYZ');
+    if (this.rain > 0.12 && w.brolly && w.mode === 'walk' && this.umbrellas) {
+      // The right hand holds it in front of the shoulder.
+      const b = w.who.bones; b[7].rotation.set(-0.62, 0, -0.12); b[8].rotation.set(-1.72, 0, 0.1); m.updateMatrixWorld(true); this.umbrellas.held(this.hand.setFromMatrixPosition(b[9].matrixWorld), w.h, 0.1);
+    }
   }
 
   private step(w: Walker, dx: number, dz: number) {

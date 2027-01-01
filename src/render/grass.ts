@@ -60,7 +60,7 @@ export class Grass {
     m.onBeforeCompile = (s) => {
       lit(s);
       Object.assign(s.uniforms, { tMap: { value: map.target.texture }, uArea: { value: map.area }, tCover: { value: surfaces.cover }, tLawn: { value: lawn }, uBase: { value: base }, uReach: { value: this.reach }, uTime: this.time });
-      s.vertexShader = `attribute vec2 cell; attribute vec4 blade; uniform sampler2D tMap, tCover, tLawn; uniform vec4 uArea; uniform float uBase, uReach, uTime; varying vec3 vTint;
+      s.vertexShader = `attribute vec2 cell; attribute vec4 blade; uniform vec4 uYear; uniform sampler2D tMap, tCover, tLawn; uniform vec4 uArea; uniform float uBase, uReach, uTime; varying vec3 vTint;
         float rn(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }\n` + s.vertexShader
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.,1.,0.);')
         .replace('#include <begin_vertex>', `
@@ -68,13 +68,14 @@ export class Grass {
         vec2 root = cell+M*blade.xy, uvm = (vec2(root.x,-root.y)-uArea.xy)/uArea.zw; float h1 = rn(root*7.3), far = distance(root,cameraPosition.xz);
         vec4 e = vec4(.22,-.22,0.,0.)/uArea.z; vec2 g = textureLod(tMap,uvm,0.).rg;
         float clear = min(g.g,min(min(textureLod(tMap,uvm+e.xz,0.).g,textureLod(tMap,uvm+e.yz,0.).g),min(textureLod(tMap,uvm+e.zx*1.5,0.).g,textureLod(tMap,uvm+e.zy*1.5,0.).g)));
-        vec4 cover = textureLod(tCover,vec2(root.x,-root.y)/${COVER_SIZE}.,0.); float on = step(.5,clear)*step(.35+h1*.35,cover.x+cover.y*.35)*step(far,uReach*(.55+.45*h1));
-        float tall = ${HEIGHT}*(.55+.75*rn(root*3.1))*(1.-.35*cover.y)*on; vec2 bend = M*blade.zw;
+        vec4 cover = textureLod(tCover,vec2(root.x,-root.y)/${COVER_SIZE}.,0.); float on = step(.5,clear)*step(.35+h1*.35,cover.x+cover.y*(.35+.6*uYear.x))*step(far,uReach*(.55+.45*h1));
+        float tall = ${HEIGHT}*(.55+.75*rn(root*3.1))*(1.-.35*cover.y+1.1*cover.y*uYear.x*uYear.x)*on; vec2 bend = M*blade.zw;
         float gust = sin(uTime*1.7+root.x*.6+root.y*.4)*.5+sin(uTime*3.1+root.x*1.7)*.25;
         vec3 transformed = vec3(root.x,uBase+g.r-.012,root.y)+vec3(0.,position.y*tall,0.); vec2 side = M*vec2(position.x,position.z);
         transformed.xz += (side*(1.+far*.05)+(bend+vec2(.25,.15)*gust*.35)*position.y*position.y*tall)*on;
         vec3 soil = textureLod(tLawn,vec2(root.x,root.y)*.4,5.).rgb; float big = sin(root.x*.21)*sin(root.y*.17+1.);
-        vTint = soil*mix(vec3(.60,.73,.42),vec3(.88,.88,.52),clamp(h1*.6+big*.3+cover.y*.7,0.,1.))*mix(1.25,1.9,position.y);`);
+        vTint = soil*mix(vec3(.60,.73,.42),vec3(.88,.88,.52),clamp(h1*.6+big*.3+cover.y*.7*(1.-uYear.x),0.,1.))*mix(1.25,1.9,position.y);
+        { float f = rn(root*11.7+2.); if(f > 1.-uYear.y*(.02+.2*cover.y)) vTint = mix(vTint,f > 1.-uYear.y*(.008+.06*cover.y) ? vec3(.62,.05,.03) : rn(root*5.1) > .5 ? vec3(.85,.66,.05) : vec3(.85,.85,.78),smoothstep(.55,.85,position.y)); }`);
       s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vTint;').replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
     };
     const near = q.grass.dense;

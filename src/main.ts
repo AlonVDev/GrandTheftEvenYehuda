@@ -7,6 +7,8 @@ import { BOOK } from './game/carbook.ts';
 import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
 import { Clock } from './game/clock.ts';
+import { Outdoors } from './game/outdoors.ts';
+import { type SeasonChoice, Weather, type WeatherChoice } from './game/weather.ts';
 import { Travel } from './game/travel.ts';
 import { Homes } from './game/homes.ts';
 import { Life } from './game/life.ts';
@@ -26,9 +28,12 @@ import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
+import { MINE, clothe } from './render/clothes.ts';
 import { LIGHT } from './render/light.ts';
+import { LIT } from './render/lit.ts';
 import { Mirror } from './render/mirror.ts';
 import { RearView } from './render/rearview.ts';
+import { Rain } from './render/rain.ts';
 import { Rooms } from './render/rooms.ts';
 import { Sky, patchLights } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
@@ -53,7 +58,7 @@ import { START_FAILED } from './ui/text.ts';
 const PARKED = [810.7, 274.1, -1.93] as const;
 /** People in the streets, White City's numbers. */
 const WALKERS = ['M02', 'F02', 'M05', 'F06', 'M09', 'F04', 'M12', 'F09'];
-const TEST = new URLSearchParams(location.search).has('test');
+const ASKED = new URLSearchParams(location.search), TEST = ASKED.has('test');
 const BASE = import.meta.env.BASE_URL;
 
 async function start() {
@@ -73,7 +78,9 @@ async function start() {
   assets.onProgress = (s) => hud.progress(s);
   const index = await assets.json<WorldIndex>('world/index.json');
   const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/leon${q.suffix}.glb`), assets.textures()]);
-  const sky = new Sky(renderer, scene, q);
+  const sky = new Sky(renderer, scene, q), weather = new Weather();
+  // The browser tests need the same weather every time: a clear summer's day, or what the address asks for.
+  if (TEST) weather.pick((ASKED.get('weather') ?? 'clear') as WeatherChoice, (ASKED.get('season') ?? 'summer') as SeasonChoice, LIGHT.start); else weather.pick(hud.settings.choice('weather'), hud.settings.choice('season'), LIGHT.start);
   const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area);
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
@@ -82,7 +89,7 @@ async function start() {
   tiles.onDrop = (k) => { homes.drop(k); town.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
-  const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer), town.landmark(), assets.land()]);
+  const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer, weather.day), town.landmark(), assets.land()]);
   const built = await distant, far = town.far(built, picture), land = new Heights(built.land, index, q.town.land);
   physics.mesh(solid.pos, solid.idx);
   while (!tiles.complete) { tiles.step(20); await new Promise((r) => setTimeout(r, 0)); }
@@ -91,7 +98,7 @@ async function start() {
 
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
-  scene.add(me.model); ownBody(me.model);
+  scene.add(me.model); clothe(me.model, 0, MINE); ownBody(me.model);
   const red = new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street); scene.add(red.group);
   let ride = new Car(physics, world, red.shape, red, SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
   const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
@@ -104,6 +111,7 @@ async function start() {
   const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   // The browser tests need the same light every time, so there the clock stands.
   const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
+  const outdoors = new Outdoors({ sky, air, town, world, rain: new Rain(scene, q.phone ? 900 : q.joined ? 2200 : 4200, map, index.landmarks[0].street) }, weather);
   const shades = q.shading ? new LampShades(scene, q.tier === 'desktop' ? 2048 : 1024, sky.sun) : null;
   const behind = q.behind && new RearView(renderer, scene, q.behind.size, q.behind.reach);
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
@@ -115,7 +123,7 @@ async function start() {
   addEventListener('resize', resize); resize();
   input.onDevice = (d) => hud.setDevice(d); hud.setDevice(input.device);
   canvas.addEventListener('click', () => { if (playing) input.lock(); });
-  hud.onPlay = () => { playing = true; hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); arrive(); };
+  hud.onPlay = () => { playing = true; if (!TEST) outdoors.sounds.start(); hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); arrive(); };
   const player: Player = { x: 0, y: 0, heading: 0, yaw: 0, driving: false, car: [0, 0] };
   const where = () => {
     const at = ride.driven ? ride.position : me.position;
@@ -124,7 +132,7 @@ async function start() {
   };
   hud.map.onTime = () => clock.later();
   // Maps are always shown by day.
-  hud.onMap = () => { sky.set(LIGHT.start); document.exitPointerLock?.(); hud.map.show(where()); };
+  hud.onMap = () => { Object.assign(sky.air1, { gloom: 0, dust: 0, haze: 0, flash: 0 }); LIT.uWet.value.set(0, 0, 0, 0); sky.set(LIGHT.start); document.exitPointerLock?.(); hud.map.show(where()); };
   hud.map.onClose = () => { model.leave(); view.jump(); left = 0; tiles.around(where().x, -player.y); input.lock(); };
   hud.map.onTravel = (x, y) => { if (life.boarding.busy) { life.boarding.cancel(); free(); } travel.go(x, y); };
   /** The data map sent a tile: go there, in debug mode, to which teleporting belongs. */
@@ -135,7 +143,9 @@ async function start() {
     hud.settings.set('debug', true); hud.map.close(); hud.map.onTravel(x, -y);
   };
   window.name = TAB.game; addEventListener('hashchange', arrive);
-  hud.settings.onChange = (s) => { if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
+  hud.settings.onChange = (s) => {
+    if (s === 'season' || s === 'weather') outdoors.pick(hud.settings.choice('weather'), hud.settings.choice('season'), clock.hour);
+    if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
 
   const dash = new Dash(q.phone); let keyed: Car | null = null;
   // Rooms are too small to look over somebody's shoulder: inside, one sees with one's own eyes, and outside again as before.
@@ -226,7 +236,7 @@ async function start() {
     view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
-    clock.tick(dt); sky.set(clock.hour); air.update(dt, at, sky.height);
+    clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, !!homes.within, (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; sky.set(clock.hour); air.update(dt, at, sky.height);
     homes.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying);
     test.pose?.(camera, view.look);
     show(at, dt);
@@ -239,7 +249,7 @@ async function start() {
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, mirror, clock, sky, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, mirror, clock, sky, outdoors, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;

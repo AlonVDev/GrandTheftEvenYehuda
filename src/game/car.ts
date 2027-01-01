@@ -226,7 +226,7 @@ export class Car {
   draw(alpha: number, dt = 0) {
     this.position.lerpVectors(this.from.p, this.to.p, alpha);
     this.turn.slerpQuaternions(this.from.q, this.to.q, alpha);
-    this.look.place(this.position, this.turn); this.swing(dt);
+    this.look.place(this.position, this.turn); this.swing(dt); this.look.full?.wipers?.update(dt, this.driven || !!this.driver);
     for (let i = 0; i < 4; i++) { const w = this.wheels[i]; this.look.setWheel(i, WHEELS[i], -Math.min(w.offset, this.spring.travel + 0.02), i < 2 ? this.motion.steer : 0, w.roll); }
   }
 

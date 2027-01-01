@@ -53,6 +53,13 @@ export class PropField {
     this.waiting.delete(name); this.dirty = true;
   }
 
+  /** A model gets other shapes, as trees do over the year: what stands in the street stays. */
+  redefine(name: string, levels: Level[][]) {
+    const m = this.models.get(name); if (!m) { this.define(name, levels); return; }
+    for (const old of [...m.meshes.flat(), ...m.throwers.flat(), ...m.caster]) { this.scene.remove(old); old.dispose(); }
+    this.waiting.set(name, m.lists); this.define(name, levels);
+  }
+
   /** The models whose name fits. */
   names(fits: RegExp): string[] { return [...this.models.keys()].filter((n) => fits.test(n)); }
   has(name: string) { return this.models.has(name); }

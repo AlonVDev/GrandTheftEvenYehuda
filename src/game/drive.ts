@@ -36,7 +36,7 @@ export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, 
   if (hand) v = toZero(v, hold * (driven ? 0.55 : 0.9) * dt);
   // What is left of the grip for going round the bend. Brakes that don't lock leave the front wheels something.
   const spare = hold * Math.max(0.55, Math.sqrt(Math.max(0, 1 - (pull / hold) ** 2))), slide = hand && driven;
-  const side = (v / wheelBase) * Math.tan(m.steer) * (slide && fast > 5 ? 1.35 : 1), can = (spare * (slide ? 2.3 : road < 0.9 ? 1.04 : 0.96)) / Math.max(1, Math.abs(v)), want = Math.max(-can, Math.min(can, side));
+  const side = (v / wheelBase) * Math.tan(m.steer) * (slide && fast > 5 ? 1.9 : 1), can = (spare * (slide ? 2.3 : road < 0.9 ? 1.04 : 0.96)) / Math.max(1, Math.abs(v)), want = Math.max(-can, Math.min(can, side));
   // Sideways the tyres hold until they can't; the handbrake lets the rear ones go at once.
   m.aside = toZero(m.aside * Math.exp(-(slide ? 0.5 : 0) * dt), Math.min(Math.abs(m.aside) * (1 - Math.exp(-15 * dt)), (slide ? 0.3 : 1) * hold * 1.05 * dt));
   m.yaw += (want - m.yaw) * Math.min(1, dt * (hand ? 5 : 8));

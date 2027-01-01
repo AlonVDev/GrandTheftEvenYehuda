@@ -198,6 +198,9 @@ export class Clouds {
     return true;
   }
 
+  /** How many clouds there are: 0.5 is fair weather. New ones come with the next map of the sky. */
+  set amount(a: number) { this.paint.uniforms.amount.value = this.cast.uniforms.amount.value = a; }
+
   /** Width of the picture of the shade, metres. */
   readonly wide = SHADE.wide;
 }

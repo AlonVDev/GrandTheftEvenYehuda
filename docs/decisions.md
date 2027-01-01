@@ -38,6 +38,9 @@ One line each. Replace a line when it changes; git keeps the history.
   their doors, windows and rooms from there, within the aerial's outline. v193 had taken the corner house, 2796, for number 4 (Amit, 2026-12-31).
 - White City's tone curve is used on every device, with less brightening of shade and less added
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
+- Seasons and weather hang on two shared shader values, uYear and uWet (src/render/lit.ts), set by src/game/outdoors.ts; no texture or model is downloaded for them. A wet surface writes how much it mirrors
+  as a negative fourth value of the picture, and the finishing pass follows the mirrored ray through the picture; simple phones only mirror the drawn sky (Amit, 2027-01-01).
+- Live weather comes from Open-Meteo, asked at most every 15 minutes for the middle of the town, with nothing about the player; it can be switched off on the big map ("Weather"), and without an answer the climate goes on. Never in test mode (Amit, 2027-01-01).
 - The sky's colour is worked out from light scattered in the air of a round earth (src/render/atmosphere.ts); its brightness follows the table of the day. Clouds have a
   real body (src/render/clouds.ts), painted a few rows a frame into a map of the sky. For the clouds and the horizon the earth is ten times smaller than it is, on purpose:
   the real bend can't be seen from the ground (Amit asked for a round, real sky with real clouds, 2026-12-31).
