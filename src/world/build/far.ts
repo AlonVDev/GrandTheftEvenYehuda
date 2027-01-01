@@ -25,7 +25,7 @@ const BEYOND = 9;
 /** The colours the detailed surfaces have on average (see BODY in render/surfaces.ts). */
 const TONE: Record<string, (c: RGB) => RGB> = {
   plaster: (c) => { const g = c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2; return [(c[0] * 0.38 + g * 0.62) * 1.1, (c[1] * 0.38 + g * 0.62) * 1.1, (c[2] * 0.38 + g * 0.62) * 1.1]; },
-  roof: (c) => { const l = (c[0] + c[1] + c[2]) * 0.75 + 0.3; return [(0.27 * l + c[0]) * 0.5, (0.09 * l + c[1]) * 0.46, (0.039 * l + c[2]) * 0.47]; },
+  roof: (c) => [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8],
 };
 const same = (c: RGB) => c;
 

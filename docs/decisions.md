@@ -103,6 +103,8 @@ One line each. Replace a line when it changes; git keeps the history.
   call per material, src/render/batch.ts (session, 2026-12-28).
 - Playgrounds, courts and other places White City models piece by piece are one list of floors, boxes and loose
   shapes per tile (data/build/built.py); their equipment loads after Play (session, 2026-12-28).
+- A roof has the colour the aerial shows: flat ones from data/facts/roofs.json, tiled ones from White City's measured colours. The tile picture gives only the pattern; before, it
+  turned every roof red, also beige and slate ones (session, 2027-01-01). Slopes of roofs traced by hand are estimates.
 - Patios, carports, pergolas, roof rooms, solar panels and house numbers move with their house (data/build/houseparts.py);
   what has no room there is left out. School gates step back until they are off the road (session, 2026-12-28).
 - A school or library named after a person carries its name without the person (session, 2026-12-28).

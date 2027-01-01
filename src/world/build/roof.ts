@@ -121,7 +121,7 @@ function wingRoof(m: Meshes, r: Wing, z: number, tiles: RGB, wall: RGB, pits: Wi
   }
   if (plain) return;
   // Darker tiles over the ridge and the hips.
-  const dark: RGB = [tiles[0] * 0.62, tiles[1] * 0.4, tiles[2] * 0.33], hips: [V3, V3][] = flat ? [] : [[at(r0, rise, 0), at(r1, rise, 0)]];
+  const dark: RGB = [tiles[0] * 0.62, tiles[1] * 0.58, tiles[2] * 0.55], hips: [V3, V3][] = flat ? [] : [[at(r0, rise, 0), at(r1, rise, 0)]];
   for (const v of [-1, 1]) { if (!g0) hips.push([at(-W, 0, v * D), at(r0, rise, v * mid)]); if (!g1) hips.push([at(W, 0, v * D), at(r1, rise, v * mid)]); }
   for (const [a, b] of hips) {
     const cut = [1, 3, 5].some((k) => inPit(along(a, b, k / 6), pits)), n = cut ? RIDGE.pieces : 1;

@@ -97,9 +97,10 @@ float kerb = step(paint0.g*1.9,paint0.r), chip = smoothstep(.56,.74,texture2D(tW
 col = mix(col, vec3(.40,.38,.35), clamp(kerb*(.16+chip*.6)+tp*chip*.28,0.,1.));`,
   roof: /* glsl */ `
 bumpB = normalize(cross(vec3(bumpA.x,0.,bumpA.z),N)); if(bumpB.y<0.) bumpB = -bumpB;
-bumpA = vec3(tn.x,0.,tn.y); vec2 u = vec2(dot(vPlace.xz,tn), vPlace.y/max(sqrt(1.-N.y*N.y),.2))*.4;
-vec3 g = texture2D(tColor,u).rgb; vec3 n1 = texture2D(tBump,u).rgb; float lv = dot(col,vec3(.333));
-col = mix(g*1.05*mix(1.,lv*3.2,.7), col*dot(g,vec3(3.2)), .45)*(1.+(we.r-.5)*.5+big*.5)*vec3(.50,.46,.47); bump = (n1.xy-.5)*2.4;`,
+bumpA = vec3(tn.x,0.,tn.y); vec2 u = N.y > .995 ? vPlace.xz*.4 : vec2(dot(vPlace.xz,tn), vPlace.y/max(sqrt(1.-N.y*N.y),.2))*.4;
+vec3 g = texture2D(tColor,u).rgb; vec3 n1 = texture2D(tBump,u).rgb; 
+// The picture gives the pattern, the house its colour: red, beige or slate, as the aerial has it.
+col *= mix(vec3(dot(g,vec3(1.435))), g/vec3(.475,.157,.065), .25)*(1.+(we.r-.5)*.5+big*.5)*.8; bump = (n1.xy-.5)*2.4;`,
   wood: /* glsl */ `
 float board = floor(q.y/.12); vec3 g = texture2D(tColor, vec2(q.x*.5+rnd(vec2(board,2.))*7., q.y)).rgb; float jy = fract(q.y/.12);
 col *= g/vec3(.17,.079,.04)*mix(.85,1.1,rnd(vec2(board,5.)))*.8; col *= 1.-.55*smoothstep(.08,.02,jy); bump = vec2(0., (smoothstep(.0,.1,jy)-1.)*.8);`,
