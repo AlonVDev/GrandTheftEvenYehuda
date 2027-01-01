@@ -1,6 +1,7 @@
 """Step 4: one compact record per building: floor heights, window kits, shutters, shop fronts, steps."""
 import math
 
+import addresses
 import frontdoor
 import hadassim
 from common import NEW_ID, Cells, Ground, noise, poly, read, step_in, step_out, union
@@ -114,6 +115,7 @@ def main():
     built = [b for b in d["buildings"] if b["id"] not in (1115,)]
     fronts = frontdoor.Fronts(built, d["plots"], union([poly(p) for p in (*d["asphalt"], *d["sidewalk"])]), step_in("1_import")["wc"]["roads"], g, d["trees"] + d["places"]["palm_trunk"])
     parts = step_in("1_import")["wc"]["details"]["parts"]
+    alone = addresses.give(built)
     for b in built:
         p = poly([b["ring"]])
         entered = "annexOf" not in b and (b.get("door") or b["id"] >= NEW_ID)
@@ -131,7 +133,7 @@ def main():
         r = {"id": b["id"], "kind": b["kind"], "floors": b["floors"], "ring": b["ring"], "low": round(lo - 0.4, 2), "base": b["base"], "top": b["top"],
              "roof": b["roof"], "facade": b["facade"], "material": wall, "wall": b.get("wall") or "#f4f1ea", "roofColor": b.get("roofColor") or ("#c9c3b8" if b["roof"] == 0 else "#9a7e6c"),
              "openings": o, "posSource": b["posSource"]}
-        for k in ("frame", "doorColor", "with", "joined"):
+        for k in ("frame", "doorColor", "with", "joined", "numbers"):
             if k in b:
                 r[k] = b[k]
         if entered and not (bare and b["openings"]):
@@ -148,4 +150,4 @@ def main():
         out.append(r)
     hadassim.houses(out)
     step_out("4_buildings", out)
-    return f"{len(out)} buildings, {sum(kits.values())} openings, {kits.get('', 0)} without a kit"
+    return f"{len(out)} buildings, {sum(kits.values())} openings, {kits.get('', 0)} without a kit, {sum(len(b.get('numbers', ())) for b in out)} house numbers ({len(alone)} have no house)"

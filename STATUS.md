@@ -16,7 +16,7 @@ Updated 2027-01-01.
 - Every house with a front door (2,969) can be entered: a sign on the screen shows when the door can be reached, E (X, or the button on a phone) opens and shuts it, and it gives way to whoever walks into it; inside are rooms, stairs, a kitchen, bathrooms and
   furniture (src/world/home/), lit by the windows, the sun and at night by lamps. Cushions, bedding, books, taps and handles are modelled, and cloth,
   wood, leather, wicker and steel have their own surface. One sees with one's own eyes inside. The rooms are invented, but for
-  Irus HaArgaman 4 and HaHadarim 78, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
+  Irus HaArgaman 8 and HaHadarim 149, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
 - 36 shops, cafés and restaurants can be walked into through their glass door, without loading: each sells what its kind sells, somebody stands at the till and greets, and
   E buys from a list, for shekels (500 to begin with; the bank gives more). Only the shop nearby exists (src/game/shops.ts); the way into its building is cut open just for that time. Names, kinds and places are the map's;
   rooms, goods, prices and staff are invented (data/facts/shoprooms.json). Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
@@ -63,11 +63,11 @@ Updated 2027-01-01.
   guess) and the sports ground north of it (data/fixes/built.json, "again"). Still open there:
   the shed over the path from Amit's walk video (map 489, 2117), whose steps stand under its roof.
   Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
-- Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). When the real addresses are in, corner
-  houses may need another street.
+- Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). A corner house takes the
+  street of its address. 686 of the council's 4,298 house numbers have no house of ours (data/build/addresses.py counts them): empty
+  plots, and houses that may be missing. Two streets share road 665, so only המחתרת is written on it and not יסמין.
 - Known gaps: nearly all trees of the map are evergreen kinds, because which ones shed their leaves is not known from the aerial; awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
-- Waiting: GovMap's list of layers (does it have roads and street names?).
 - Running: a daily download of GovMap's aerial photo of the whole town (tools/README.md),
   about 1,500 tiles a day until early January.

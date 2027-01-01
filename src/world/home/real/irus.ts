@@ -1,4 +1,4 @@
-// Irus HaArgaman 4, as White City has it (v194) from a video of a walk through it; nothing personal from the video is shown.
+// Irus HaArgaman 8 (White City calls it 4), as White City has it (v194) from a video of a walk through it; nothing personal from the video is shown.
 // Frame: u to the east, v to the south, the street and the front door at +v. The aerial gives the house 11.7 by 15.4 m, less than White City's drawing:
 // downstairs is as drawn, but for a wider dining room; upstairs the rooms on the west side keep their order and lie closer together. Rooms the video doesn't show stay shut.
 import { rgb } from '../../build/mesh.ts';
