@@ -1,4 +1,4 @@
-// HaHadarim 78, as White City has it (v165) from a video of a walk through it; nothing personal from the video is shown.
+// HaHadarim 149 (White City calls it 78), as White City has it (v165) from a video of a walk through it; nothing personal from the video is shown.
 // Frame: u to the west, v to the north, the front door at -v; the living room is the one-storey wing at -u, under a roof of boards.
 // The office, the laundry and the second bedroom are not in the video: a guess, White City's. The map's main house is narrower than White City's, so the rooms upstairs are too.
 import { rgb } from '../../build/mesh.ts';

@@ -13,7 +13,7 @@ what it adds that the list can't give. Log each one in docs/sources.md and credi
 ## Allowed for the town
 | Source | Use it for |
 |---|---|
-| GovMap (Survey of Israel) | positions, outlines, roofs, plots, road and sidewalk widths, crossings, trees |
+| GovMap (Survey of Israel) | positions, outlines, roofs, plots, road and sidewalk widths, crossings, trees, house numbers, street names |
 | Photos and videos by Amit, or by Alon | whole models of houses, landmarks and anything else: see "Alon's and Amit's photos and videos" |
 | Photos found online by Claude | only what the aerial can't show: walls, doors, heights, materials. See "Photos found online" |
 | Open-Meteo | the weather of this moment, asked by the game itself (Amit, 2027-01-01) |
@@ -101,8 +101,8 @@ was taken, and correct houses, landmarks, other models and heights from it (Alon
 - Raw answers and imagery stay in data/raw/, which is not in git. Keep a private backup.
   One exception (Alon, 2026-12-27): the aerial tiles for the /map page are in git, in
   public/map/photos/. The game never loads them.
-- The API gave land plots and planning plots, but no building or height layer for the
-  town (checked 2026-12-19). Check its layer list before counting on it for a new fact.
+- The API has no building outlines or heights for the town. It does have the council's house numbers and
+  streets, as points (checked 2026-12-31). Check its layer list before counting on it for a new fact.
 - Never put an API token in git, chat or logs.
 - Credit the Survey of Israel in the game.
 
