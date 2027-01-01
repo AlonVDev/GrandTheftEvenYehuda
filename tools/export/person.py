@@ -15,10 +15,12 @@ BONES = ["hips", "spine", "chest", "head", "uL", "fL", "hL", "uR", "fR", "hR", "
 PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14, 3, 3]
 # how much of the recorded idle movement each bone keeps, so a standing person stays calm
 IDLE = [0.12] + [0.45] * 3 + [0.3] * 6 + [0.12] * 6
+# triangles of a simple head
+HEAD = 1900
 STRIDE_MPS = {"walk": 2.1, "run": 5.8}
 
 
-def person(wc, name, phone, out=None, goal=None):
+def person(wc, name, phone, out=None, goal=None, light=True):
     if name in ("M08", "C1", "C2", "C3"):  # M08 has the face of a real person; the others are police
         sys.exit(f"FAIL {name} is not for the streets")
     src = json.load(open(f"{wc}/www/rb/{name}_l.json"))
@@ -33,12 +35,30 @@ def person(wc, name, phone, out=None, goal=None):
     skin, weight = A(np.uint8, 3, V * 4).reshape(V, 4).copy(), A(np.uint8, 4, V * 4).reshape(V, 4).copy()
     idx = A(np.uint32 if M["i32"] else np.uint16, 9, M["I"]).astype(np.uint16)
     far = np.frombuffer(base64.b64decode(src["far"]["i"]), np.uint16)
-    if goal:  # still fewer triangles, each group of one material by itself
+    # White City's simple people have smeared lips and only scraps of their glasses, which belong to the body: both are made anew from the full ones.
+    left, groups, glasses = [], [], {}
+    for start, n, m in src["far"]["g"]:
+        t, full = far[start:start + n].reshape(-1, 3), np.concatenate([idx[a:a + k] for a, k, w in M["groups"] if w == m]).reshape(-1, 3)
+        if M["mats"][m] == "head":
+            t = full
+            if light:  # the face stays as it is, only the skull, ears and mouth get simpler
+                mid, eye = pos[full].mean(1), M["J"]["eL"]
+                face = (mid[:, 2] > eye[2] - 0.005) & (mid[:, 1] > eye[1] - 0.085) & (mid[:, 1] < eye[1] + 0.03)
+                t = np.concatenate([full[face], thin(pos, full[~face].astype(int), max(300, HEAD - int(face.sum())), uv * 0.7)[0]])
+                print(name, "face", int(face.sum()), "of", len(t))
+        if M["mats"][m] == "body":
+            low = M["J"]["eL"][1] - 0.06
+            glasses[m], t = full[pos[full][:, :, 1].min(1) > low], t[pos[t][:, :, 1].min(1) <= low]
+        groups.append([3 * sum(map(len, left)), 3 * len(t), m])
+        left.append(t)
+    far, src["far"]["g"] = np.concatenate(left).ravel().astype(np.uint16), groups
+    if goal is not None:  # still fewer triangles, each group of one material by itself
         left, groups, tri = [], [], far.reshape(-1, 3)
         for start, n, m in src["far"]["g"]:
             t = tri[start // 3:(start + n) // 3]
             if M["mats"][m] in goal:
                 t = thin(pos, t.astype(int), int(goal[M["mats"][m]] * n / 3), uv * 0.7)[0]
+            t = np.concatenate([t, glasses.get(m, t[:0])])
             groups.append([3 * sum(map(len, left)), 3 * len(t), m])
             left.append(t)
         far, src["far"]["g"] = np.concatenate(left).ravel().astype(np.uint16), groups
@@ -153,5 +173,5 @@ def person(wc, name, phone, out=None, goal=None):
 
 
 wc, first, *names = sys.argv[1:]
-if not all([person(wc, n, True, f"people/walk_{n}{s}.glb", goal) for n in names for s, goal in (("", None), ("_s", {"body": 0.4}))] if first == "walk" else [person(wc, first, phone) for phone in (False, True)]):
+if not all([person(wc, n, True, f"people/walk_{n}{s}.glb", goal, bool(s)) for n in names for s, goal in (("", {}), ("_s", {"body": 0.4}))] if first == "walk" else [person(wc, first, phone, goal={}) for phone in (False, True)]):
     sys.exit(1)

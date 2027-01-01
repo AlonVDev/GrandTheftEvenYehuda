@@ -3,6 +3,7 @@
 // Frame of a plan: metres from the front door, v goes in, u along the front; x and y turned together.
 import type { XY } from '../geom.ts';
 import type { RGB } from '../build/mesh.ts';
+import type { ShopRoom } from '../shop/layout.ts';
 import type { Stuff } from './paint.ts';
 
 /** What the map knows about a house one can walk into. Data frame, ring counter-clockwise. */
@@ -16,6 +17,8 @@ export interface Home {
   windows: [number, number, number, number, number, number][];
   /** Model of the front door's leaf. */
   leaf: string;
+  /** Not a house but a shop. */
+  shop?: ShopRoom;
 }
 
 export type Use = 'living' | 'kitchen' | 'hall' | 'stairs' | 'bath' | 'master' | 'bedroom' | 'kids' | 'study' | 'laundry' | 'studio' | 'void';

@@ -1,6 +1,7 @@
 // Rapier world: solid triangles of the loaded tiles, lamp posts and trunks as cylinders.
 import type * as Rapier from '@dimforge/rapier3d';
 import type { BuiltTile } from './build/tile.ts';
+import { type Box, carve } from './cut.ts';
 
 export type RapierModule = typeof Rapier;
 export const STEP = 1 / 60;
@@ -8,6 +9,7 @@ export const STEP = 1 / 60;
 export class Physics {
   readonly world: Rapier.World;
   private readonly tiles = new Map<string, Rapier.Collider[]>();
+  private readonly fixed: Rapier.Collider[] = [];
 
   constructor(readonly R: RapierModule) {
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
@@ -70,6 +72,24 @@ export class Physics {
       if (keep.length === idx.length) return;
       world.removeCollider(c, false); list[i] = this.mesh(pos, new Uint32Array(keep));
     });
+  }
+
+  /** What stands in the town for good and belongs to no tile, in blocks of a few metres, so that one of them can be changed quickly. */
+  landmark(pos: Float32Array, idx: Uint32Array, size = 9) {
+    const cells = new Map<string, number[]>();
+    for (let t = 0; t < idx.length; t += 3) { let x = 0, z = 0; for (let i = 0; i < 3; i++) { x += pos[idx[t + i] * 3] / 3; z += pos[idx[t + i] * 3 + 2] / 3; } const k = `${Math.floor(x / size)} ${Math.floor(z / size)}`; let l = cells.get(k); if (!l) cells.set(k, (l = [])); l.push(idx[t], idx[t + 1], idx[t + 2]); }
+    for (const l of cells.values()) { const to = new Map<number, number>(), p: number[] = [], own = l.map((v) => { let n = to.get(v); if (n === undefined) { n = to.size; to.set(v, n); p.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); } return n; }); this.fixed.push(this.mesh(new Float32Array(p), new Uint32Array(own))); }
+  }
+
+  /** Makes room in the solid town: cuts the boxes out of everything solid in this tile, or in the landmark. Returns what puts it back. */
+  carve(key: string | null, boxes: readonly Box[]): () => void {
+    const done: { old: Rapier.Collider; now: Rapier.Collider }[] = [];
+    for (const c of key === null ? this.fixed : this.tiles.get(key) ?? []) {
+      if (c.shape.type !== this.R.ShapeType.TriMesh || !c.isEnabled()) continue;
+      const idx = c.indices(), cut = idx && carve(c.vertices(), idx, boxes); if (!cut) continue;
+      const now = this.mesh(cut.pos, cut.idx); c.setEnabled(false); done.push({ old: c, now });
+    }
+    return () => { for (const { old, now } of done) { this.world.removeCollider(now, false); if (old.isValid()) old.setEnabled(true); } };
   }
 
   dropTile(key: string) { for (const c of this.tiles.get(key) ?? []) this.world.removeCollider(c, false); this.tiles.delete(key); }

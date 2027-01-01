@@ -6,6 +6,7 @@ import { BigMap } from './bigmap.ts';
 import { MiniMap, type Player } from './minimap.ts';
 import { PlanDrawing } from './plandraw.ts';
 import { Settings } from './settings.ts';
+import { Till } from './till.ts';
 import { CREDITS, Text, type TextKey } from './text.ts';
 import type { TownModel } from './townmodel.ts';
 
@@ -27,7 +28,8 @@ export class Hud {
   private driving = false;
   private flying = false;
   private near = false;
-  private part: Part | null = null;
+  private part: Part | 'buy' | null = null;
+  readonly till = new Till(this.text);
   private opened = false;
   private helpUntil = 0;
   private shown = '';
@@ -59,7 +61,7 @@ export class Hud {
   setDevice(d: Device) { this.device = d; el('touch').hidden = d !== 'touch'; el('hud').classList.toggle('touch', d === 'touch'); this.refresh(); }
 
   /** Called every frame; touches the page only when something changed. */
-  update(driving: boolean, flying: boolean, nearCar: boolean, part: Part | null, opened: boolean, speed: number, atEdge: boolean) {
+  update(driving: boolean, flying: boolean, nearCar: boolean, part: Part | 'buy' | null, opened: boolean, speed: number, atEdge: boolean) {
     if (driving !== this.driving || flying !== this.flying || nearCar !== this.near || part !== this.part || opened !== this.opened) {
       const other = driving !== this.driving || flying !== this.flying;
       this.driving = driving; this.flying = flying; this.near = nearCar; this.part = part; this.opened = opened; if (other) this.help(); else this.refresh();
@@ -82,7 +84,7 @@ export class Hud {
     el('use').textContent = t.get(this.driving ? 'leave' : 'enter');
     el('use').hidden = !this.driving && !this.near;
     const key = this.device === 'gamepad' ? 'Y' : 'F';
-    const part = this.part && `${t.get(this.opened ? 'shut' : 'open')}: ${t.get(`part_${this.part}`)}`, open = part && !(this.driving && !this.opened);
+    const part = this.part === 'buy' ? t.get('buy') : this.part && `${t.get(this.opened ? 'shut' : 'open')}: ${t.get(`part_${this.part}`)}`, open = part && !(this.driving && !this.opened);
     el('part').hidden = !part; el('part').textContent = part ?? '';
     el('hint').hidden = this.device === 'touch' || !(open || (this.near && !this.driving));
     el('hint').textContent = [this.near && !this.driving && `${key} · ${t.get('enter')}`, open && `${this.device === 'gamepad' ? 'X' : 'E'} · ${part}`].filter(Boolean).join('\n');

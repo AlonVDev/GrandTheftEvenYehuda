@@ -1,0 +1,21 @@
+// What shops sell and what those who serve say. Goods are what such a shop usually has; prices are estimates in shekels. A price below zero is money one takes out.
+import type { Lang } from './text.ts';
+
+type Ware = [he: string, en: string, price: number];
+const COFFEE: Ware[] = [['הפוך', 'Cappuccino', 15], ['אספרסו', 'Espresso', 10], ['מאפה שוקולד', 'Chocolate pastry', 16], ['כריך גבינה', 'Cheese sandwich', 34], ['סלט ישראלי', 'Israeli salad', 42]];
+const WARES: Record<string, Ware[]> = {
+  super: [['חלב', 'Milk', 7], ['לחם', 'Bread', 9], ['ביצים', 'Eggs', 14], ['במבה', 'Peanut snack', 6], ['מים', 'Water', 5], ['גבינה לבנה', 'White cheese', 8]], greens: [['עגבניות, קילו', 'Tomatoes, 1 kg', 8], ['מלפפונים, קילו', 'Cucumbers, 1 kg', 7], ['תפוזים, קילו', 'Oranges, 1 kg', 6], ['אבטיח', 'Watermelon', 22], ['פיתות', 'Pita bread', 9]],
+  pharm: [['קרם הגנה', 'Sunscreen', 50], ['משחת שיניים', 'Toothpaste', 15], ['שמפו', 'Shampoo', 22], ['פלסטרים', 'Plasters', 12], ['טיפות עיניים', 'Eye drops', 28]], cafe: COFFEE, juice: [['מיץ תפוזים', 'Orange juice', 18], ['מיץ גזר', 'Carrot juice', 18], ['שייק פירות', 'Fruit shake', 26], ['סלט פירות', 'Fruit salad', 28]],
+  sweets: [['גלידה', 'Ice cream', 18], ['וופל בלגי', 'Belgian waffle', 42], ['עוגת גבינה', 'Cheesecake', 36], ['שוקו חם', 'Hot chocolate', 17]], bakery: [['חלה', 'Challah', 14], ['בורקס', 'Burekas', 12], ['רוגלך', 'Rugelach', 8], ['לחם מחמצת', 'Sourdough bread', 28], ['הפוך', 'Cappuccino', 14]],
+  deli: [['חומוס', 'Hummus', 16], ['זיתים', 'Olives', 14], ['סלט חצילים', 'Aubergine salad', 18], ['שניצל', 'Schnitzel', 24], ['גבינות', 'Cheeses', 38]], meat: [['אנטריקוט', 'Entrecôte', 128], ['המבורגר', 'Burger', 62], ['קבב', 'Kebab', 58], ['סלטים', 'Salads', 24]],
+  rest: [['שניצל עם צ׳יפס', 'Schnitzel and chips', 56], ['מרק היום', 'Soup of the day', 28], ['קציצות', 'Meatballs', 52], ['סלט', 'Salad', 38], ['לימונדה', 'Lemonade', 14]], grill: [['שווארמה בפיתה', 'Shawarma in pita', 42], ['שווארמה בלאפה', 'Shawarma in laffa', 50], ['צ׳יפס', 'Chips', 18], ['שתייה קרה', 'Cold drink', 10]],
+  pizza: [['משולש פיצה', 'Slice of pizza', 15], ['מגש פיצה', 'Whole pizza', 64], ['פסטה', 'Pasta', 48], ['שתייה קרה', 'Cold drink', 10]], falafel: [['פלאפל בפיתה', 'Falafel in pita', 22], ['חצי מנה', 'Half a portion', 14], ['סביח', 'Sabich', 26], ['צ׳יפס', 'Chips', 14], ['שתייה קרה', 'Cold drink', 9]], burger: [['המבורגר', 'Burger', 54], ['צ׳יזבורגר', 'Cheeseburger', 60], ['טבעות בצל', 'Onion rings', 22], ['צ׳יפס', 'Chips', 18]],
+  sushi: [['רול סלמון', 'Salmon roll', 38], ['רול ירקות', 'Vegetable roll', 28], ['אטריות מוקפצות', 'Fried noodles', 52], ['מרק מיסו', 'Miso soup', 18]], bar: [['לימונדה', 'Lemonade', 16], ['קוקטייל פירות', 'Fruit cocktail', 28], ['נשנושים', 'Snacks', 24], ['המבורגר', 'Burger', 58]], barber: [['תספורת', 'Haircut', 80], ['חפיפה', 'Hair wash', 30], ['פן', 'Blow-dry', 70], ['ג׳ל לשיער', 'Hair gel', 35]],
+  laundry: [['כביסה וייבוש', 'Wash and dry', 45], ['גיהוץ חולצה', 'Shirt ironing', 12], ['ניקוי יבש', 'Dry cleaning', 55]], fashion: [['חולצה', 'Shirt', 90], ['שמלה', 'Dress', 190], ['מכנסיים', 'Trousers', 150], ['צעיף', 'Scarf', 60]], bags: [['תיק', 'Bag', 180], ['סנדלים', 'Sandals', 140], ['נעליים', 'Shoes', 220], ['ארנק', 'Wallet', 80]], photo: [['תמונות פספורט', 'Passport photos', 40], ['הדפסת תמונה', 'Photo print', 5], ['מסגרת', 'Frame', 45]],
+  florist: [['זר פרחים', 'Bunch of flowers', 70], ['עציץ', 'Pot plant', 45], ['בלון', 'Balloon', 12], ['כרטיס ברכה', 'Greeting card', 10]], toys: [['כדור', 'Ball', 25], ['פאזל', 'Puzzle', 45], ['כלי בית', 'Kitchenware', 30], ['צבעים', 'Crayons', 18]], tech: [['מטען', 'Charger', 60], ['אוזניות', 'Headphones', 120], ['כבל', 'Cable', 35], ['תיקון מסך', 'Screen repair', 280]],
+  pets: [['מזון לכלבים', 'Dog food', 95], ['מזון לחתולים', 'Cat food', 70], ['קולר', 'Collar', 35], ['צעצוע לכלב', 'Dog toy', 25]], bank: [['משיכת 100 ₪', 'Take out ₪100', -100], ['משיכת 200 ₪', 'Take out ₪200', -200]], clinic: [['חבישה', 'Bandage', 0], ['בדיקת רופא', 'Doctor’s check', 0], ['חיסון שפעת', 'Flu jab', 0]],
+};
+export interface Offer { name: string; price: number }
+export const offers = (kind: string, lang: Lang): Offer[] => (WARES[kind] ?? WARES.super).map(([he, en, price]) => ({ name: lang === 'he' ? he : en, price }));
+/** Every kind of shop there is a list for. */
+export const KINDS = Object.keys(WARES);

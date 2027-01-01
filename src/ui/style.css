@@ -24,6 +24,13 @@ small { opacity: .75; }
 #help, #hint, #edge, #travel { position: absolute; left: 50%; translate: -50% 0; background: #0f151ab8; border-radius: 9px; padding: .45em .95em; text-align: center; width: max-content; max-width: 92vw; }
 #help { bottom: calc(1.1rem + env(safe-area-inset-bottom)); font-size: .9rem; }
 @media (orientation: portrait) { .touch #help { bottom: calc(10.8rem + env(safe-area-inset-bottom)); } }
+#say { position: absolute; left: 50%; top: calc(1.2rem + env(safe-area-inset-top)); translate: -50% 0; background: #fbf7eff0; color: var(--ink); text-shadow: none; border-radius: 14px; padding: .5em 1.1em; font-weight: 600; max-width: 62vw; text-align: center; }
+#shop { position: absolute; inset-inline-end: max(1.2rem, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; width: min(19rem, 72vw); max-height: 86vh; overflow: auto; pointer-events: auto; background: #10171deb; border-radius: 14px; padding: 1rem; display: grid; gap: .6rem; z-index: 2; }
+#shop h2 { font-size: 1.2rem; line-height: 1.2; }
+#shop-list { display: grid; gap: .35rem; }
+@media (max-height: 480px) { #shop { gap: .3rem; padding: .7rem; } #shop-list { gap: .2rem; } #shop-list button { padding: .28em .8em; } #shop-close { padding: .3em; } }
+#shop-list button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; padding: .55em .8em; background: #ffffff1a; color: inherit; font-weight: 500; text-align: start; }
+#shop-list button.picked { background: var(--sun); color: var(--ink); text-shadow: none; }
 #hint { bottom: 24vh; font-weight: 700; white-space: pre-line; }
 #edge { top: 16vh; }
 #travel { top: 42vh; font-weight: 700; }

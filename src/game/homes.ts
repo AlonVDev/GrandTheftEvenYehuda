@@ -60,7 +60,7 @@ export class Homes {
     v.view.group.visible = inside || turn > 0;
     if (!v.view.group.visible) { LIT.uHouseSize.value.x = 0; return; }
     LIT.uHouse.value.copy(v.house); LIT.uHouseSize.value.copy(v.size);
-    if ((this.looked -= dt) < 0) { this.looked = 1; this.sunny(v); }
+    if ((this.looked -= dt) < 0) { this.looked = 1; sunny(this.physics, v.view); }
     this.rooms.update(v.view, eye, inside ? at : null);
   }
 
@@ -113,20 +113,20 @@ export class Homes {
     v.shut.setEnabled(true); v.hang?.dispose(); v.view.dispose(); this.physics.world.removeCollider(v.walls, false);
     if (this.within) { this.within = null; this.onStep(false); }
   }
+}
 
-  /** Which windows the sun reaches: not those behind another house. */
-  private sunny(v: Live) {
-    const w = v.view.suns, d = LIGHT.toSun, from = { x: 0, y: 0, z: 0 };
-    for (let i = 0; i < w.length / 9; i++) {
-      const o = i * 9; if (w[o + 3] * d.x + w[o + 4] * d.z > -0.03) { v.view.open[i] = 0; continue; }
-      from.x = w[o] - w[o + 3] * 0.6; from.y = w[o + 1]; from.z = w[o + 2] - w[o + 4] * 0.6;
-      v.view.open[i] = this.physics.ray(from, d, 60) === null ? 1 : 0;
-    }
+/** Which windows the sun reaches: not those behind another house. */
+export function sunny(physics: Physics, view: RoomView) {
+  const w = view.suns, d = LIGHT.toSun, from = { x: 0, y: 0, z: 0 };
+  for (let i = 0; i < w.length / 9; i++) {
+    const o = i * 9; if (w[o + 3] * d.x + w[o + 4] * d.z > -0.03) { view.open[i] = 0; continue; }
+    from.x = w[o] - w[o + 3] * 0.6; from.y = w[o + 1]; from.z = w[o + 2] - w[o + 4] * 0.6;
+    view.open[i] = physics.ray(from, d, 60) === null ? 1 : 0;
   }
 }
 
 /** The box round a house, turned like its front door. */
-function outline(h: Home): { house: THREE.Vector4; size: THREE.Vector4 } {
+export function outline(h: Home): { house: THREE.Vector4; size: THREE.Vector4 } {
   const ax = h.nx, az = -h.ny; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
   for (const [x, y] of h.ring) { const a = x * ax - y * az, b = -x * az - y * ax; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
   const a = (a0 + a1) / 2, b = (b0 + b1) / 2;
