@@ -16,7 +16,7 @@ import { CAR } from './config.ts';
 import { type Crash, type Hit, blows, touches } from './crash.ts';
 import { NOT_LOOSE } from './debris.ts';
 import type { Figure } from './figure.ts';
-import { type Motion, drive, springs } from './drive.ts';
+import { type Motion, drive, springs, topSpeed } from './drive.ts';
 
 const WHEELS: (keyof CarShape['wheels'])[] = ['fl', 'fr', 'rl', 'rr'], G = 9.81, UP = new THREE.Vector3(0, 1, 0);
 /** Free height under the solid body: more than the highest kerb with the nose dipped, or kerbs would stop the car dead. */
@@ -133,7 +133,7 @@ export class Car {
     // What a knock added to the turning of the car fades by itself.
     const spin = THREE.MathUtils.clamp(this.w.dot(this.face) - m.yaw, -2.2, 2.2) * Math.exp(-CAR.calm * dt);
     m.ahead = was; m.aside = slip;
-    drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt);
+    drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road);
     const does = this.does; does.gas = gas; does.hand = !!a && !this.stopping && hand; does.brake = !!a && (this.stopping || gas * was < -0.4 || (hand && Math.abs(was) < 0.3)); does.back = !!a && (was < -0.4 || (gas < 0 && was < 0.4) || (does.back && was < 0.4 && gas <= 0)); does.aside = m.yaw * m.ahead; does.ahead += ((m.ahead - was) / dt - does.ahead) * Math.min(1, dt * 10);
     this.braking = !!a && (hand || gas * was < -0.4);
     this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5);
@@ -148,7 +148,7 @@ export class Car {
       const gain = THREE.MathUtils.clamp((m.ahead - before) / dt, -12, 9), bend = THREE.MathUtils.clamp(m.yaw * m.ahead, -11, 11), k = this.spec.mass * CAR.low * dt;
       this.push.copy(this.ahead).multiplyScalar(bend * k).addScaledVector(this.left, -gain * CAR.dive * k);
       this.body.applyTorqueImpulse(this.push, true);
-    } else { this.push.set(0, (-CAR.fall - this.physics.world.gravity.y) * this.spec.mass * dt, 0); this.body.applyImpulse(this.push, true); }
+    }
     const w = this.body.angvel(); this.push.set(w.x, w.y, w.z); this.push.addScaledVector(this.face, m.yaw + spin - this.push.dot(this.face));
     this.upright(dt, hits); this.body.setAngvel(this.push, true);
     this.border(dt);
@@ -226,7 +226,7 @@ export class Car {
   draw(alpha: number, dt = 0) {
     this.position.lerpVectors(this.from.p, this.to.p, alpha);
     this.turn.slerpQuaternions(this.from.q, this.to.q, alpha);
-    this.look.place(this.position, this.turn); this.swing(dt);
+    this.look.place(this.position, this.turn); this.swing(dt); this.look.full?.wipers?.update(dt, this.driven || !!this.driver);
     for (let i = 0; i < 4; i++) { const w = this.wheels[i]; this.look.setWheel(i, WHEELS[i], -Math.min(w.offset, this.spring.travel + 0.02), i < 2 ? this.motion.steer : 0, w.roll); }
   }
 
@@ -250,7 +250,7 @@ export class Car {
 
   /** Something in the street gave way to the car: `cost` is the share of its speed it lost; a hedge leaves no dents. */
   struck(at: THREE.Vector3, cost: number, width: number, dents = true) {
-    const v = this.body.linvel(), lost = Math.hypot(v.x, v.z) * cost, k = 1 - cost, inv = this.turn.clone().invert();
+    const v = this.body.linvel(), /* The heavier the car, the less the same thing holds it up. */ share = Math.min(0.75, cost * (1300 / this.spec.mass) ** 0.75), lost = Math.hypot(v.x, v.z) * share, k = 1 - share, inv = this.turn.clone().invert();
     const dir = new THREE.Vector3(-v.x, 0, -v.z).normalize().applyQuaternion(inv), p = at.clone().sub(this.position).applyQuaternion(inv), bb = this.shape.bb;
     p.x = THREE.MathUtils.clamp(p.x, bb[0], bb[3]); p.z = THREE.MathUtils.clamp(p.z, bb[2], bb[5]);
     this.body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
@@ -350,7 +350,7 @@ export class Car {
   /** The instruments of the car you drive; every other car's are dark. Once a frame while driving. */
   instruments(dt: number, dash: Dash, hour: number) {
     if (this.lights !== this.look.full) { this.lights?.start(null); this.lights = this.look.full; this.lights?.start(dash); }
-    const g = GAUGES; g.kmh = Math.abs(this.speed) * 3.6; g.top = this.spec.top * 3.6; g.steer = this.motion.steer; g.hand = this.wait || this.stopping || this.braking && Math.abs(this.speed) < 0.3; g.health = this.health; g.reverse = this.speed < -0.4; g.hour = hour; g.x = this.position.x; g.z = this.position.z; g.heading = this.heading;
+    const g = GAUGES; g.kmh = Math.abs(this.speed) * 3.6; g.top = topSpeed(this.spec) * 3.6; g.steer = this.motion.steer; g.hand = this.wait || this.stopping || this.braking && Math.abs(this.speed) < 0.3; g.health = this.health; g.reverse = this.speed < -0.4; g.hour = hour; g.x = this.position.x; g.z = this.position.z; g.heading = this.heading;
     dash.update(dt, g);
   }
   off() { this.lights?.start(null); this.lights = null; }

@@ -176,9 +176,12 @@ const streets = async () => {
   t.frame(1 / 60, { view: true }); t.frame(1 / 60, {}); out.eye = t.camera.position.distanceTo(c.position); t.frame(1 / 60, { view: true }); t.frame(1 / 60, {});
   // The nearest lamp: the car stands before it and drives into it.
   let lamp = null, least = 1e9; t.town.field.near({ lamp_green: 1, lamp_modern: 1 }, at.x, at.z, 150, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (d < least) { least = d; lamp = [l[i], l[i + 1], l[i + 2]]; } });
-  if (lamp) { const n = L.street.count; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.street.count - n; }
+  if (lamp) { const n = L.street.felled; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.street.felled - n; }
   // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile is out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
-  clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); for (let i = 0; i < 60; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
+  clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
+  // The crossing may still be loading after the drive to the lamp, and until then the car is held.
+  for (let i = 0; i < 900 && !(i > 20 && t.tiles.complete && t.tiles.under(at.x, -at.z)); i++) { t.frame(1 / 60, {}); await wait(5); }
+  c.place(at.x, at.y, at.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;
   for (let i = 0; i < 200 && Math.abs(c.speed) > 0.2; i++) t.frame(1 / 60, { jumpHeld: true });
   // Out of a leaning car: the walker stands straight, on the ground and beside it.
   t.use(); for (let i = 0; i < 400 && (t.ride.driven || t.life.boarding.busy); i++) t.frame(1 / 60, {}); for (let i = 0; i < 40; i++) t.frame(1 / 60, {});
@@ -193,7 +196,9 @@ const streets = async () => {
   const near = (list) => list.map((p) => [Math.hypot(p[0] - at.x, p[2] - at.z), ...p]).filter((p) => p[0] < 120).sort((p, q) => p[0] - q[0]).slice(0, 10), trees = [], things = [], houses = [], S = L.smash, F = L.felling;
   t.town.field.near(Object.fromEntries(t.town.field.names(/^tree_/).map((n) => [n, 1])), at.x, at.z, 120, (n, l, i) => trees.push([l[i], l[i + 1], l[i + 2]]));
   for (const { things: l } of t.town.stretches()) for (let i = 0; i < l.length; i += 13) if (l[i + 5] > 0.5 && l[i + 8] < 400) things.push([l[i], l[i + 1], l[i + 2]]);
-  for (let k = 0; k < 24; k++) { const b = (k * Math.PI) / 12, d = L.p.physics.ray({ x: at.x, y: at.y + 2.6, z: at.z }, { x: Math.sin(b), y: 0, z: Math.cos(b) }, 110, c.rigid); if (d !== null) houses.push([at.x + Math.sin(b) * d, at.y, at.z + Math.cos(b) * d, b]); }
+  for (let k = 0; k < 72; k++) { const b = (k * Math.PI) / 36, d = L.p.physics.ray({ x: at.x, y: at.y + 2.6, z: at.z }, { x: Math.sin(b), y: 0, z: Math.cos(b) }, 110, c.rigid); if (d === null) continue; const x = at.x + Math.sin(b) * d, z = at.z + Math.cos(b) * d, X = x - Math.sin(b) * 5, Z = z - Math.cos(b) * 5, g = t.world.ground(X, at.y + 2, Z, 6); if (g === null) continue;
+    // Only walls with nothing in front of them: behind a fence a car loses its speed before it gets there.
+    const clear = [-0.8, 0, 0.8].map((o) => L.p.physics.ray({ x: X + Math.cos(b) * o, y: g + 0.7, z: Z - Math.sin(b) * o }, { x: Math.sin(b), y: 0, z: Math.cos(b) }, 9, c.rigid) ?? 0); if (Math.min(...clear) > 3.8) houses.push([x, at.y, z, b]); }
   const n = [F.felled, S.things, S.houses];
   for (const [, x, y, z] of near(trees)) for (let b = 0; b < 6 && F.felled === n[0]; b += Math.PI / 2) ram(x, y, z, b, 22);
   for (const [, x, y, z] of near(things)) for (let b = 0; b < 6 && S.things === n[1]; b += Math.PI / 2) ram(x, y, z, b, 17);
@@ -242,6 +247,15 @@ const clouds = () => {
   return { cover: sum / (size * size), moved };
 };
 
+// A winter storm and back to a summer's day: every shader of rain, wet streets, umbrellas and other crowns is made and drawn, the road turns slippery, and it all goes away again.
+const storm = async () => {
+  const t = window.__test, o = t.outdoors, h = t.clock.hour, seen = () => { let n = 0; t.scene.traverseVisible((m) => { if (m.isMesh && m.material.uniforms?.uWet && m.material.transparent) n++; }); return n; };
+  o.pick('storm', 'winter', h); o.weather.settle(); for (let i = 0; i < 4; i++) t.frame(1 / 30, {});
+  const out = { drops: seen(), road: t.world.road, grass: o.weather.growth.grass, cold: o.weather.warm(h) };
+  o.pick('clear', 'summer', h); o.weather.settle(); for (let i = 0; i < 3; i++) t.frame(1 / 30, {});
+  return Object.assign(out, { dry: seen(), again: t.world.road, straw: o.weather.growth.grass, warm: o.weather.warm(h) });
+};
+
 // Out of one's own eyes: standing, walking, getting into a car, driving, getting out. The head moves, a little, and the eyes never jump.
 const ownEyes = async () => {
   const t = window.__test, c = t.camera, v = t.view, was = v.inside, real = t.renderer.render, car = t.ride, out = { jump: 0, turn: 0, bob: 0, off: 0, left: 0, doors: 0, seat: 0, back: false };
@@ -256,9 +270,11 @@ const ownEyes = async () => {
   // Both hands stay on the rim, and the wheel turns the way the car does.
   const wheel = c.position.clone(), hand = c.position.clone(), hold = () => { const r = t.ride, m = r.dressed.full?.rim, h = r.hands; if (!m) return; out.left = Math.max(out.left, h.angle * Math.sign(r.steering)); wheel.copy(m.middle).applyQuaternion(r.turn).add(r.position); for (const [i, b] of [[0, 6], [1, 9]]) if (h.hands[i].k === 1 && h.lever === 0) { const d = hand.setFromMatrixPosition(t.me.figure.bones[b].matrixWorld).distanceTo(wheel); if (h.reach < 0.45 && t.ride.driven) out.off = Math.max(out.off, Math.abs(d - m.far[0])); } };
   let lo = 9, hi = -9; go(25, { moveY: -1 }); go(50, { moveY: -1 }, () => { const y = c.position.y - t.me.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }); out.bob = hi - lo;
-  t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); t.frame(1 / 60, {}); t.frame(1 / 60, {}); t.frame(1 / 60, {});
+  t.me.place(side.x, t.world.ground(side.x, 200, side.z, 300) + 0.05, side.z); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); // until he has landed
   go(1, { use: true }); go(500, {}, () => { if (v.doing === 'door') out.doors++; }); out.in = t.ride.driven; out.kind = v.doing;
-  go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); }); go(60, { moveY: -1 }); go(120); go(1, { use: true }); go(400);
+  const stood = t.ride.position.clone(); go(60, { moveY: 1, moveX: -0.4 }, () => { hold(); out.seat = Math.max(out.seat, v.nods.off.length()); }); go(60, { moveY: -1 }); go(120);
+  // Back where there is room beside the door to get out.
+  t.ride.place(stood.x, stood.y + 0.1, stood.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, {}); go(1, { use: true }); go(400);
   out.back = !t.ride.driven && v.doing === 'foot'; v.inside = was; t.renderer.render = real; v.jump(); t.frame(1 / 60, {});
   return out;
 };
@@ -337,7 +353,7 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
@@ -351,6 +367,7 @@ async function play(b, url, size) {
       ['the driver holds the rim, and the wheel turns the way the car does', own.off > 0 && own.off < 0.13 && own.left > 0.3, JSON.stringify(own)],
       ['clouds stand in the sky, with gaps, and the wind moves them', !above || (above.cover > 0.05 && above.cover < 0.8 && above.moved > 5), JSON.stringify(above)],
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
+      ['a winter storm falls, wets the road and goes away', rain.drops > 0 && rain.road < 0.7 && rain.grass > 0.8 && rain.cold < 18 && !rain.dry && rain.again === 1 && rain.straw < 0.1 && rain.warm > 22, JSON.stringify(rain)],
       ['a house opens its door', home.door === 1 && home.rooms > 0, JSON.stringify(home)], ['one walks in and sees with his own eyes', home.inside && home.eyes && Math.abs(home.floor) < 0.2, JSON.stringify(home)], ['a key opens and shuts the door', String(home.key) === '0,true,1,0', JSON.stringify(home)], ['one walks out and the door shuts', home.left && home.shut === 0, JSON.stringify(home)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a pin links to its tile on the data map', /\/map\/#tile=\d+\/\d+$/.test(pins.link), pins.link], ['a tile sent by the data map is a place to go to', pins.sent[0] < 60 && Math.abs(pins.sent[1]) < 0.3 && !pins.sent[2], pins.sent], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);

@@ -32,6 +32,9 @@ export function surf(g: THREE.BufferGeometry, rough: number, metal: number) {
   g.deleteAttribute('ao'); g.setAttribute('surf', new THREE.BufferAttribute(a, 4, true));
 }
 
+/** Roughness and metal of every point, as carlook.ts reads them. */
+export function packed(v: number[]) { const a = new Uint8Array(v.length * 2); for (let i = 0; i < v.length / 2; i++) { a[i * 4] = v[i * 2] * 255; a[i * 4 + 1] = v[i * 2 + 1] * 255; } return new THREE.BufferAttribute(a, 4, true); }
+
 export function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   if (list.length === 1) return list[0];
   const first = list[0].attributes, same = (k: string) => list.every(({ attributes: { [k]: a } }) => a && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array.constructor === first[k].array.constructor && a.itemSize === first[k].itemSize && a.normalized === first[k].normalized), ready = new Set(Object.keys(first).filter(same));

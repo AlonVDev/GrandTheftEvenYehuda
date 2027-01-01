@@ -1,4 +1,4 @@
-// Trees and palms snap at the foot when a car is fast enough for their size, fall over as heavy bodies and lie there for a while; bushes are flattened.
+// Trees and palms snap at the foot when a car is fast enough for their size, fall over as heavy bodies and lie there for a while; bushes go down under the car, lose leaves and get up again, lower and ragged.
 import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import type { Broken } from '../render/broken.ts';
@@ -12,8 +12,8 @@ import { type Debris, LOOSE } from './debris.ts';
 
 /** Metres per second for the thinnest tree and what its size adds, the most any needs; share of the speed it costs; kilograms; radians per second at the start; seconds it lies there; metres above the stump where the solid part of the fallen trunk starts, so the car gets past below it. */
 const TREE = { from: 5, more: 5.5, most: 16, cost: 0.16, dear: 0.2, dearest: 0.62, mass: 260, tip: 0.9, lies: 80, trunk: 0.24, clear: 1.15 };
-/** A bush: from which speed, share of its width that is wood, height that stays. */
-const BUSH = { from: 1.2, wood: 0.32, left: 0.28, high: 0.55 };
+/** A bush: from which speed, share of its width that is wood, height under the car and height it gets back to, seconds that takes. */
+const BUSH = { from: 1.2, wood: 0.32, left: 0.28, back: 0.62, takes: 1.6, high: 0.55 };
 
 export class Felling {
   private readonly at = new THREE.Vector3();
@@ -26,7 +26,9 @@ export class Felling {
   /** Trees that fell and bushes driven flat so far. */
   felled = 0;
   pressed = 0;
-  constructor(private readonly town: Town, private readonly physics: Physics, private readonly world: World, private readonly debris: Debris, private readonly broken: Broken, private readonly scene: THREE.Scene, private readonly dust: (x: number, y: number, z: number, wide: number) => void) {}
+  /** Bushes that are on their way down or up: their lists, where they stand in them, and how high they were. */
+  private springs: { parts: { a: Float32Array; k: number; y: number; high: number }[]; ground: number; t: number }[] = [];
+  constructor(private readonly town: Town, private readonly physics: Physics, private readonly world: World, private readonly debris: Debris, private readonly broken: Broken, private readonly scene: THREE.Scene, private readonly dust: (x: number, y: number, z: number, wide: number) => void, private readonly leaves: (x: number, y: number, z: number, wide: number) => void) {}
 
   private get field(): PropField { return this.town.field; }
   private known() { return Object.keys(this.coats).length > 0; }
@@ -97,8 +99,20 @@ export class Felling {
     const x = l[i], z = l[i + 2], y = this.world.ground(x, l[i + 1] + 1, z, 4), high = l[i + 5];
     if (y === null) return;
     this.physics.fell(x, z); this.pressed++;
-    const down = (a: Float32Array, k: number) => { a[k + 1] = y + (a[k + 1] - y) * BUSH.left; a[k + 5] *= BUSH.left; a[k + 4] *= 1.15; };
-    down(l, i); this.field.near(this.coats, x, z, 0.004, (_, a, k) => { if (a !== l) down(a, k); }); this.field.refresh();
+    const parts: Felling['springs'][0]['parts'] = [], down = (a: Float32Array, k: number) => { parts.push({ a, k, y: a[k + 1], high: a[k + 5] }); a[k + 4] *= 1.15; };
+    down(l, i); this.field.near(this.coats, x, z, 0.004, (_, a, k) => { if (a !== l) down(a, k); }); this.springs.push({ parts, ground: y, t: 0 }); this.leaves(x, y + high * 0.5, z, Math.min(1.2, high));
     if (high > BUSH.high) c.struck(this.at.set(x, c.position.y + 0.5, z), Math.min(0.12, 0.03 * high), 0.8, false);
+  }
+
+  /** Once a frame: twigs that were bent spring back, as far as they still can. */
+  update(dt: number) {
+    if (!this.springs.length || dt <= 0) return;
+    this.springs = this.springs.filter((b) => {
+      b.t += dt; const up = Math.max(0, b.t - 0.45), share = b.t < 0.12 ? 1 - (1 - BUSH.left) * (b.t / 0.12) : b.t < 0.45 ? BUSH.left : BUSH.back - (BUSH.back - BUSH.left) * Math.exp(-up * 4.5) * Math.cos(up * 11);
+      // A tile that was taken down keeps its list, and what was taken out of the street lies far below.
+      for (const p of b.parts) if (p.a[p.k + 1] > -999) { p.a[p.k + 1] = b.ground + (p.y - b.ground) * share; p.a[p.k + 5] = p.high * share; }
+      return b.t < 0.45 + BUSH.takes;
+    });
+    this.field.refresh();
   }
 }

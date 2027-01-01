@@ -42,7 +42,12 @@ float rnd(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); 
 /** Small stones: distance to the middle of the nearest one, and a number of its own. p is counted in stones. */
 vec2 grit(vec2 p){ vec2 i = floor(p), f = p-i; float a = 9., n = 0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = vec2(x,y), c = i+g; float h = rnd(c); vec2 r = g+vec2(h,rnd(c+31.7))*.8+.1-f; float d = dot(r,r); if(d < a){ a = d; n = h; } } return vec2(sqrt(a),n); }
 float joint(float i, float r){ return i*.46+(rnd(vec2(i,r))-.5)*.25; }
+/** How much of the street a wet place mirrors, for the finishing pass (post.ts): it travels in the fourth value of the picture, below zero. */
+float wetMirror = 0.;
+/** Rings of falling drops on standing water: a slope. p in metres. */
+vec2 rings(vec2 p, float t){ vec2 s = vec2(0.); for(int k = 0; k < 2; k++){ vec2 q = p*(k == 0 ? 3.1 : 4.7)+float(k)*7.3, i = floor(q), f = fract(q)-.5; float h = rnd(i+float(k)*3.), a = fract(t*(.9+h*.5)+h), r = length(f-(vec2(h,rnd(i+9.1))-.5)*.5), w = sin((r-a*.45)*48.)*smoothstep(.07,.0,abs(r-a*.45))*(1.-a); s += (f/max(r,.01))*w; } return s; }
 `;
+
 // q: metres on the surface (along it and up it). tp: 1 on flat faces, 0 on walls.
 const PLACE = /* glsl */ `
 vec3 N = normalize(vFace); float tp = step(.72, abs(N.y));
@@ -146,11 +151,22 @@ w = max(w+vec4(n0+n2,-n0,n2-n0,-n2)*.45*step(.02,w),0.); pave = max(pave+(n0)*.3
 vec4 wp = pow(w,vec4(2.2)); float pp = pow(pave,2.2); s = dot(wp,vec4(1.))+pp; wp /= s; pp /= s;
 vec2 u2 = mat2(.8,-.6,.6,.8)*q; float bl = smoothstep(.4,.6,texture2D(tWear,q*.037).r);
 vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.62,.72,.44),vec3(.86,.86,.52),smoothstep(-.12,.34,big+n0*.3));
-vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.98,.92,.80), g3 = texture2D(tSoil,q*.3333).rgb*vec3(.98,.78,.62), g4 = texture2D(tSand,q*.55).rgb;
+vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.98,.92,.80); g2 = mix(g2, mix(g1,dot(g1,vec3(.35,.5,.15))*vec3(.82,1.18,.42),.5)*(1.+n2*.5), uYear.x*smoothstep(-.5,-.05,n0+n2*.6+uYear.x*.55-.35)); vec3 g3 = texture2D(tSoil,q*.3333).rgb*vec3(.98,.78,.62), g4 = texture2D(tSand,q*.55).rgb;
 vec3 g5 = vec3(.36,.335,.29)*(1.+(texture2D(tPlaster,q*.9).b-.5)*.5); { vec2 f = fract(q/.4); float e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); g5 *= mix(.6,1.,smoothstep(.008,.02+px*2.,e)); }
+// After the first rains weeds come up in bare earth too, and in spring there are flowers in the grass: poppies, daisies, mustard.
+g3 = mix(g3,g1*.9,uYear.x*smoothstep(.02,.2,n0+n2)*.7); g1 *= mix(vec3(1.),vec3(1.06,1.,.86),uYear.z*.5);
+if(uYear.y > .02){ vec2 fq = q/.13, fc = floor(fq), ff = fract(fq)-.5; float fr = rnd(fc+3.3), many = uYear.y*(.04+.34*smoothstep(0.,.25,texture2D(tWear,q*.09+.6).r-.5)), yes = step(1.-many,fr), kind = rnd(fc+8.8); vec3 tone = kind < .45 ? vec3(.72,.56,.03) : kind < .8 ? vec3(.68,.68,.62) : vec3(.55,.03,.02); float dot1 = yes*smoothstep(.34,.2,length(ff-(vec2(rnd(fc),rnd(fc+5.))-.5)*.3)), close = 1.-smoothstep(.03,.12,px); vec3 meadow = vec3(.66,.56,.2); g2 = mix(mix(g2,meadow,many*.28),mix(g2,tone,dot1),close); }
 col = g1*wp.x+g2*wp.y+g3*wp.z+g4*wp.w+g5*pp; col *= 1.+(we.r-.5)*.3+big*.34;
 bump = (texture2D(tBump,q*.4).rg-.5)*(1.1*wp.x+.7*wp.y+.5*wp.z)*(1.-smoothstep(.01,.08,px)); rough = .06*wp.x;`,
 };
+
+/** Rain on a surface: pores fill and it goes dark and smooth, and where the ground is low water stands. `soak`: how much of its light a wet one keeps; `pools`: whether puddles stand on it. */
+const WET = (soak: number, pools: boolean) => /* glsl */ `
+if(uWet.x > .01){ float flat1 = smoothstep(.55,.9,N.y), w = uWet.x*mix(.5,1.,flat1)*(.85+.3*we.b); col *= mix(1.,${soak.toFixed(2)},w); rough -= .34*w*(.25+.75*flat1); wetMirror = .16*w*flat1;
+${pools ? `float low = texture2D(tWear,vPlace.xz*.047+.21).r*.62+texture2D(tWear,vPlace.xz*.173).r*.38, pool = smoothstep(.665-.15*uWet.y,.69-.15*uWet.y,low)*smoothstep(.965,.995,N.y)*step(.02,uWet.y);
+vec2 ring = px < .03 && uWet.z > .02 ? rings(vPlace.xz,uWet.w)*uWet.z : vec2(0.); col *= mix(1.,.62,pool); rough = mix(rough,-.9,pool); bump *= 1.-pool*.97; wetMirror = mix(wetMirror,1.,pool);
+if(pool > 0.){ bumpA = vec3(1.,0.,0.); bumpB = vec3(0.,0.,1.); bump += ring*.1*pool; }` : ''} }`;
+const SOAK: Partial<Record<Surface, [number, boolean]>> = { plaster: [0.8, false], stone: [0.74, false], paint: [0.84, false], roof: [0.62, false], wood: [0.7, false], shutter: [0.9, false], hedge: [0.82, false], brick: [0.68, false], asphalt: [0.52, true], mark: [0.78, true], path: [0.62, true], paving: [0.62, true], ground: [0.64, true] };
 
 const ROUGHNESS: Partial<Record<Surface, number>> = { plaster: 0.92, stone: 0.86, paint: 0.78, roof: 0.82, wood: 0.7, shutter: 0.55, hedge: 0.85, asphalt: 0.88, mark: 0.7, path: 0.9, paving: 0.9, ground: 0.96 };
 
@@ -227,7 +243,8 @@ function surface(name: Surface, body: string, roughness: number, fine: boolean, 
     s.vertexShader = 'varying vec3 vPlace; varying vec3 vFace;\n' + s.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       vPlace = (modelMatrix*vec4(transformed,1.)).xyz; vFace = normalize(mat3(modelMatrix)*objectNormal);`);
     s.fragmentShader = HEAD + extra + (fine ? depthHead(name) : '') + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', `{ ${PLACE} ${fine ? depthBody(name, 10) : ''} ${body} diffuseColor = vec4(max(col,0.),1.); }`)
+      .replace('#include <color_fragment>', `{ ${PLACE} ${fine ? depthBody(name, 10) : ''} ${body} ${SOAK[name] ? WET(...SOAK[name]) : ''} diffuseColor = vec4(max(col,0.),1.); }`)
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>\n${fine ? 'if(wetMirror > 0.) gl_FragColor.a = -wetMirror;' : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor+rough,.05,1.);')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal+(viewMatrix*vec4(bumpA*bump.x+bumpB*bump.y,0.)).xyz);');
   };

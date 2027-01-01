@@ -4,17 +4,20 @@ import * as THREE from 'three';
 import { Broken, type Piece, loosen, pick, shape } from '../render/broken.ts';
 import { type Bend, type Knock, type Soup, bow, split, turned } from '../render/crumple.ts';
 import type { PropField, Taken } from '../render/propfield.ts';
+import { pieces } from '../render/shatter.ts';
 import type { Physics } from '../world/physics.ts';
 import type { Car } from './car.ts';
+import { burst } from './burst.ts';
 import type { Debris } from './debris.ts';
+import { type Show, Topple } from './topple.ts';
 
-/** Half its width and its height in metres, kilograms, metres per second at which it gives way, share of the speed it costs the car, and what it does: a pole folds, a post leans from its foot and takes its wires along, a box is crushed and leans, a loose thing flies. */
-type Loose = [number, number, number, number, number, 'pole' | 'post' | 'box' | 'loose'];
-const LAMP: Loose = [0.14, 6, 110, 5, 0.22, 'pole'], SIGN: Loose = [0.06, 2.3, 14, 1.5, 0.05, 'pole'], BIN: Loose = [0.3, 0.95, 18, 1.5, 0.06, 'box'], BENCH: Loose = [0.65, 0.8, 55, 2.5, 0.14, 'box'], POST: Loose = [0.16, 8, 380, 8.5, 0.5, 'post'];
+/** Half its width and its height in metres, kilograms, metres per second at which it gives way, share of the speed it costs the car, and what it does: a pole tears off and falls (topple.ts), a post leans from its foot and takes its wires along, a bench or rail comes apart, a loose thing flies. */
+type Loose = [number, number, number, number, number, 'pole' | 'post' | 'apart' | 'loose'];
+const LAMP: Loose = [0.14, 6, 110, 7.5, 0.22, 'pole'], SIGN: Loose = [0.06, 2.3, 14, 3.2, 0.05, 'pole'], BIN: Loose = [0.3, 0.95, 18, 1.5, 0.06, 'loose'], BENCH: Loose = [0.65, 0.8, 55, 2.5, 0.14, 'apart'], POST: Loose = [0.16, 8, 380, 8.5, 0.5, 'post'];
 export const LOOSE_THINGS: Record<string, Loose> = {
-  lamp_green: LAMP, lamp_modern: LAMP, lamp_median: LAMP, traffic_light: [0.1, 3.4, 60, 4, 0.14, 'pole'], sign_pole: SIGN, crossing_pole: SIGN,
+  lamp_green: LAMP, lamp_modern: LAMP, lamp_median: LAMP, traffic_light: [0.1, 3.4, 60, 7, 0.14, 'pole'], sign_pole: SIGN, crossing_pole: SIGN,
   sail_mast: [0.09, 3, 60, 5, 0.16, 'post'], pole_wood: POST, pole_wood_twisted: POST, pole_concrete: POST, pole_concrete_twisted: POST, pole_steel: POST, pole_steel_twisted: POST,
-  bin_walk: BIN, park_bin: BIN, bin_240: [0.3, 1, 18, 1, 0.04, 'loose'], trash_bag: [0.3, 0.5, 6, 0.8, 0.01, 'loose'], bench_wood: BENCH, bench_green: BENCH, hydrant: [0.15, 0.7, 40, 4, 0.14, 'box'], hoop_rail: [0.4, 0.9, 20, 3, 0.09, 'box'],
+  bin_walk: BIN, park_bin: BIN, bin_240: [0.3, 1, 18, 1, 0.04, 'loose'], trash_bag: [0.3, 0.5, 6, 0.8, 0.01, 'loose'], bench_wood: BENCH, bench_green: BENCH, hydrant: [0.15, 0.7, 40, 4, 0.14, 'loose'], hoop_rail: [0.4, 0.9, 20, 3, 0.09, 'apart'],
 };
 /** What hangs on a pole and goes with it, and the board with a street's name. */
 const ON_POLE = { sign_yield: 1, sign_stop: 1, sign_round: 1, crossing_sign: 1 }, NAMES = new Set(['names']);
@@ -28,13 +31,16 @@ const RAILS = { guard_rail: 1 };
 const TAKES = 0.32, SWING = 0.09, SETTLED = 1.1;
 
 /** Something that bends now, or did: its shape before the last blow, and the blow. `flat`: cars drive over it. */
-interface Bent { name: string; tile: string; x: number; y: number; z: number; pieces: Piece[]; soups: Soup[]; meshes: THREE.Mesh[]; knock: Knock; bend: Bend; t: number; leant: number; flat: boolean }
+interface Bent { name: string; tile: string; x: number; y: number; z: number; pieces: Piece[]; soups: Soup[]; meshes: THREE.Mesh[]; knock: Knock; bend: Bend; t: number; leant: number; flat: boolean; tips: { a: number; w: number; was: number; high: number; falls: boolean } | null }
 
 export class Street {
   private readonly at = new THREE.Vector3();
   private readonly inv = new THREE.Quaternion();
   private bent: Bent[] = [];
-  constructor(private readonly scene: THREE.Scene, private readonly field: PropField, private readonly physics: Physics, private readonly debris: Debris, private readonly broken: Broken, private readonly group: (key: string) => THREE.Group | null, private readonly sag: (x: number, y: number, z: number, dx: number, dy: number, dz: number) => void, private readonly shadows: boolean) {}
+  private readonly topple: Topple;
+  /** Things that were torn off or came apart so far. */
+  felled = 0;
+  constructor(private readonly scene: THREE.Scene, private readonly field: PropField, private readonly physics: Physics, private readonly debris: Debris, private readonly broken: Broken, private readonly group: (key: string) => THREE.Group | null, private readonly sag: (x: number, y: number, z: number, dx: number, dy: number, dz: number) => void, private readonly shadows: boolean, private readonly show: Show & { water: (x: number, y: number, z: number) => void }) { this.topple = new Topple(scene, physics, debris, broken, group, show); }
 
   /** Things that were bent and still stand. */
   get count() { return this.bent.length; }
@@ -54,7 +60,7 @@ export class Street {
       if (LONG[name]) this.clear(it, LONG[name]);
       this.give(c, name, this.bend(name, it), it.x, it.y, it.z, fast);
     });
-    for (const b of this.bent) if (!b.flat && LOOSE_THINGS[b.name] && this.meets(c, b.name, b.x, b.y, b.z, reach, fast)) this.give(c, b.name, b, b.x, b.y, b.z, fast);
+    for (const b of [...this.bent]) if (!b.flat && LOOSE_THINGS[b.name] && this.meets(c, b.name, b.x, b.y, b.z, reach, fast)) this.give(c, b.name, b, b.x, b.y, b.z, fast);
   }
 
   private meets(c: Car, name: string, px: number, py: number, pz: number, reach: number, fast: number): boolean {
@@ -69,19 +75,22 @@ export class Street {
     const [half, high, mass, from, cost, how] = LOOSE_THINGS[name], v = c.velocity, dx = v.x / fast, dz = v.z / fast, level = Math.min(high * 0.6, 0.55), over = fast - from;
     const post = how === 'post', tip = post ? Math.min(1.42, 0.06 + over * 0.075) : 0;
     if (!post || b.leant + tip > DOWN) this.physics.fell(x, z);
+    if (!post) this.felled++;
     const knock = { x: x - dx * half, y: y + level, z: z - dz * half, dx, dz };
     if (post) {
-      b.flat = b.leant + tip > DOWN; const was = b.leant, now = was + tip;
+      b.flat = b.leant + tip > DOWN; const was = b.leant;
       this.start(b, knock, { foot: y, lean: tip, kink: 0, crush: 0.02, round: 0.2 });
-      this.sag(x, y + high, z, dx * high * (Math.sin(now) - Math.sin(was)), high * (Math.cos(now) - Math.cos(was)), dz * high * (Math.sin(now) - Math.sin(was)));
-    } else if (how === 'loose') { this.fly(b, knock, half, high, mass, v, fast); }
-    else {
-      b.flat = true;
-      const lean = how === 'pole' ? Math.min(1.05, 0.12 + over * 0.055) : Math.min(1.25, 0.3 + over * 0.09);
-      this.start(b, knock, { foot: y, lean: Math.max(0, lean - b.leant), kink: how === 'pole' ? Math.min(1.46 - lean, 0.5 + over * 0.06) : 0, crush: how === 'pole' ? 0.04 : Math.min(0.24, 0.07 + over * 0.014), round: how === 'pole' ? 0.2 : 0.42 });
-    }
+      // Tall and heavy: it goes over slowly at first, then faster, and takes its wires along.
+      b.tips = { a: 0, w: 0.25 + over * 0.05, was, high, falls: b.flat };
+    } else if (how === 'loose') { this.gone(b); this.fly(b, knock, half, high, mass, v, fast); }
+    else if (how === 'apart') { this.gone(b); burst(this.debris, b.pieces.flatMap((p) => pieces(p.soup).map((o) => ({ ...p, soup: o }))), new THREE.Vector3(knock.x, knock.y, knock.z), mass, dx, dz, fast * 0.8, 6); this.show.dust(x, y + 0.3, z, 0.4); }
+    else { this.gone(b); this.topple.fell(b, knock, half, mass, fast, high > 3); }
+    if (name === 'hydrant') this.show.water(x, y, z);
     c.struck(this.at.set(x, c.position.y + level, z), cost, Math.max(0.16, half * 2));
   }
+
+  /** It stands no longer. */
+  private gone(b: Bent) { if (!this.bent.includes(b)) return; if (b.meshes.length) this.settle(b); this.broken.remove(b.tile, b.pieces); this.bent = this.bent.filter((o) => o !== b); }
 
   /** The solid part of a long thing is gone. */
   private clear(it: Taken, [half, wide]: [number, number]) {
@@ -114,13 +123,13 @@ export class Street {
       const on = (p: number[]) => Math.hypot(p[0] - it.x, p[2] - it.z) < 0.9 && Math.abs(p[1] - it.y) < 4;
       if (group) pieces.push(...pick(group, NAMES, (a, b, c) => on(a) && on(b) && on(c)));
     }
-    return { name, tile: it.tile, x: it.x, y: it.y, z: it.z, pieces, soups: [], meshes: [], knock: { x: 0, y: 0, z: 0, dx: 0, dz: 0 }, bend: { foot: 0, lean: 0, kink: 0, crush: 0, round: 1 }, t: SETTLED, leant: 0, flat: false };
+    return { name, tile: it.tile, x: it.x, y: it.y, z: it.z, pieces, soups: [], meshes: [], knock: { x: 0, y: 0, z: 0, dx: 0, dz: 0 }, bend: { foot: 0, lean: 0, kink: 0, crush: 0, round: 1 }, t: SETTLED, leant: 0, flat: false, tips: null };
   }
 
   /** From how it stands now to how the blow leaves it. */
   private start(b: Bent, knock: Knock, bend: Bend) {
     if (this.bent.includes(b)) { if (b.meshes.length) this.settle(b); this.broken.remove(b.tile, b.pieces); } else this.bent.push(b);
-    b.knock = knock; b.bend = bend; b.t = 0; b.leant += bend.lean;
+    b.knock = knock; b.bend = bend; b.t = 0; b.tips = null; b.leant += bend.lean;
     b.soups = b.pieces.map((p) => split(p.soup, 0.14, (_, y) => Math.abs(y - knock.y) < 0.55));
     b.meshes = b.soups.map((s, i) => { const m = new THREE.Mesh(shape([s]), b.pieces[i].material); m.castShadow = b.pieces[i].shadow; m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); return m; });
   }
@@ -145,13 +154,23 @@ export class Street {
 
   /** Once a frame: whatever bends goes on bending, swings a little and stays. */
   update(dt: number) {
+    this.topple.update(dt);
     for (const b of this.bent) {
       if (!b.meshes.length) continue;
       b.t += dt;
-      const k = Math.min(1, b.t / TAKES), share = 1 - (1 - k) ** 2 + (b.t > TAKES ? Math.sin((b.t - TAKES) * 21) * SWING * Math.exp(-(b.t - TAKES) * 5) : 0);
-      const last = b.t >= SETTLED;
+      const k = Math.min(1, b.t / TAKES); let share = 1 - (1 - k) ** 2 + (b.t > TAKES ? Math.sin((b.t - TAKES) * 21) * SWING * Math.exp(-(b.t - TAKES) * 5) : 0), last = b.t >= SETTLED;
+      if (b.tips) { share = this.tip(b, b.tips, dt); last = b.t > 9 || (b.tips.a === b.bend.lean && b.tips.w === 0); }
       b.meshes.forEach((m, i) => { const { position: p, normal: n } = m.geometry.attributes; bow(b.soups[i], b.knock, b.bend, last ? 1 : share, p.array); turned(b.soups[i], p.array, n.array); p.needsUpdate = n.needsUpdate = true; });
       if (last) this.settle(b);
     }
+  }
+
+  /** A heavy post on its way down; where it ends it bounces a little. Returns how much of its lean it has. */
+  private tip(b: Bent, t: NonNullable<Bent['tips']>, dt: number): number {
+    const to = b.bend.lean, old = t.a;
+    if (t.falls) { t.w += Math.sin(Math.max(0.12, t.was + t.a)) * 3.2 * dt; t.a += t.w * dt; if (t.a >= to) { t.a = to; if (t.w > 0.35) { this.show.dust(b.x + b.knock.dx * t.high * 0.7, b.y + 0.3, b.z + b.knock.dz * t.high * 0.7, 1.1); t.w *= -0.16; } else t.w = 0; } }
+    else { t.w += ((to - t.a) * 60 - t.w * 6) * dt; t.a += t.w * dt; if (b.t > 1.8) { t.a = to; t.w = 0; } }
+    const A = t.was + old, B = t.was + t.a; this.sag(b.x, b.y + t.high, b.z, b.knock.dx * t.high * (Math.sin(B) - Math.sin(A)), t.high * (Math.cos(B) - Math.cos(A)), b.knock.dz * t.high * (Math.sin(B) - Math.sin(A)));
+    return t.a / (to || 1);
   }
 }

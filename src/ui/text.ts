@@ -42,6 +42,21 @@ const he = {
   time: 'שעה ביום',
   map_3d: 'מפה בתלת־ממד',
   mini_3d: 'מפה קטנה בתלת־ממד',
+  season: 'עונה',
+  season_date: 'לפי התאריך',
+  season_winter: 'חורף',
+  season_spring: 'אביב',
+  season_summer: 'קיץ',
+  season_autumn: 'סתיו',
+  weather: 'מזג אוויר',
+  weather_real: 'אמיתי, עכשיו',
+  weather_climate: 'לפי העונה',
+  weather_clear: 'בהיר',
+  weather_cloudy: 'מעונן',
+  weather_rain: 'גשם',
+  weather_storm: 'סופת רעמים',
+  weather_dust: 'שרב ואבק',
+  weather_haze: 'אובך',
   debug: 'מצב בדיקה',
   pin_how: 'לחצו על המפה כדי לבחור מקום',
   go: 'שיגור לכאן',
@@ -109,6 +124,21 @@ const en: Record<keyof typeof he, string> = {
   time: 'Time of day',
   map_3d: '3D map',
   mini_3d: '3D mini-map',
+  season: 'Season',
+  season_date: 'By the date',
+  season_winter: 'Winter',
+  season_spring: 'Spring',
+  season_summer: 'Summer',
+  season_autumn: 'Autumn',
+  weather: 'Weather',
+  weather_real: 'Real, right now',
+  weather_climate: 'By the season',
+  weather_clear: 'Clear',
+  weather_cloudy: 'Cloudy',
+  weather_rain: 'Rain',
+  weather_storm: 'Thunderstorm',
+  weather_dust: 'Heat and dust',
+  weather_haze: 'Haze',
   debug: 'Debug mode',
   pin_how: 'Tap the map to choose a place',
   go: 'Teleport here',
@@ -151,6 +181,7 @@ export const CREDITS = [
   'Textures and plant scans: Poly Haven (CC0). People: MakeHuman community (CC0). Motion: CMU Graphics Lab Motion Capture Database.',
   'Head shape: ICT-FaceKit, MIT License, © 2020 USC Institute for Creative Technologies. Skin detail: “Infinite, 3D Head Scan” by Lee Perry-Smith, www.triplegangers.com, CC BY 3.0, modified.',
   'Buildings, street objects and materials: White City by Amit. Map corrections: Grand Even Yehuda by Alon.',
+  'Live weather: Open-Meteo.com, CC BY 4.0.',
   'three.js (MIT), Rapier (Apache-2.0).',
 ];
 
@@ -164,11 +195,13 @@ export class Text {
   }
   get(k: TextKey) { return ALL[this.lang][k]; }
   toggle() { this.lang = this.lang === 'he' ? 'en' : 'he'; localStorage.setItem(KEY, this.lang); this.apply(); this.onChange(); }
+  /** Words for a part of the page that was made later. */
+  fill(root: ParentNode) { for (const e of root.querySelectorAll<HTMLElement>('[data-text]')) e.textContent = this.get(e.dataset.text as TextKey); }
   private apply() {
     document.documentElement.lang = this.lang;
     document.documentElement.dir = this.lang === 'he' ? 'rtl' : 'ltr';
     document.title = this.get('title');
-    for (const e of document.querySelectorAll<HTMLElement>('[data-text]')) e.textContent = this.get(e.dataset.text as TextKey);
+    this.fill(document);
     for (const e of document.querySelectorAll<HTMLElement>('[data-label]')) e.ariaLabel = this.get(e.dataset.label as TextKey);
   }
 }

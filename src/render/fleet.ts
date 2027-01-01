@@ -4,6 +4,7 @@ import type { CarShape } from './carmodel.ts';
 import type { Style } from './face.ts';
 import { reshaped } from './fleetface.ts';
 import { lit } from './lit.ts';
+import { BEHIND_LAYER } from './rearview.ts';
 import { Remake, type Sizes } from './remake.ts';
 
 /** Metres that the largest stored number stands for. */
@@ -55,7 +56,7 @@ export class Fleet {
     const sum = (of: 'points' | 'faces') => Math.ceil(all.reduce((n, [, k]) => n + k[of], 0) * (book.size ? 1.8 : 1));
     this.mesh = new THREE.BatchedMesh(most, sum('points'), sum('faces') * 3, mat);
     this.mesh.sortObjects = false; this.mesh.frustumCulled = false; this.mesh.castShadow = shadows; this.mesh.receiveShadow = true;
-    const cast = this.mesh.onBeforeShadow;
+    this.mesh.layers.enable(BEHIND_LAYER); const cast = this.mesh.onBeforeShadow;
     this.mesh.onBeforeShadow = (...a) => { this.swap(true); cast.apply(this.mesh, a); };
     this.mesh.onAfterShadow = () => this.swap(false);
     for (const [kind, k, data] of all) this.shape.set(kind, [...(this.shape.get(kind) ?? []), this.mesh.addGeometry(stored(k, data))]);

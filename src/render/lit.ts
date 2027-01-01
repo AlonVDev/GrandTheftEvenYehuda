@@ -23,6 +23,10 @@ export const LIT = {
   uHomes: { value: new THREE.Vector3(0, 0, 0.28) },
   /** Seconds, strength, and direction x, z. */
   uWind: { value: new THREE.Vector4(0, 0.6, 0.86, 0.5) },
+  /** What the year does to the land: wild grass from straw 0 to green 1, flowers, dust; last, how far hot air trembles. */
+  uYear: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** Rain: how wet everything is, how full the puddles are, how hard it falls now; last, seconds. */
+  uWet: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** The house one can see into now: middle x, z and the way it is turned; half its width and depth, floor and top. No width: none. */
   uHouse: { value: new THREE.Vector4(0, 0, 1, 0) },
   uHouseSize: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -39,7 +43,7 @@ export const MOVING = new WeakMap<THREE.Material, THREE.Material>();
 export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT, ROOM); }
 
 export const LIT_HEAD = /* glsl */ `
-uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize; uniform vec3 uRoom;
+uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uLampColor, uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize; uniform vec3 uRoom; uniform vec4 uYear, uWet;
 /** 1 in the rooms of the house that stands open, 0 outside. */
 float inRoom(vec3 w){ vec2 d = w.xz-uRoomAt.xy, q = abs(vec2(dot(d,uRoomAt.zw),dot(d,vec2(-uRoomAt.w,uRoomAt.z)))); return uRoomSize.x > 0. && q.x < uRoomSize.x-.4 && q.y < uRoomSize.y-.4 && w.y > uRoomSize.z-.1 && w.y < uRoomSize.w ? 1. : 0.; }
 /** The light of one of the two lamps with a shadow at a place: the same sum as in the picture of the lamps. */

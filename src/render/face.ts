@@ -5,7 +5,8 @@ import { CHANNEL } from './carlook.ts';
 import { Field, type Skin } from './facefield.ts';
 import { BITS } from './carbits.ts';
 import type { CarShape } from './carmodel.ts';
-import { merge } from './carshapes.ts';
+import { plate } from './cardepth.ts';
+import { merge, packed } from './carshapes.ts';
 
 type P = [number, number];
 type Rgb = [number, number, number];
@@ -80,6 +81,12 @@ class Pen {
   board(x: number, y: number, list: readonly (readonly [number, number, number, Rgb])[]) {
     const f = this.f, b = this.bins.solid, [W, H] = list[0], z = (i: number, j: number) => f.z(x + (i / 4) * W, y + (j / 2) * H) * f.to, lean = Math.max(-0.09, Math.min(0.09, (z(0, 2) - z(0, -2)) / 2)); let out = -99;
     for (let i = -4; i <= 4; i++) for (let j = -2; j <= 2; j++) out = Math.max(out, z(i, j) - (j / 2) * lean);
+    if (!this.small) {
+      // Pressed sheet in a holder, turned round for the back.
+      const s = plate(list[1][0], list[1][1]), part = f.partAt(x, y), n = new THREE.Vector3();
+      for (let i = 0; i < s.pos.length; i += 3) { b.pos.push(x + s.pos[i] * f.to, y + s.pos[i + 1], f.to * (out + (s.pos[i + 1] / H) * lean + s.pos[i + 2] + 0.006)); n.set(s.nrm[i] * f.to, s.nrm[i + 1] - s.nrm[i + 2] * lean / H, s.nrm[i + 2] * f.to).normalize().toArray(b.nrm, b.nrm.length); }
+      for (const c of s.col) b.col.push(c); for (const c of s.srf) b.srf.push(c); for (let i = 0; i < s.pos.length / 9; i++) b.part.push(part); return;
+    }
     for (const [w, h, off, c] of list) {
       const at = (sx: number, sy: number): [number, number, number] => [x + sx * w, y + sy * h, f.to * (out + sy * (h / H) * lean + off / 1000 + (this.small ? 0.012 : 0))], q = [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], part = f.partAt(x, y);
       for (const t of [[0, 1, 2], [0, 2, 3]]) { for (const i of f.to > 0 ? t : [t[0], t[2], t[1]]) { b.pos.push(...q[i]); b.nrm.push(0, 0, f.to); b.col.push(...c); b.srf.push(0.45, 0); } b.part.push(part); }
@@ -104,8 +111,6 @@ class Pen {
     return out;
   }
 }
-/** Roughness and metal of every point, as carlook.ts reads them. */
-function packed(v: number[]) { const a = new Uint8Array(v.length * 2); for (let i = 0; i < v.length / 2; i++) { a[i * 4] = v[i * 2] * 255; a[i * 4 + 1] = v[i * 2 + 1] * 255; } return new THREE.BufferAttribute(a, 4, true); }
 function made(pos: number[], nrm: number[], idx: number[]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setIndex(idx); return g; }
 
 /** Lines across a shape, `step` metres apart, cut off at its outline. */
@@ -141,11 +146,11 @@ function front(pen: Pen, s: Style) {
   if (L.day.length) pen.line(M(L.day), 0.014, 8, LED, 0.2, 0, CHANNEL.day);
   if (s.lamp === 'pixel') for (const u of [0.58, 0.7]) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const [x, y] = pen.at([u, 0.865]), k = 0.034, q: P = [x + (a - 0.5) * 0.045, y + (b - 0.5) * 0.045]; pen.lay([[q[0] - k / 2, q[1] - k / 2], [q[0] + k / 2, q[1] - k / 2], [q[0] + k / 2, q[1] + k / 2], [q[0] - k / 2, q[1] + k / 2]], 7, LED, 0.2, 0, CHANNEL.day); }
   if (s.grille === 'none') pen.line(M([[0, 0.9], [0.5, 0.9]]), 0.004, 4, BLACK, 0.4, 0);
-  plate(pen, G.out.length && deep < 0.5 ? 0.46 : 0.5);
+  number(pen, G.out.length && deep < 0.5 ? 0.46 : 0.5);
 }
 
 /** The yellow plate, without a number: 52 x 11 cm. */
-function plate(pen: Pen, v: number) { const [, y] = pen.at([0, v]); pen.board(0, y, [[0.268, 0.063, 2, BLACK], [0.26, 0.055, 8, YELLOW]]); }
+function number(pen: Pen, v: number) { const [, y] = pen.at([0, v]); pen.board(0, y, [[0.268, 0.063, 2, BLACK], [0.26, 0.055, 8, YELLOW]]); }
 
 function rear(pen: Pen, s: Style) {
   const M = (l: P[]) => l.map((p) => pen.at(p)), T = TAILS[s.tail], o = round(M(T.out));
@@ -160,7 +165,7 @@ function rear(pen: Pen, s: Style) {
   if (s.tail === 'claw') for (const u of [0.76, 0.88]) pen.line(M([[u, 0.77], [u + 0.04, 0.87]]), 0.018, 8, [0.8, 0.02, 0.025], 0.2, 0, CHANNEL.tail);
   if (s.tail === 'round') for (const u of [0.72, 0.87]) { const [x, y] = pen.at([u, 0.81]); pen.disc(x, y, 0.036, 7, [0.8, 0.02, 0.025], 0.2, 0, CHANNEL.tail); pen.disc(x, y, 0.02, 9, [0.1, 0.004, 0.006], 0.1, 0); }
   if (s.tail === 'pixel') for (let i = 0; i < 6; i++) for (const e of [0, 1]) { const [x, y] = pen.at([0.64 + i * 0.055, 0.8 + e * 0.055]); pen.lay([[x - 0.015, y - 0.012], [x + 0.015, y - 0.012], [x + 0.015, y + 0.012], [x - 0.015, y + 0.012]], 7, [0.8, 0.02, 0.025], 0.2, 0, CHANNEL.tail); }
-  plate(pen, pen.tall > 0.75 ? 0.5 : 0.42);
+  number(pen, pen.tall > 0.75 ? 0.5 : 0.42);
 }
 
 /** `light`: with few points, for cars further away. Both faces of a car. `bb`: its box; `floor`: the lower edge of its bumpers. */

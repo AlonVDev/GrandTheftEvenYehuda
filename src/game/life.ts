@@ -30,6 +30,8 @@ export interface Parts {
 
 /** Below these shares of its health a car smokes, and smokes black. */
 const SMOKES = 0.45, BLACK = 0.15;
+/** Seconds a broken hydrant sprays. */
+const JET = 45;
 
 export class Life {
   readonly boarding: Boarding;
@@ -42,6 +44,10 @@ export class Life {
   readonly felling: Felling;
   private readonly puffs: Puffs;
   private smoked = 0;
+  /** Broken hydrants, and seconds since. */
+  private jets: { x: number; y: number; z: number; t: number }[] = [];
+  private wet = 0;
+  private readonly still = new THREE.Vector3();
   private readonly tmp = new THREE.Vector3();
   private readonly dir = { x: 0, y: 0, z: 0 };
 
@@ -49,11 +55,11 @@ export class Life {
     const { scene, physics, world, me, garage } = p;
     this.puffs = new Puffs(scene); this.debris = new Debris(physics, scene); 
     const broken = new Broken(), town = p.town;
-    this.street = new Street(scene, town.field, physics, this.debris, broken, (k) => town.group(k), (...a) => town.sag(...a), !p.phone);
+    this.street = new Street(scene, town.field, physics, this.debris, broken, (k) => town.group(k), (...a) => town.sag(...a), !p.phone, { dust: (...a) => this.puffs.dust(...a), glass: (q) => this.puffs.glass(q), sparks: (q, many) => { for (let i = 0; i < many; i++) this.puffs.sparks(q, this.still); }, water: (x, y, z) => this.jets.push({ x, y, z, t: 0 }) });
     const dust = (x: number, y: number, z: number, wide: number) => this.puffs.dust(x, y, z, wide);
     this.walls = new Walls(town, physics, world, broken, this.debris, p.phone, dust);
     this.smash = new Smash(town, physics, world, broken, this.debris, p.phone, dust);
-    this.felling = new Felling(town, physics, world, this.debris, broken, scene, dust);
+    this.felling = new Felling(town, physics, world, this.debris, broken, scene, dust, (...a) => this.puffs.leaves(...a));
     town.onDrop = (k) => { broken.drop(k); this.street.drop(k); this.walls.drop(k); this.smash.drop(k); };
     this.crowd = new Crowd(scene, world, p.crowd, p.shadows, p.there, (x, y, z, dx, dz, far) => { this.dir.x = dx; this.dir.z = dz; return physics.ray(this.tmp.set(x, y, z), this.dir, far, me.rigid) !== null; });
     this.boarding = new Boarding(me, world, physics, p.seated, p.free, (who, at, heading, from) => this.crowd.fallen(who, at, heading, from));
@@ -96,7 +102,9 @@ export class Life {
     for (const c of cars) if (c.driver && c.dressed.full) this.boarding.sitting(c.driver, c);
     this.boarding.update(dt, riding);
     this.crowd.update(dt, at, look, cars); this.traffic?.update(at, look);
-    this.debris.update(dt); this.street.update(dt); this.puffs.update(dt);
+    this.debris.update(dt); this.street.update(dt); this.felling.update(dt); this.puffs.update(dt);
+    this.wet += dt;
+    if (this.jets.length && this.wet > 0.03) { this.wet = 0; this.jets = this.jets.filter((j) => j.t < JET); for (const j of this.jets) { j.t += 0.03; if (Math.hypot(j.x - at.x, j.z - at.z) < 70) this.puffs.water(j.x, j.y, j.z, Math.min(1, (JET - j.t) / 7)); } }
     if ((this.smoked += dt) > 0.11) {
       this.smoked = 0;
       for (const c of cars) {

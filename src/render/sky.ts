@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { type FarTown, SHADOW_LAYER } from './far.ts';
 import { MIRROR_LAYER } from './mirror.ts';
-import { heightOfSun, homesAt, lampsAt, newTone, sunAt, toneAt } from './daylight.ts';
+import { type Tone, heightOfSun, homesAt, lampsAt, newTone, sunAt, toneAt } from './daylight.ts';
 import { CLOUDS, Clouds, ROUND } from './clouds.ts';
 import { ClearSky, ROW, SKY_HIGH, SKY_WIDE, luminance } from './atmosphere.ts';
 import { INDOOR, LIGHT } from './light.ts';
@@ -10,7 +10,7 @@ import { BOUNCE_LIGHT, LAMP_LIGHT, LIT, LIT_HEAD, litByDefault } from './lit.ts'
 import type { Quality } from './quality.ts';
 
 const SKY = CLOUDS + /* glsl */ `
-varying vec3 vDir; uniform vec3 top, horizon, ground, toSun, toMoon, sun, cloud, shade; uniform float disc, street, stars, time, dip, air, night; uniform sampler2D tAir;
+varying vec3 vDir; uniform vec3 top, horizon, ground, toSun, toMoon, sun, cloud, shade; uniform float disc, street, stars, time, dip, air, night; uniform vec4 veil; uniform sampler2D tAir;
 float h(float p){ return fract(sin(p*127.1)*43758.5453); }
 float h3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
 void main(){
@@ -30,7 +30,9 @@ void main(){
   vec4 k = cloudAt(d);
   // Clouds take the sun's light and the sky's, and far ones go pale in the haze like everything else.
   c = mix(c, mix(c, cloud*k.x+shade*k.y, k.z), k.w);
-  c = mix(c, ground, smoothstep(0.,-.12,y)); { float edge = clamp((1.-to)/.00012,0.,1.); c += sun*disc*high*smoothstep(1.,.86,edge)*(.55+.45*sqrt(1.-edge*edge))*14.*(1.-k.w)*(1.-k.w)*step(0.,y); }
+  // Rain clouds without gaps, dust from the desert or haze: one even veil, brighter towards the sun.
+  c = mix(c, veil.rgb*(.82+.3*(1.-up)+.35*pow(s,6.)*(1.-night)), veil.w*mix(1.,.82,up));
+  c = mix(c, ground, smoothstep(0.,-.12,y)); { float edge = clamp((1.-to)/.00012,0.,1.); c += sun*disc*high*(1.-veil.w*.995)*smoothstep(1.,.86,edge)*(.55+.45*sqrt(1.-edge*edge))*14.*(1.-k.w)*(1.-k.w)*step(0.,y); }
   // What smooth things mirror also has a street in it: a row of trees and houses, and the road below.
   if(street > .5){
     float cell = floor(round*34.), r = h(cell), lit = .55+.45*dot(normalize(d.xz),-normalize(toSun.xz)), in1 = fract(round*34.);
@@ -121,6 +123,7 @@ export class Sky {
   private readonly soft: THREE.WebGLRenderTarget[];
   /** Height of the sun when its light was last gathered, and direction of the light when the still shadows were drawn. */
   private bakedAt = NaN;
+  private veilAt = NaN;
   private readonly castAt = new THREE.Vector3();
   readonly clouds: Clouds;
   /** The clear sky as light, and the height of the sun it is for. */
@@ -140,7 +143,7 @@ export class Sky {
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, q: Quality) {
     this.clouds = new Clouds(renderer, q, sunFrom(LIGHT.start)); this.air.magFilter = this.air.minFilter = THREE.LinearFilter;
-    const color = () => ({ value: new THREE.Color() }), shared = { ...this.clouds.uniforms, tAir: { value: this.air }, dip: { value: 0 }, sun: color(), cloud: color(), shade: color(), toSun: { value: new THREE.Vector3(0, 1, 0) }, toMoon: { value: MOON }, stars: { value: 0 }, time: LIT_TIME };
+    const color = () => ({ value: new THREE.Color() }), shared = { ...this.clouds.uniforms, tAir: { value: this.air }, veil: { value: new THREE.Vector4() }, dip: { value: 0 }, sun: color(), cloud: color(), shade: color(), toSun: { value: new THREE.Vector3(0, 1, 0) }, toMoon: { value: MOON }, stars: { value: 0 }, time: LIT_TIME };
     const own = (disc: number) => ({ ...shared, top: color(), horizon: color(), ground: color(), disc: { value: disc }, street: { value: 0 }, air: { value: 0 }, night: { value: 0 } });
     this.uniforms = own(1); this.baked = own(0);
     const material = (uniforms: Record<string, THREE.IUniform>, toneMapped: boolean) => new THREE.ShaderMaterial({ uniforms, fragmentShader: SKY, vertexShader: DIR, side: THREE.BackSide, depthWrite: false, depthTest: false, toneMapped });
@@ -176,29 +179,37 @@ export class Sky {
 
   /** Direction to the sun itself, also when it is below the horizon. */
   get toSun(): THREE.Vector3 { return this.uniforms.toSun.value; }
+  /** Colour and brightness of the sky low over the land. */
+  get edge(): THREE.Color { return (this.scene.fog as THREE.Fog).color; }
   private readonly mix = new THREE.Color();
   private readonly sum = new THREE.Color();
   private morning: THREE.Color | null = null;
   /** Strength of the sunrays: most when the sun is low. */
-  get rays() { return LIGHT.rays * THREE.MathUtils.smoothstep(this.height, -1.5, 4) * (1 - 0.65 * THREE.MathUtils.smoothstep(this.height, 15, 45)); }
+  get rays() { return (1 - this.uniforms.veil.value.w) * LIGHT.rays * THREE.MathUtils.smoothstep(this.height, -1.5, 4) * (1 - 0.65 * THREE.MathUtils.smoothstep(this.height, 15, 45)); }
   /** Height of the sun, degrees. */
   height = 0;
   /** How dark it is, 0 to 1, as the lamps see it. */
   dark = 0;
 
+  /** What the weather does to the light: how much of the sky rain clouds close, dust, haze, and a flash of lightning, 0 to 1 each. Call set() after a change. */
+  readonly air1 = { gloom: 0, dust: 0, haze: 0, flash: 0 };
+  private airWas = '';
+  private readonly grey = new THREE.Color();
+
   /** Make it this hour of the day. */
   set(hour: number) {
-    if (hour === this.hour) return;
-    this.hour = hour;
-    const u = this.uniforms, height = heightOfSun(hour), t = toneAt(height, this.tone), put = (c: THREE.Color, v: [number, number, number]) => c.setRGB(...v, THREE.LinearSRGBColorSpace);
+    const a = this.air1, now = `${a.gloom.toFixed(3)} ${a.dust.toFixed(3)} ${a.haze.toFixed(3)} ${a.flash.toFixed(2)}`;
+    if (hour === this.hour && now === this.airWas) return;
+    this.hour = hour; this.airWas = now;
+    const u = this.uniforms, height = heightOfSun(hour), t = this.weathered(toneAt(height, this.tone)), put = (c: THREE.Color, v: [number, number, number]) => c.setRGB(...v, THREE.LinearSRGBColorSpace);
     sunAt(hour, u.toSun.value); this.height = height;
     for (const k of ['top', 'ground', 'cloud', 'shade'] as const) put(u[k].value, t[k]);
     this.clearSky(height);
     put(u.sun.value, t.sun); u.stars.value = THREE.MathUtils.smoothstep(-height, 5, 13);
     this.renderer.toneMappingExposure = t.exposure;
-    this.dark = lampsAt(height);
+    this.dark = Math.max(lampsAt(height), this.air1.gloom * THREE.MathUtils.smoothstep(-height, -16, -4));
     LIT.uLampAt.value.w = this.dark * LIGHT.lamps; LIT.uHomes.value.set(homesAt(hour), LIGHT.homes * this.dark, LIGHT.shops[0] + (LIGHT.shops[1] - LIGHT.shops[0]) * this.dark);
-    LIT.uShadeAt.value.w = THREE.MathUtils.smoothstep(height, 2, 12) * LIGHT.cloudShade;
+    LIT.uShadeAt.value.w = THREE.MathUtils.smoothstep(height, 2, 12) * LIGHT.cloudShade * (1 - this.air1.gloom);
     // The shadows need a light that stands above the ground: the low sun, then the moon.
     const night = height < CHANGE, dir = LIGHT.toSun;
     if (night) dir.copy(MOON); else { dir.copy(u.toSun.value); const low = Math.sin((LOWEST * Math.PI) / 180); if (dir.y < low) { dir.y = 0; dir.normalize().multiplyScalar(Math.sqrt(1 - low * low)); dir.y = low; } }
@@ -213,6 +224,18 @@ export class Sky {
     this.gather(height, LIGHT.tint.value.g);
   }
 
+  /** The same hour under clouds, dust or haze: less sun, a flatter and greyer light; the veil and the haze over the land get their colour. */
+  private weathered(t: Tone): Tone {
+    const { gloom, dust, haze, flash } = this.air1, v = this.uniforms.veil.value, cover = Math.min(1, gloom + dust * 0.85 + haze * 0.4), lum = luminance(t.fillHorizon);
+    t.sunPower *= (1 - 0.95 * gloom) * (1 - 0.55 * dust) * (1 - 0.22 * haze); t.skyPower *= 1 - 0.3 * gloom + flash * 2.2;
+    const warm = dust / Math.max(0.001, dust + gloom), c = this.grey.setRGB(0.6 + 0.28 * warm, 0.66 - 0.02 * warm, 0.72 - 0.32 * warm, THREE.LinearSRGBColorSpace).multiplyScalar(lum * (1 - 0.35 * gloom) + flash * 0.9);
+    v.set(c.r, c.g, c.b, Math.min(1, gloom + dust * 0.8 + haze * 0.18));
+    for (const k of ['fillTop', 'fillHorizon', 'fillGround'] as const) { const y = luminance(t[k]), to = [y * (0.94 + 0.2 * warm), y, y * (1.06 - 0.35 * warm)]; for (let i = 0; i < 3; i++) t[k][i] += (to[i] - t[k][i]) * cover * 0.75; }
+    LIGHT.haze.from.value = LIGHT.hazeFrom * (1 - 0.72 * Math.max(gloom * 0.8, dust, haze * 0.7)); LIGHT.haze.to.value = LIGHT.hazeTo * (1 - 0.5 * Math.max(gloom * 0.8, dust, haze * 0.55));
+    const fog = this.scene.fog as THREE.Fog; fog.near = LIGHT.haze.from.value; fog.far = LIGHT.haze.to.value;
+    return t;
+  }
+
   /** The air's own colours, as bright as an eye used to this hour sees them; the haze over the land has the colour of the horizon. */
   private clearSky(height: number) {
     const s = this.clear, u = this.uniforms, t = this.tone, jump = !(Math.abs(height - this.clearAt) < CLEAR.jump), night = THREE.MathUtils.smoothstep(-height, 3, 9);
@@ -223,7 +246,7 @@ export class Sky {
     }
     u.night.value = night; u.air.value = Math.sqrt((luminance(t.horizon) * luminance(t.top)) / Math.max(luminance(s.horizon) * luminance(s.top), 1e-12)) / 16;
     const k = u.air.value * 16, h = u.horizon.value.setRGB(...t.horizon, THREE.LinearSRGBColorSpace), f = (this.scene.fog as THREE.Fog).color.setRGB(s.horizon[0] * k, s.horizon[1] * k, s.horizon[2] * k, THREE.LinearSRGBColorSpace);
-    f.lerp(h, night);
+    f.lerp(h, night); f.lerp(this.grey, u.veil.value.w * 0.95);
   }
 
   /** The soft light of the sky and what glass mirrors, gathered anew when the sun has moved enough to be seen. */
@@ -231,8 +254,9 @@ export class Sky {
     // From this height on nothing gets darker any more.
     height = Math.max(height, -14);
     const step = height > 20 ? 8 : height > 8 ? 2.5 : 1;
-    if (Math.abs(height - this.bakedAt) < step && height > 20 === this.bakedAt > 20) return;
-    this.bakedAt = height;
+    const veil = this.uniforms.veil.value.w + this.air1.dust; this.scene.environmentIntensity = this.tone.skyPower;
+    if (Math.abs(height - this.bakedAt) < step && height > 20 === this.bakedAt > 20 && Math.abs(veil - this.veilAt) < 0.12) return;
+    this.bakedAt = height; this.veilAt = veil;
     const b = this.baked, u = this.uniforms, t = this.tone, r = this.renderer, before = r.getRenderTarget();
     for (const [i, street] of [[0, true], [1, false]] as const) {
       b.air.value = u.air.value; b.night.value = street ? u.night.value : 1;

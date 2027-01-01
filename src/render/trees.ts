@@ -7,11 +7,14 @@ import { type Border, MISTY } from './border.ts';
 import type { Loaded } from './far.ts';
 import type { Level } from './propfield.ts';
 import type { Quality } from './quality.ts';
+import { changing, crownAt } from '../game/climate.ts';
 import { LIGHT } from './light.ts';
 import { MOVING, SWAY, lit } from './lit.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
-const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#d2ccc6', autumn: '#8a7428' };
+const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#6a7046', autumn: '#6c7440' };
+/** The same kinds when their leaves have turned, and their blossom. */
+const TURNED: Record<string, string> = { plum: '#7a3a30', jacaranda: '#8c8038', bare: '#8a6a2c', autumn: '#96702a' }, BLOSSOM: Record<string, string> = { plum: '#c9a3ad', jacaranda: '#7a68b4' }, TWIG = '#d2ccc6';
 /** Kinds that borrow the shape of another one. */
 const SHAPE: Record<string, string> = { plum: 'olive', bare: 'ficus', autumn: 'jacaranda' };
 const LEAF_GAIN = 7.4;
@@ -19,7 +22,7 @@ export const VIEWS = 8;
 /** Metres over which a tree's picture fades in behind its model. */
 const FADE = 6;
 
-export interface TreeCards { material: THREE.ShaderMaterial; /** Per kind: half width and height of the picture in metres. */ size: Record<string, [number, number]>; row: Record<string, number> }
+export interface TreeCards { material: THREE.ShaderMaterial; /** Per kind: half width and height of the picture in metres. */ size: Record<string, [number, number]>; row: Record<string, number>; /** Take the pictures of some kinds again, under the light of the morning. */ retake: (kinds: string[]) => void }
 
 /** Sunlight that comes through a leaf from behind. */
 export const THROUGH_LEAVES = `#include <lights_fragment_end>
@@ -64,7 +67,7 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
   return m;
 }
 
-export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise<{ levels: Map<string, Level[][]>; leaf: THREE.MeshStandardMaterial }> {
+export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise<{ levels: Map<string, Level[][]>; leaf: THREE.MeshStandardMaterial; year: Year }> {
   const leaf = leafMaterial(a), bark = new THREE.MeshStandardMaterial({ map: a.tex.bark_c, color: 0xe6cdb4, normalMap: a.tex.bark_n, roughness: 0.95 });
   const orange = new THREE.MeshStandardMaterial({ color: 0xf08a1c, roughness: 0.5 });
   const files = [['near', q.treeNear], ['mid', q.treeMid], ['far', q.treeFar]].filter(([, d]) => d) as [string, number][];
@@ -78,8 +81,6 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         const isLeaf = (mesh.material as THREE.Material).name === 'leaf';
-        // A tree that has shed its leaves keeps the twigs they hung on.
-        if (isLeaf && kind === 'bare') { parts.push({ geometry: twigs(bake(mesh), [1500, 620, 260][i], [0.009, 0.016, 0.03][i]), material: bark, to: files[i][1], shadow: true, tint: new THREE.Color(LEAF.bare) }); return; }
         parts.push({ geometry: bake(mesh), material: isLeaf ? leaf : bark, to: files[i][1], shadow: true, tint: isLeaf ? tint : undefined });
       });
       const leaves = parts.find((p) => p.material === leaf);
@@ -88,7 +89,44 @@ export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise
     });
     levels.set(kind, list);
   }
-  return { levels, leaf };
+  const year = new Year(levels, leaf, bark);
+  return { levels, leaf, year };
+}
+
+/** The crowns that change over the year: the full ones they came with, and those of the day, made of the same leaves. */
+export class Year {
+  private readonly full = new Map<string, Level[][]>();
+  constructor(private readonly levels: Map<string, Level[][]>, private readonly leaf: THREE.Material, private readonly bark: THREE.Material) { for (const k of changing) if (levels.has(k)) this.full.set(k, levels.get(k)!); }
+
+  /** Dress the changing kinds for this day of the year: fewer leaves and twigs where they hung, turned leaves, blossom. Returns the kinds. */
+  dress(day: number): string[] {
+    for (const [kind, full] of this.full) {
+      const c = crownAt(kind, day);
+      // What an earlier day made is no longer needed.
+      for (const l of this.levels.get(kind)!) for (const p of l) if (p.geometry.userData.ofDay) p.geometry.dispose();
+      this.levels.set(kind, full.map((parts, i) => parts.flatMap((p): Level[] => {
+        if (p.material !== this.leaf) return [p];
+        const out: Level[] = [], green = new THREE.Color(LEAF[kind]), turned = new THREE.Color(TURNED[kind]), blossom = BLOSSOM[kind], full1 = c.blossom * 0.85;
+        if (c.leaves > 0.04) out.push({ ...p, geometry: some(p.geometry, 0, c.leaves * (1 - full1 * 0.35)), tint: green.lerp(turned, c.turned).multiplyScalar(LEAF_GAIN) });
+        if (blossom && full1 > 0.04) out.push({ ...p, geometry: some(p.geometry, 1, full1), tint: new THREE.Color(blossom).multiplyScalar(LEAF_GAIN) });
+        if (c.leaves + full1 < 0.75) { const g = twigs(p.geometry, [1500, 620, 260][i], [0.009, 0.016, 0.03][i]); g.userData.ofDay = true; out.push({ geometry: g, material: this.bark, to: p.to, shadow: true, tint: new THREE.Color(TWIG) }); }
+        return out;
+      })));
+    }
+    return [...this.full.keys()];
+  }
+}
+
+/** A share of the sprigs of a crown, always the same ones; `from` 1 counts from the other end, so that blossom and leaves take different ones. */
+function some(g: THREE.BufferGeometry, from: 0 | 1, share: number): THREE.BufferGeometry {
+  if (share >= 0.99) return g;
+  const index = g.index!, p = g.getAttribute('position'), keep: number[] = [];
+  // Sprigs are cards: triangles of one card share corners and lie side by side in the list.
+  for (let i = 0; i < index.count; i += 6) {
+    const a = index.getX(i), h = Math.abs(Math.sin(p.getX(a) * 91.7 + p.getY(a) * 47.3 + p.getZ(a) * 23.9) * 4375.85) % 1;
+    if (from ? h > 1 - share : h < share) for (let k = i; k < Math.min(i + 6, index.count); k++) keep.push(index.getX(k));
+  }
+  const out = g.clone(); out.setIndex(keep); out.userData = { ofDay: true }; return out;
 }
 
 /** Thin twigs where the leaves of a crown were: from a little inside it outwards and up, each two crossed blades. */
@@ -123,12 +161,14 @@ function oranges(leaves: THREE.BufferGeometry, count: number, round: boolean): T
 export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scene, levels: Map<string, Level[][]>, CELL: number, loaded: Loaded, border: Border): TreeCards {
   const kinds = [...levels.keys()], target = new THREE.WebGLRenderTarget(VIEWS * CELL, kinds.length * CELL, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 });
   const studio = new THREE.Scene(), sun = new THREE.DirectionalLight(new THREE.Color(LIGHT.sun), LIGHT.sunPower * 0.72), camera = new THREE.OrthographicCamera(-1, 1, 1, 0, 0.1, 60);
-  studio.environment = scene.environment; studio.environmentIntensity = LIGHT.skyPower * 0.85;
-  sun.position.copy(LIGHT.toSun); studio.add(sun);
-  const size: TreeCards['size'] = {}, row: TreeCards['row'] = {}, old = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.enabled;
+  const size: TreeCards['size'] = {}, row: TreeCards['row'] = {}; studio.add(sun);
+  const retake = (some: string[]) => {
+  const old = renderer.getRenderTarget(), auto = renderer.autoClear, shadows = renderer.shadowMap.enabled;
+  studio.environment = scene.environment; studio.environmentIntensity = LIGHT.skyPower * 0.85; sun.position.copy(LIGHT.toSun);
   renderer.shadowMap.enabled = false;
-  renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.autoClear = false;
-  kinds.forEach((kind, j) => {
+  renderer.setClearColor(0, 0); renderer.autoClear = false;
+  for (const kind of some) {
+    const j = kinds.indexOf(kind); target.scissor.set(0, j * CELL, VIEWS * CELL, CELL); target.scissorTest = true; renderer.setRenderTarget(target); renderer.clear();
     const group = new THREE.Group(), box = new THREE.Box3(), last = levels.get(kind)!.at(-1)!;
     for (const p of last) {
       const m = (p.material as THREE.MeshStandardMaterial).clone(); m.alphaToCoverage = false;
@@ -147,13 +187,15 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       target.viewport.set(i * CELL, j * CELL, CELL, CELL); target.scissor.copy(target.viewport); target.scissorTest = true;
       renderer.setRenderTarget(target); renderer.render(studio, camera);
     }
-    studio.remove(group);
-  });
+    studio.remove(group); for (const m of group.children as THREE.InstancedMesh[]) { (m.material as THREE.Material).dispose(); m.dispose(); }
+  }
   renderer.setRenderTarget(old); renderer.autoClear = auto; renderer.shadowMap.enabled = shadows; renderer.setClearColor(0, 1);
+  };
+  retake(kinds);
   target.texture.anisotropy = 4;
   const fog = scene.fog as THREE.Fog;
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...border.uniforms, inside: { value: 0 }, map: { value: target.texture }, tint: LIGHT.tint, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: { value: fog.near }, fogFar: { value: fog.far } },
+    uniforms: { ...border.uniforms, inside: { value: 0 }, map: { value: target.texture }, tint: LIGHT.tint, rows: { value: kinds.length }, from: { value: 0 }, tLoaded: { value: loaded.texture }, uArea: { value: loaded.area }, fogColor: { value: fog.color }, fogNear: LIGHT.haze.from, fogFar: LIGHT.haze.to },
     // Each instance is an upright card that turns to the camera and shows the photograph taken from that side.
     vertexShader: MISTY + /* glsl */ `
       uniform float inside; attribute vec4 place; attribute vec4 look; varying vec2 vUv; varying vec4 vTone; varying float vDist, vIn; uniform float rows, from; uniform sampler2D tLoaded; uniform vec4 uArea;
@@ -175,7 +217,7 @@ export function photographTrees(renderer: THREE.WebGLRenderer, scene: THREE.Scen
         #include <colorspace_fragment>
       }`,
   });
-  return { material, size, row };
+  return { material, size, row, retake };
 }
 
 /** The tree pictures of one block in one draw call: x, y, z, kind row; half width, height, tone. Those nearer than `from` in a loaded tile are left to the models. */

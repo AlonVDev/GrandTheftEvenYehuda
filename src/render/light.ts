@@ -12,6 +12,8 @@ export const LIGHT = {
   toSun: new THREE.Vector3(0.58, 0.68, 0.5).normalize(),
   sunPower: 4.5, skyPower: 1.45, exposure: 0.66,
   hazeFrom: 320, hazeTo: 1500,
+  /** The same as the weather has it now, for shaders of their own. */
+  haze: { from: { value: 320 }, to: { value: 1500 } },
   /** Share of the sun a thick cloud takes from the ground. */
   cloudShade: 0.62,
   /** Brightness of street lamps, of lit windows, and of shop rooms by day and by night. */

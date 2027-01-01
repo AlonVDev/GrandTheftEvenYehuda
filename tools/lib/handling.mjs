@@ -1,11 +1,10 @@
-// Drives the car on an endless flat plate and compares it with White City's own code doing the same (src/game/whitecity.json). Part of npm run smoke, alone: npm run smoke -- handling
+// Drives the hatchback on an endless flat plate and compares it with what real ones of 150 hp do on dry and on wet asphalt. Part of npm run smoke, alone: npm run smoke -- handling
 
-import fs from 'node:fs';
-
-const REF = JSON.parse(fs.readFileSync('src/game/whitecity.json', 'utf8'));
+/** Speeds of the bends, metres per second. */
+const BENDS = [8, 14, 27.8];
 
 /** Runs in the page. */
-const drive = (REF) => {
+const drive = (BENDS) => {
   const t = window.__test, c = t.ride, P = c.physics, B = c.rigid, { R } = P, H = 300, DT = 1 / 60, real = t.renderer.render, allowed = c.world.allowed;
   t.renderer.render = () => {}; c.world.allowed = (x, y, dx, dy) => [dx, dy];
   const plate = P.world.createCollider(R.ColliderDesc.cuboid(4000, 1, 4000).setTranslation(0, H - 1, 0).setFriction(0.9));
@@ -26,14 +25,14 @@ const drive = (REF) => {
   put(0); for (let i = 0; i < 90; i++) step({}); const stood = place(); for (let i = 0; i < 60; i++) step({}); out.creep = Math.hypot(...place().map((v, i) => v - stood[i]));
   let n = 0; while (now().v < 27.8 && n < 1800) { step({ moveY: 1 }); n++; } out.to100 = n * DT;
   put(27.8); const z = B.translation().z; out.dive = 0; for (n = 0; now().v > 0.3 && n < 600; n++) { step({ moveY: -1 }); out.dive = most(out.dive, now().pitch); } out.brake = B.translation().z - z;
-  put(0); out.speed = REF.speed.map(() => { for (let i = 0; i < 60; i++) step({ moveY: 1 }); return now().v; });
+  c.world.road = 0.62; put(27.8); const y = B.translation().z; for (n = 0; now().v > 0.3 && n < 900; n++) step({ moveY: -1 }); out.wet = B.translation().z - y; c.world.road = 1;
   put(20); for (let i = 0; i < 60; i++) step({}); out.coast = now().v;
   put(0); for (let i = 0; i < 180; i++) step({ moveY: -1 }); out.reverse = -now().v;
   const unroll = () => { let last = 0, all = 0; return () => { const h = now().h; all += ((h - last + 540) % 360) - 180; last = h; return all; }; };
-  out.turns = REF.turns.map((t) => {
-    put(t.v); const h = [], at = unroll(); let lean = 0;
-    for (let i = 0; i < 60; i++) { step({ moveX: 1, moveY: 0.5 }); lean = Math.max(lean, Math.abs(now().roll)); if (i % 10 === 9) h.push(at()); else at(); }
-    return { h, end: now().v, lean };
+  out.turns = BENDS.map((v) => {
+    put(v); const at = unroll(); let lean = 0, slip = 0, side = 0;
+    for (let i = 0; i < 60; i++) { step({ moveX: 1, moveY: 0.5 }); const w = now(); lean = Math.max(lean, Math.abs(w.roll)); slip = Math.max(slip, Math.abs(w.slip)); side = Math.max(side, Math.abs(w.yaw * w.v)); at(); }
+    return { h: Math.abs(at()), lean, slip, side };
   });
   put(16); { const at = unroll(); out.slide = []; for (let i = 0; i < 60; i++) { step({ moveX: 1, jumpHeld: true }); const h = at(); if (i % 10 === 9) out.slide.push(h); } }
   P.world.removeCollider(plate, false); c.world.allowed = allowed; c.driven = false; t.renderer.render = real;
@@ -41,12 +40,10 @@ const drive = (REF) => {
 };
 
 export async function handling(page) {
-  const r = await page.evaluate(drive, REF), f = (v, d = 1) => v.toFixed(d), checks = [['stands still', r.creep < 0.002, r.creep]];
-  const same = (what, mine, theirs, by) => checks.push([`${what} as in White City`, Math.abs(mine - theirs) <= by, `${f(mine, 2)}, White City ${f(theirs, 2)}`]);
-  same('0-100 km/h', r.to100, REF.to100, 0.1); same('metres to stop from 100', r.brake, REF.brake, 0.6); same('nose-dive', Math.abs(r.dive), REF.dive, 0.7); same('coasting', r.coast, REF.coast, 0.2); same('reverse', r.reverse, REF.reverse, 0.2);
-  r.speed.forEach((v, i) => same(`speed after ${i + 1} s`, v, REF.speed[i], 0.3));
-  r.turns.forEach((t, i) => { const w = REF.turns[i]; w.h.forEach((h, k) => same(`bend at ${w.v} m/s, moment ${k + 1}`, t.h[k], h, 2)); same(`speed after the bend at ${w.v}`, t.end, w.end, 0.3); same(`lean at ${w.v}`, t.lean, w.lean, 1.2); });
-  r.slide.forEach((h, k) => same(`handbrake, moment ${k + 1}`, h, REF.slide[k][0], 2.5));
-  const last = r.turns.at(-1), w = REF.turns.at(-1);
-  return { checks, line: `game / White City: 0-100 in ${f(r.to100, 2)} / ${f(REF.to100, 2)} s, stops in ${f(r.brake)} / ${f(REF.brake)} m, bend at 100 km/h ${f(last.h.at(-1), 0)} / ${f(w.h.at(-1), 0)}°, leans ${f(last.lean)} / ${f(w.lean)}°, dives ${f(Math.abs(r.dive))} / ${f(REF.dive)}°, handbrake turn ${f(r.slide.at(-1), 0)} / ${f(REF.slide.at(-1)[0], 0)}°` };
+  const r = await page.evaluate(drive, BENDS), f = (v, d = 1) => v.toFixed(d), checks = [['stands still', r.creep < 0.002, r.creep]];
+  const real = (what, v, from, to) => checks.push([`${what} like a real one`, v >= from && v <= to, `${f(v, 2)}, real ones ${from} to ${to}`]);
+  real('seconds to 100 km/h', r.to100, 7, 10.5); real('metres to stop from 100', r.brake, 37, 47); real('metres on a wet road', r.wet, 57, 78); real('nose-dive in degrees', Math.abs(r.dive), 0.8, 4); real('20 m/s after a second without gas', r.coast, 18, 19.6); real('reverse', Math.abs(r.reverse), 4, 9);
+  r.turns.forEach((t, i) => { const at = `in a bend at ${BENDS[i]} m/s`; real(`turn in a second ${at}`, t.h, [40, 20, 9][i], [110, 48, 24][i]); real(`pull to the side ${at}`, t.side, 5, 10.8); real(`lean ${at}`, t.lean, 0.8, 6.5); real(`slip angle ${at}`, t.slip, 0, 9); });
+  real('handbrake turn in a second', Math.abs(r.slide.at(-1)), 45, 120);
+  return { checks, line: `0-100 in ${f(r.to100, 2)} s, stops from 100 in ${f(r.brake)} m and ${f(r.wet)} m on a wet road, a second of full lock turns ${r.turns.map((t, i) => `${f(t.h, 0)}° at ${BENDS[i]} m/s`).join(', ')}, leans ${f(r.turns[1].lean)}°, dives ${f(Math.abs(r.dive))}°, handbrake turn ${f(Math.abs(r.slide.at(-1)), 0)}°` };
 }

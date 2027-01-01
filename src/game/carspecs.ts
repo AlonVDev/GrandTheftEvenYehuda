@@ -1,64 +1,64 @@
-// How each kind of car drives: White City's numbers (its ilcars.js, cars.js, bus.js and cars3.js, v191). Its sizes come with its model.
+// How each kind of car drives: kilograms, horsepower, air and tyres like the real ones. The numbers are from memory, so they are estimates; sizes come with the model.
 import { BOOK, type BookKind } from './carbook.ts';
 
 export interface CarSpec {
-  /** Kilograms; m/s² of a full start; m/s; how fast a sideways slide dies out, per second. */
-  mass: number; acc: number; top: number; grip: number;
+  /** Kilograms; horsepower; newtons of air at 1 m/s; how well its tyres hold dry asphalt, in g. */
+  mass: number; hp: number; air: number; grip: number;
   /** White City draws some models a little smaller than their file. */
   size: number;
 }
 
 const OLD = {
-  dcab: { mass: 1600, acc: 10.5, top: 38, grip: 8.3, size: 0.93 },
-  mini: { mass: 1200, acc: 9, top: 42, grip: 8.3, size: 0.87 },
-  micra: { mass: 1200, acc: 9, top: 42, grip: 8.3, size: 1 },
-  c3: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  leon: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  prius: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  tesla: { mass: 1200, acc: 14, top: 52, grip: 8.3, size: 1 },
-  mkz: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  ccc: { mass: 1200, acc: 12.5, top: 52, grip: 8.3, size: 1 },
-  charger: { mass: 1200, acc: 14, top: 56, grip: 8.3, size: 1 },
-  patrol: { mass: 1400, acc: 10.5, top: 42, grip: 8.3, size: 0.93 },
-  pat0: { mass: 1400, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  jeep: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  sprinter: { mass: 1900, acc: 10.5, top: 38, grip: 8.3, size: 1 },
-  t2: { mass: 1900, acc: 10.5, top: 38, grip: 8.3, size: 1 },
-  amb: { mass: 1900, acc: 10.5, top: 42, grip: 8.3, size: 0.94 },
-  fire: { mass: 4500, acc: 6, top: 28, grip: 6.8, size: 1 },
-  etron: { mass: 1400, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  tt: { mass: 1200, acc: 14.5, top: 58, grip: 8.3, size: 1 },
-  a2: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  gt: { mass: 1400, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  impala: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  cyber: { mass: 1600, acc: 14.5, top: 54, grip: 8.3, size: 0.93 },
-  coupe: { mass: 1200, acc: 14.5, top: 58, grip: 8.3, size: 0.935 },
-  mustang: { mass: 1200, acc: 12.5, top: 54, grip: 8.3, size: 0.97 },
-  crown: { mass: 1200, acc: 10.5, top: 42, grip: 8.3, size: 1 },
-  cop: { mass: 1350, acc: 13, top: 46, grip: 8, size: 1 },
-  copsuv: { mass: 1350, acc: 13, top: 46, grip: 8, size: 1 },
-  truck_box: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
-  truck_tip: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
-  truck_bin: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
-  truck_flat: { mass: 4500, acc: 5.2, top: 27, grip: 6.6, size: 1 },
+  dcab: { mass: 2050, hp: 163, air: 0.62, grip: 0.9, size: 0.93 },
+  mini: { mass: 1150, hp: 122, air: 0.38, grip: 1.0, size: 0.87 },
+  micra: { mass: 1000, hp: 80, air: 0.38, grip: 0.95, size: 1 },
+  c3: { mass: 1090, hp: 82, air: 0.4, grip: 0.95, size: 1 },
+  leon: { mass: 1300, hp: 150, air: 0.38, grip: 1.0, size: 1 },
+  prius: { mass: 1400, hp: 122, air: 0.34, grip: 0.93, size: 1 },
+  tesla: { mass: 1830, hp: 283, air: 0.33, grip: 1.0, size: 1 },
+  mkz: { mass: 1720, hp: 245, air: 0.4, grip: 0.95, size: 1 },
+  ccc: { mass: 1650, hp: 300, air: 0.42, grip: 1.0, size: 1 },
+  charger: { mass: 1850, hp: 370, air: 0.46, grip: 1.0, size: 1 },
+  patrol: { mass: 2300, hp: 160, air: 0.72, grip: 0.86, size: 0.93 },
+  pat0: { mass: 2300, hp: 160, air: 0.72, grip: 0.86, size: 1 },
+  jeep: { mass: 1900, hp: 285, air: 0.72, grip: 0.87, size: 1 },
+  sprinter: { mass: 2300, hp: 143, air: 0.75, grip: 0.84, size: 1 },
+  t2: { mass: 1300, hp: 50, air: 0.65, grip: 0.78, size: 1 },
+  amb: { mass: 3000, hp: 163, air: 0.85, grip: 0.84, size: 0.94 },
+  fire: { mass: 13500, hp: 290, air: 2.6, grip: 0.72, size: 1 },
+  etron: { mass: 2490, hp: 408, air: 0.47, grip: 1.0, size: 1 },
+  tt: { mass: 1400, hp: 230, air: 0.38, grip: 1.05, size: 1 },
+  a2: { mass: 930, hp: 75, air: 0.33, grip: 0.95, size: 1 },
+  gt: { mass: 1550, hp: 180, air: 0.39, grip: 0.98, size: 1 },
+  impala: { mass: 1700, hp: 250, air: 0.55, grip: 0.8, size: 1 },
+  cyber: { mass: 3000, hp: 600, air: 0.55, grip: 0.98, size: 0.93 },
+  coupe: { mass: 1450, hp: 250, air: 0.38, grip: 1.05, size: 0.935 },
+  mustang: { mass: 1600, hp: 271, air: 0.5, grip: 0.85, size: 0.97 },
+  crown: { mass: 1850, hp: 239, air: 0.45, grip: 0.93, size: 1 },
+  cop: { mass: 1750, hp: 250, air: 0.45, grip: 1.0, size: 1 },
+  copsuv: { mass: 2000, hp: 285, air: 0.58, grip: 0.95, size: 1 },
+  truck_box: { mass: 7500, hp: 180, air: 2.3, grip: 0.72, size: 1 },
+  truck_tip: { mass: 12000, hp: 280, air: 2.5, grip: 0.72, size: 1 },
+  truck_bin: { mass: 14000, hp: 290, air: 2.7, grip: 0.72, size: 1 },
+  truck_flat: { mass: 7500, hp: 180, air: 2.0, grip: 0.72, size: 1 },
   // Racing and classic cars.
-  f40: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  aidoru: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
-  g3gtr: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
-  boxer: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
-  cavallo: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  gt4: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  kongei: { mass: 1350, acc: 20, top: 76, grip: 9.6, size: 1 },
-  milano: { mass: 1000, acc: 10, top: 48, grip: 7.2, size: 1 },
-  nsx: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
-  silber: { mass: 1000, acc: 10, top: 48, grip: 7.2, size: 1 },
-  spirit: { mass: 1250, acc: 15, top: 58, grip: 8.9, size: 1 },
-  zentek: { mass: 950, acc: 22, top: 82, grip: 10.4, size: 1 },
+  f40: { mass: 1254, hp: 478, air: 0.42, grip: 1.15, size: 1 },
+  aidoru: { mass: 1080, hp: 500, air: 0.55, grip: 1.4, size: 1 },
+  g3gtr: { mass: 1100, hp: 500, air: 0.55, grip: 1.4, size: 1 },
+  boxer: { mass: 1380, hp: 415, air: 0.39, grip: 1.12, size: 1 },
+  cavallo: { mass: 1420, hp: 490, air: 0.4, grip: 1.15, size: 1 },
+  gt4: { mass: 1350, hp: 430, air: 0.45, grip: 1.25, size: 1 },
+  kongei: { mass: 1390, hp: 800, air: 0.42, grip: 1.18, size: 1 },
+  milano: { mass: 850, hp: 180, air: 0.55, grip: 0.85, size: 1 },
+  nsx: { mass: 1370, hp: 274, air: 0.38, grip: 1.08, size: 1 },
+  silber: { mass: 900, hp: 300, air: 0.5, grip: 0.85, size: 1 },
+  spirit: { mass: 1100, hp: 360, air: 0.38, grip: 1.1, size: 1 },
+  zentek: { mass: 1230, hp: 555, air: 0.42, grip: 1.18, size: 1 },
 } satisfies Record<string, CarSpec>;
 type OldKind = keyof typeof OLD;
 export type CarKind = OldKind | BookKind;
-/** The real cars of the book: White City's numbers go with an engine of 100 hp for every ton; more pulls and runs better. */
-const REAL = Object.fromEntries([...BOOK].map(([k, { hp, mass, sizes }]) => { const t = (hp / mass) * 1000, tall = sizes.high > 1.78; return [k, { mass, acc: Math.min(20, 7.5 + t * 0.03), top: Math.min(74, 34 + t * 0.08), grip: tall ? 7.8 : 8.3, size: 1 }]; })) as Record<BookKind, CarSpec>;
+/** The cars of the book know their weight and power; air and tyres go with their size. */
+const REAL = Object.fromEntries([...BOOK].map(([k, { hp, mass, sizes }]) => [k, { mass, hp, air: sizes.wide * sizes.high * 0.16, grip: sizes.high > 1.78 ? 0.86 : hp / mass > 0.14 ? 1.02 : 0.95, size: 1 }])) as Record<BookKind, CarSpec>;
 export const SPECS: Record<OldKind, CarSpec> & Record<BookKind, CarSpec> = { ...OLD, ...REAL };
 
 /** Paint of parked cars, White City's street colours. */

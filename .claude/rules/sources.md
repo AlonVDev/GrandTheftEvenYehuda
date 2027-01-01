@@ -16,6 +16,7 @@ what it adds that the list can't give. Log each one in docs/sources.md and credi
 | GovMap (Survey of Israel) | positions, outlines, roofs, plots, road and sidewalk widths, crossings, trees |
 | Photos and videos by Amit, or by Alon | whole models of houses, landmarks and anything else: see "Alon's and Amit's photos and videos" |
 | Photos found online by Claude | only what the aerial can't show: walls, doors, heights, materials. See "Photos found online" |
+| Open-Meteo | the weather of this moment, asked by the game itself (Amit, 2027-01-01) |
 | Google Street View | models of houses, landmarks and anything else: see below |
 
 ## Allowed for assets

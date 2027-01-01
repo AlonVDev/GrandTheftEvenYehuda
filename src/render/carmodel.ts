@@ -9,6 +9,9 @@ import { Dents } from './dent.ts';
 import { type Bit, Bits, bitsOf, type Held } from './carbits.ts';
 import { ARCH, clearWheels, smooth } from './carfit.ts';
 import { type Extras, PARTS, STEER, WHOLE, partsOf } from './carparts.ts';
+import { mirrors, missing, pressed, seals } from './cardepth.ts';
+import { type Wipers, wipers } from './wipers.ts';
+import type { Glasses } from './rearview.ts';
 import { merge, standIn, surf, tint, tyreRound } from './carshapes.ts';
 import { type Faces, type Style, drawFaces, drawRim, hidden, kept } from './face.ts';
 import type { Field } from './facefield.ts';
@@ -49,6 +52,8 @@ export class CarModel {
   private readonly at = new THREE.Vector3();
   private readonly size: THREE.Vector3;
   private readonly glass: THREE.MeshStandardMaterial;
+  /** Null on a car without a windscreen to wipe, or with a broken one. */
+  readonly wipers: Wipers | null;
   private readonly bits: Bits;
   /** Half the width of a tyre, in radii. */
   private readonly half: number;
@@ -65,6 +70,8 @@ export class CarModel {
   private readonly file: Extras;
   private readonly make: Remake | undefined;
   private readonly fields: Field[] = [];
+  /** Its door mirrors, for rearview.ts. */
+  readonly mirrors: Glasses;
   /** The steering wheel's rim, for hands; where a file has no wheel, the place where one would be. */
   readonly rim: Rim;
   /** The first part that is drawn on its own. */
@@ -92,6 +99,7 @@ export class CarModel {
     const ring: number[] = [], grips: THREE.BufferGeometry[] = [], { rimR = 1, tireR, tireW = 0.2 } = this.file, bald = rimR < tireR * 0.95 && !gltf.scene.getObjectByName('wheel_tyreRubber') ? rimR / tireR : 0; let half = 0;
     const look = this.look = new Surfaces(envMap), { paint, solid, lens, lamps } = look, glass = this.glass = look.glass;
     this.setPaint(new THREE.Color(color).getHex());
+    let plated = !!made && made.style.lamp !== 'own';
     const groups = new Map<THREE.Material, Piece[]>(), wheels = new Map<THREE.Material, THREE.BufferGeometry[]>();
     gltf.scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -124,11 +132,13 @@ export class CarModel {
       if (name.startsWith('body_caliper')) { grips.push(g); return; }
       if (bald && name.startsWith('wheel_')) g.scale(bald, bald, bald);
       if (name.startsWith('wheel_')) { g.computeBoundingBox(); half = Math.max(half, g.boundingBox!.max.x, -g.boundingBox!.min.x); }
-      if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else groups.set(mat, [...(groups.get(mat) ?? []), { g, part: partsOf(o.name, g, this.file), bit: bitsOf(o.name, g, this.file.parts?.[o.name] ?? [], mat === glass, this.file) }]);
+      if (name.startsWith('wheel_')) wheels.set(mat, [...(wheels.get(mat) ?? []), g]); else { const q = { g, part: partsOf(o.name, g, this.file), bit: bitsOf(o.name, g, this.file.parts?.[o.name] ?? [], mat === glass, this.file) }; groups.set(mat, [...(groups.get(mat) ?? []), kind === 'plate' && mat === solid ? pressed(q) : q]); plated ||= kind === 'plate'; }
     });
     if (own || this.file.ownWheel) { this.file.ownWheel = true; const g = standIn(this.file.steer!, this.file.steerAxis!); for (const v of g.getAttribute('position').array) ring.push(v * scale); surf(g, 0.5, 0); groups.set(solid, [...(groups.get(solid) ?? []), { g, part: partsOf('steer_own', g, this.file), bit: new Uint8Array(g.index!.count / 3) }]); }
     const e = this.shape.eye; this.rim = measureRim(ring, this.shape.steer ?? [e[0], e[1] - 0.42, e[2] + 0.5], this.file.steerAxis ?? [0, 0.408, -0.913]);
     if (made) { this.fields = drawFaces(groups as never, { paint, solid, lamps, glass, lens }, made.style, this.file, ready); half = drawRim(made.style.wheel, wheels.get(look.tyre)!, half, (g) => wheels.set(solid, [g])); }
+    const at = (mat: THREE.Material) => groups.get(mat) ?? [], all = [...groups.values()].flat(), found = mirrors(all, this.shape.eye.map((v) => v / scale), this.file.bb[3]), deep = [...found.frames, ...(plated ? [] : missing(all, this.file.bb[4])), ...[seals(at(glass), this.axis.set(0, this.shape.eye[1] / scale - 0.25, 0), detail === 'full')].filter((q) => !!q)]; if (deep.length) groups.set(solid, [...at(solid), ...deep]); if (found.glass.length) groups.set(look.rear, found.glass);
+    this.mirrors = { at: found.at.map((m) => m && ([m[0].multiplyScalar(scale), m[1]] as const)), show: (t) => look.behind(t) };
     // Trucks: the file has the rim only.
     if (bald) { const g = tyreRound(bald * 0.97, tireW / 2 / tireR); half = Math.max(half, tireW / 2 / tireR); wheels.set(look.tyre, [g]); }
     // Nothing of the body where a wheel goes.
@@ -149,6 +159,7 @@ export class CarModel {
       this.wheel.push(mesh); this.group.add(mesh);
     }
     this.bits = new Bits(held); this.half = half;
+    this.wipers = wipers(groups.get(glass) ?? [], solid); if (this.wipers) this.group.add(this.wipers.mesh);
     // The brakes sit on the axle: they turn with the front wheels but don't roll. One shape for all four.
     for (const g of grips) {
       const w = W.fl, idx = g.index!, p = g.getAttribute('position'), mine: number[] = []; for (let t = 0; t < idx.count; t += 3) { const i = idx.getX(t); if (p.getX(i) > 0 && Math.abs(p.getZ(i) - w[2]) < this.file.tireR) mine.push(i, idx.getX(t + 1), idx.getX(t + 2)); }

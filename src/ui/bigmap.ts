@@ -7,7 +7,7 @@ import { type GestureActions, gestures } from './gestures.ts';
 import type { Player } from './minimap.ts';
 import { ModelMap } from './modelmap.ts';
 import { type PlanDrawing, pin, square } from './plandraw.ts';
-import type { Settings, Switch } from './settings.ts';
+import { CHOICES, type Choice, type Settings, type Switch } from './settings.ts';
 import type { Text } from './text.ts';
 import type { TownModel } from './townmodel.ts';
 
@@ -59,6 +59,11 @@ export class BigMap {
     this.button('all', () => { if (this.plan) this.page.whole(this.plan); }); this.button('me', () => { if (this.player) this.page.find(this.player); });
     this.button('close', () => this.close()); this.button('go', () => this.travel()); this.button('time', () => { this.close(); this.onTime(); });
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-switch]')) b.onclick = () => { b.blur(); this.flip(b.dataset.switch as Switch); };
+    for (const s of root.querySelectorAll<HTMLSelectElement>('[data-choice]')) {
+      const c = s.dataset.choice as Choice; s.append(...CHOICES[c].map((v) => { const o = document.createElement('option'); o.value = v; o.dataset.text = `${c}_${v}`; return o; }));
+      s.value = settings.choice(c); s.onchange = () => { settings.pick(c, s.value); s.blur(); };
+    }
+    text.fill(root);
     addEventListener('resize', () => { if (this.open) this.resize(); });
     addEventListener('keydown', (e) => { if (this.open && e.code === 'Escape') this.close(); });
     this.fingers = gestures(canvas, {

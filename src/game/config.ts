@@ -1,9 +1,9 @@
 // The numbers that decide how moving feels. One object per system.
 export const WALK = {
-  height: 1.76, eye: 1.64, radius: 0.32, walk: 2.1, run: 5.8, jump: 3.1, gravity: 9.81,
+  height: 1.76, eye: 1.64, radius: 0.32, walk: 1.6, run: 5.4, jump: 3.1, gravity: 9.81,
   slope: 50, step: 0.45, snap: 0.4,
   /** How fast speed and heading follow the stick, per second. */
-  grip: 9, turn: 11,
+  grip: 7, turn: 9,
 };
 
 /** Debug mode. Flying in m/s; feet stay between the land and `ceiling` metres over it. */
@@ -16,9 +16,9 @@ export const TRAVEL = { person: 0.7, car: 2.7, reach: 90, level: 2.2, sky: 600 }
 export const CAR = {
   /** Springs: share of full bounce damped going in and coming out, metres a wheel can hang down, how much harder the stop is, metres of road over which a bump is evened out. */
   spring: { dampIn: 0.35, dampOut: 0.5, down: 0.12, stop: 9, soft: 0.8 },
-  /** Metres of the centre of mass above the road, how much of its push the nose feels when braking, m/s² down in the air, share of a knock's spin that fades per second. */
+  /** Metres of the centre of mass above the road, how much of its push the nose feels when braking, share of a knock's spin that fades per second. */
   /** Radians a car may lean before it is held; the hardest bend takes less. */ lean: 0.11,
-  low: 0.5, dive: 0.8, fall: 19, calm: 3.2,
+  low: 0.5, dive: 0.8, calm: 3.2,
   /** Metres from the side of a car from which one can get in. */
   /** Metres per second below which somebody can walk up and open the door. */ stopped: 3, enter: 1.8, /** Above this speed it brakes first when the driver wants to get out. */ leave: 2.6,
 };

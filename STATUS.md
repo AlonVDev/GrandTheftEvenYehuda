@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-31.
+Updated 2027-01-01.
 
 - Play: https://alonvdev.github.io/GrandTheftEvenYehuda/ (`?fps` shows the frame rate,
   `?quality=desktop`, `strong` or `phone` forces a version, `?lang=en` starts in English).
@@ -9,7 +9,7 @@ Updated 2026-12-31.
   street-name signs, playgrounds, sports courts, the pond, the skate park, footpaths and dirt tracks, trees, shop signs, the Karaso centre with furniture. You walk and drive
   through all of it; squares of the map load on the way and the rest stands in the distance.
   Every door, bonnet, boot, fuel flap and glovebox opens (E), you get in and out, and look out of your own eyes if you like, at the wheel and on foot (N). Other people drive and walk about; every driver holds the rim with both hands, takes new holds in a bend, works the pedals and looks where they go;
-  a car with a driver can be stolen. Cars have lacquer, real lamps, alloys and treads, and no wheel cuts its arch. They dent where they are hit, lose doors, bonnet, mirrors, bumpers and wheels, their panes craze and burst, each lamp goes out by itself, tyres go flat and a finished car burns, but they always drive and never tip over; everything a car hits hard enough breaks: walls and fences open, lamps and poles fold, trees fall, objects fly apart, houses get a crater. Everything is solid. All have a cabin you can look round in, most with live instruments and a moving street map, and light models that get finer as you come near. One player, 188 kinds of cars, 12 of them racing and classic and 144 modelled on real cars of Israel's streets (real sizes, their own lamps, grille and rims; recognisable types, not exact copies), each at least once at the kerbs or in the car parks by the Karaso centre, all of which drive as in White City, on keyboard, touch and gamepad. A mini-map in the corner and a big
+  a car with a driver can be stolen. Cars have lacquer, real lamps, alloys and treads, pressed plates, rubber round the panes and door mirrors that show the street behind, and no wheel cuts its arch. They dent where they are hit, lose doors, bonnet, mirrors, bumpers and wheels, their panes craze and burst, each lamp goes out by itself, tyres go flat and a finished car burns, but they always drive and never tip over; everything a car hits hard enough breaks: walls and fences open, lamps and signs tear off and topple, trees fall, objects fly apart, houses get a crater. Everything is solid. All have a cabin you can look round in, most with live instruments and a moving street map, and light models that get finer as you come near. One player, 188 kinds of cars, 12 of them racing and classic and 144 modelled on real cars of Israel's streets (real sizes, their own lamps, grille and rims; recognisable types, not exact copies), each at least once at the kerbs or in the car parks by the Karaso centre, all of which drive as in White City, on keyboard, touch and gamepad. A mini-map in the corner and a big
   map (M, a tap on the mini-map, or Back on a gamepad) in White City's style, both in 3D or
   flat (switches on the big map). Close up the 3D map shows the game's own world. A debug
   switch there allows flying (V) and teleporting from the map; the border still holds.
@@ -36,6 +36,11 @@ Updated 2026-12-31.
   looks at, gets used to light and dark, loses colours at night and keeps a spot after looking into the sun. At night the street lamp overhead and the nearest headlights throw
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
   things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.
+- The year goes by the real date, or as picked on the big map: wild grass is green after the rains and straw in summer, meadows bloom in spring, plum, jacaranda and the few
+  trees seen bare in the photos change their crowns, people wear jackets in the cold and some shorts in the heat (src/game/climate.ts; the month averages are estimates, to be checked with the Meteorological Service).
+  The weather is the real one of this moment (Open-Meteo), or the climate's, or picked: clouds, rain, thunderstorms, dust days, haze. Rain wets and darkens streets, fills puddles that mirror the street
+  (desktop and strong), makes roads slippery, and brings out wipers and umbrellas; then it all dries. Rain and thunder can be heard.
+- Cars drive, brake and slide with real weights, power and grip (src/game/carspecs.ts, from memory).
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.
 - The other surfaces, player, car, garden plants, power poles, wall parts and road cracks are White City v191's.
@@ -54,7 +59,7 @@ Updated 2026-12-31.
   Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
 - Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). When the real addresses are in, corner
   houses may need another street.
-- Known gaps: awnings. The strong
+- Known gaps: nearly all trees of the map are evergreen kinds, because which ones shed their leaves is not known from the aerial; awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
 - Waiting: GovMap's list of layers (does it have roads and street names?).
