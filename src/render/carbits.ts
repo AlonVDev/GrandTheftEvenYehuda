@@ -34,7 +34,8 @@ export class Bits {
   private readonly marked = new Set<THREE.BufferGeometry>();
   /** The car has it. */
   private readonly count = new Map<Bit, number>();
-  constructor(private readonly held: readonly Held[]) { for (const { bits } of held) for (const b of bits) if (b) this.count.set(BITS[b - 1], (this.count.get(BITS[b - 1]) ?? 0) + 1); }
+  private readonly held: readonly Held[];
+  constructor(held: readonly Held[]) { this.held = held; for (const { bits } of held) for (const b of bits) if (b) this.count.set(BITS[b - 1], (this.count.get(BITS[b - 1]) ?? 0) + 1); }
 
   has(b: Bit) { return (this.count.get(b) ?? 0) > 8 && !this.was.has(b); }
 

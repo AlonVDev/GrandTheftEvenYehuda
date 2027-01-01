@@ -1,7 +1,7 @@
 // Dust, smoke and sparks: soft points drawn in one call.
 import * as THREE from 'three';
 
-const MOST = 260;
+const MOST = 420;
 export class Puffs {
   private readonly points: THREE.Points;
   private readonly pos = new Float32Array(MOST * 3);
@@ -37,6 +37,10 @@ export class Puffs {
     const R = () => Math.random() - 0.5;
     for (let i = 0; i < 16; i++) this.one(x + R() * 2 * wide, y + R() * 0.7, z + R() * 2 * wide, R() * 2.6, 0.5 + Math.random() * 1.3, R() * 2.6, 0xc4bbab, 0.42, 1.1 + Math.random() * 1.3, 0.6, 1.9, 0);
   }
+  /** One moment of a jet out of a broken hydrant; `k`: how strong it still is. */
+  water(x: number, y: number, z: number, k: number) { const R = () => Math.random() - 0.5; for (let i = 0; i < 3; i++) this.one(x + R() * 0.08, y + 0.1, z + R() * 0.08, R() * 1.5, (5.5 + Math.random() * 2) * k, R() * 1.5, 0xdcecf2, 0.5, 1.25 * Math.max(0.4, k), 0.1, 0.34, 9.8); }
+  /** Torn leaves and twigs whirl up. */
+  leaves(x: number, y: number, z: number, wide: number) { const R = () => Math.random() - 0.5; for (let i = 0; i < 14; i++) this.one(x + R() * wide, y + R() * 0.4, z + R() * wide, R() * 3.5, 1 + Math.random() * 2.4, R() * 3.5, [0x4f6b2c, 0x3d5524, 0x6f8440, 0x5a4a30][i & 3], 0.95, 0.9 + Math.random() * 0.8, 0.07, 0, 4.2); }
   /** A pane bursts into small cubes. */
   glass(p: THREE.Vector3) { const R = () => Math.random() - 0.5; for (let i = 0; i < 22; i++) this.one(p.x + R() * 0.7, p.y + R() * 0.4, p.z + R() * 0.7, R() * 5, 0.5 + Math.random() * 2.6, R() * 5, Math.random() < 0.3 ? 0xffffff : 0x9fc4c8, 0.9, 0.5 + Math.random() * 0.5, 0.035 + Math.random() * 0.03, 0, 9.8); }
   /** Fire: bright below, red and thin above. */

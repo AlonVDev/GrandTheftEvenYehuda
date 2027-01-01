@@ -32,6 +32,8 @@ export interface Quality {
   fine: { files: string[]; reach: number; most: number };
   /** Pixels of one side of the cube in which cars mirror the real street; 0 mirrors a drawn one. */
   mirror: number;
+  /** Pixels across what a door mirror shows, and metres that it sees; null mirrors the same as the lacquer. */
+  behind: { size: number; reach: number } | null;
   /** The picture of the lamps' light at night: its width in metres and its points, and how far bulbs are seen. */
   night: { wide: number; points: number; seen: number };
   /** Clouds: points of one side of the map of the sky, steps on a line of sight through them and at least so many metres each, and looks towards the sun from every step. */
@@ -56,16 +58,16 @@ export interface Quality {
 
 const DESKTOP: Quality = {
   tier: 'desktop', phone: false, joined: false, suffix: '', maxPixelRatio: 2, minPixelRatio: 1, shadow: { size: 4096, radius: 62, far: 4096, reach: 420 }, town: { reach: 250, block: 4, land: 16, windows: 900, walls: 600 }, map: { world: 450, every: 1 },
-  kits: 160, props: 220, plants: { coat: 42, dense: 9, models: 100 }, furniture: 260, cars: 2, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 120, most: 45 }, mirror: 256, night: { wide: 170, points: 256, seen: 420 }, clouds: { size: 2048, steps: 64, near: 24, lights: 6 }, leaves: 170, flocks: 3, rays: 24, crowd: 11, traffic: 9, treeNear: 18, treeMid: 55, treeFar: 150, treePicture: 512, anisotropy: 16, shading: 14, grass: { reach: 32, tufts: 40, dense: { reach: 9, tufts: 150 } },
+  kits: 160, props: 220, plants: { coat: 42, dense: 9, models: 100 }, furniture: 260, cars: 2, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 120, most: 45 }, mirror: 256, behind: { size: 320, reach: 150 }, night: { wide: 170, points: 256, seen: 420 }, clouds: { size: 2048, steps: 64, near: 24, lights: 6 }, leaves: 170, flocks: 3, rays: 24, crowd: 11, traffic: 9, treeNear: 18, treeMid: 55, treeFar: 150, treePicture: 512, anisotropy: 16, shading: 14, grass: { reach: 32, tufts: 40, dense: { reach: 9, tufts: 150 } },
 };
 /** Recent phones and tablets: the desktop's files and effects with shorter reaches. */
 const STRONG: Quality = {
   tier: 'strong', phone: false, joined: true, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048, reach: 320 }, town: { reach: 190, block: 11, land: 16, windows: 700, walls: 450 }, map: { world: 320, every: 2 },
-  kits: 100, props: 150, plants: { coat: 28, dense: 7, models: 80 }, furniture: 160, cars: 1, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 100, most: 14 }, mirror: 0, night: { wide: 130, points: 192, seen: 300 }, clouds: { size: 1536, steps: 48, near: 30, lights: 5 }, leaves: 100, flocks: 2, rays: 14, crowd: 6, traffic: 5, treeNear: 9, treeMid: 28, treeFar: 80, treePicture: 384, anisotropy: 8, shading: 8, grass: { reach: 18, tufts: 30, dense: { reach: 6, tufts: 100 } },
+  kits: 100, props: 150, plants: { coat: 28, dense: 7, models: 80 }, furniture: 160, cars: 1, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 100, most: 14 }, mirror: 0, behind: { size: 224, reach: 90 }, night: { wide: 130, points: 192, seen: 300 }, clouds: { size: 1536, steps: 48, near: 30, lights: 5 }, leaves: 100, flocks: 2, rays: 14, crowd: 6, traffic: 5, treeNear: 9, treeMid: 28, treeFar: 80, treePicture: 384, anisotropy: 8, shading: 8, grass: { reach: 18, tufts: 30, dense: { reach: 6, tufts: 100 } },
 };
 const PHONE: Quality = {
   tier: 'phone', phone: true, joined: false, suffix: '_s', maxPixelRatio: 1.5, minPixelRatio: 1, shadow: { size: 1536, radius: 32, far: 1024, reach: 220 }, town: { reach: 65, block: 6, land: 32, windows: 300, walls: 220 }, map: { world: 160, every: 3 },
-  kits: 60, props: 70, plants: { coat: 18, dense: 18, models: 45 }, furniture: 60, cars: 0, fine: { files: ['fleet_s', 'fleet'], reach: 60, most: 8 }, mirror: 0, night: { wide: 90, points: 96, seen: 160 }, clouds: { size: 1024, steps: 32, near: 44, lights: 4 }, leaves: 40, flocks: 1, rays: 0, crowd: 4, traffic: 4, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 256, anisotropy: 4, shading: 0, grass: { reach: 0, tufts: 0, dense: { reach: 0, tufts: 0 } },
+  kits: 60, props: 70, plants: { coat: 18, dense: 18, models: 45 }, furniture: 60, cars: 0, fine: { files: ['fleet_s', 'fleet'], reach: 60, most: 8 }, mirror: 0, behind: { size: 128, reach: 45 }, night: { wide: 90, points: 96, seen: 160 }, clouds: { size: 1024, steps: 32, near: 44, lights: 4 }, leaves: 40, flocks: 1, rays: 0, crowd: 4, traffic: 4, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 256, anisotropy: 4, shading: 0, grass: { reach: 0, tufts: 0, dense: { reach: 0, tufts: 0 } },
 };
 const ALL: Record<Tier, Quality> = { desktop: DESKTOP, strong: STRONG, phone: PHONE };
 

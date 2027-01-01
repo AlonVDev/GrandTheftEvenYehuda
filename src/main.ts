@@ -28,6 +28,7 @@ import { Governor, pickQuality } from './render/quality.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
 import { LIGHT } from './render/light.ts';
 import { Mirror } from './render/mirror.ts';
+import { RearView } from './render/rearview.ts';
 import { Rooms } from './render/rooms.ts';
 import { Sky, patchLights } from './render/sky.ts';
 import { toneCurve } from './render/tone.ts';
@@ -104,6 +105,7 @@ async function start() {
   // The browser tests need the same light every time, so there the clock stands.
   const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
   const shades = q.shading ? new LampShades(scene, q.tier === 'desktop' ? 2048 : 1024, sky.sun) : null;
+  const behind = q.behind && new RearView(renderer, scene, q.behind.size, q.behind.reach);
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
   const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
@@ -232,6 +234,8 @@ async function start() {
     model.showMini();
     const drawn = renderer.info.render.calls;
     hud.update(ride.driven, me.flying, near, part?.name ?? (homes.door ? 'home' : null), part ? !!part.car.standsOpen(part.name) : !!homes.door?.open, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+    // Door mirrors: of the car you look out of, or stand beside.
+    if (behind && renderer.info.render.calls === drawn) behind.update(ride.driven ? (view.inside ? ride : null) : garage.live.find((c) => c.dressed.full && c.position.distanceToSquared(camera.position) < 12) ?? null);
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };

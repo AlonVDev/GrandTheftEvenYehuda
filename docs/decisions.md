@@ -108,7 +108,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,
   nobody bleeds and everybody gets up again.
 - Everything a car hits breaks with enough force, and nothing can be driven or walked through (Amit, 2026-12-31): garden walls, fences and hedges open, lamps,
-  signs and power poles fold or lean, trees and palms fall, bushes are flattened, and whatever else stands about flies apart (crash.ts, walls.ts, street.ts, felling.ts, smash.ts).
+  signs and traffic lights tear off above the foot and fall as heavy bodies, and a lamp's head breaks where it lands (topple.ts, after White City's crashw.js), power poles go over with their wires,
+  trees and palms fall, bushes spring partly back, benches come apart, hydrants spray, and whatever else stands about flies apart (crash.ts, walls.ts, street.ts, burst.ts, felling.ts, smash.ts).
   A house gets a crater where it was hit: plaster and panes break, its size, shape and place stay and nobody gets in. Only while playing, never in the map.
   Gravestones, walls that hold earth, pylons, the water tower and the Karaso centre are solid but never break (session, 2026-12-31).
 - What breaks on a car depends on where and how hard it is hit (src/game/wreck.ts; Amit, 2026-12-31). One wheel always stays on every axle and a burning car
@@ -122,6 +123,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - 144 more cars stand for real ones of Israel's streets (src/game/carbook.ts). None has files of its own: when it is needed one of our detailed cars is bent to its length, width,
   height, wheelbase and tyres (src/render/remake.ts) and gets new faces and rims (src/render/face.ts). Sizes are from memory, lamps, grilles and how often they stand somewhere are guesses,
   makers' badges are left out. 30 detailed kinds stay in memory, 10 on phones (Amit, 2026-12-31).
+- Every car gets pressed number plates without a number, rubber round its panes and real door mirrors when it is loaded (src/render/cardepth.ts), so no car file grows. The mirrors of the car
+  you sit in or stand beside show the street behind, drawn small every second frame (src/render/rearview.ts). Metal, plastic and paint have a fine relief in the shader (Amit, 2027-01-01).
 - White City's 32 road cars are in the game: one of each in the car parks by the Karaso centre, the rest in White City's bays at the kerb.
   Only the nearest are real cars; the others are light models drawn in one go: the finest within 120 m (100 m on strong phones, 60 m on others),
   a middle one, and the lightest far away. Where many cars stand together, only the nearest get the finest (Amit, 2026-12-28).
