@@ -118,5 +118,6 @@ Run once each; the results are in git. Only needed again to change a model.
 - `carbase.py`: measures the detailed cars that the 144 cars of src/game/carbook.ts are bent from, into data/config/carbase.json. Run it when one of those files changes.
 - `racing.py`: the 12 racing and classic cars: paints over makers' marks, takes out drivers, cuts the doors, lends wheels and, with `cabin.py`, a cabin fitted into the body. `shapes.py` reads the shapes of a model file for both. Run it before `cars.py` and `fleet.py`.
 - `shoprooms.py`: where the front of each shop is and how much room lies behind it, from the finished map and the Karaso model; writes data/facts/shoprooms.json and names shops without a place.
-- `person.py`: the player, and with `walk M02 F02 ...` the people in the streets.
+- `person.py`: the player, with `walk M07 F02 ...` the people in the streets, and with `computer ...` those who only walk on computers. `face.py` finds lids, jaw and lips for it.
+  Look at them with `npm run people` (tools/people.mjs and tools/studio: the game's light and materials in a small room).
 - `textures.py`: the surface pictures.

@@ -70,9 +70,13 @@ export class Shops {
     }
     for (const p of v.staff) {
       const d = Math.hypot(at.x - p.x, at.z - p.z), to = inside && d < SHOP.greet ? p.rest + THREE.MathUtils.clamp(wrap(Math.atan2(at.x - p.x, at.z - p.z) - p.rest), -1.1, 1.1) : p.rest;
-      p.h += wrap(to - p.h) * Math.min(1, dt * 4); p.who.walk(dt, 0); p.who.model.position.set(p.x, v.s.base + LIFT, p.z); p.who.model.rotation.set(0, p.h, 0, 'XYZ');
+      p.h += wrap(to - p.h) * Math.min(1, dt * 4);
+      // They look at who comes in, smile, and talk to whoever stands before them.
+      const near = inside && d < SHOP.greet; p.who.life.target = near ? this.face.set(at.x, at.y + 1.6, at.z) : null; p.who.life.mood = near ? (d < 2.6 ? 'talk' : 'glad') : 'calm'; p.who.life.dry = 1; p.who.seen(d, this.shadows ? 11 : 0); p.who.walk(dt, 0); p.who.model.position.set(p.x, v.s.base + LIFT, p.z); p.who.model.rotation.set(0, p.h, 0, 'XYZ');
     }
   }
+
+  private readonly face = new THREE.Vector3();
 
   private search(at: THREE.Vector3, quiet: boolean) {
     const v = this.live, away = (s: ShopRoom) => Math.hypot(at.x - s.x, at.z + s.y);

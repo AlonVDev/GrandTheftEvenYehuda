@@ -30,7 +30,7 @@ import { Grass, GroundMap } from './render/grass.ts';
 import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
 import { Fleet, type FleetIndex } from './render/fleet.ts';
-import { MINE, clothe } from './render/clothes.ts';
+import { richPeople } from './render/people.ts';
 import { LIGHT } from './render/light.ts';
 import { LIT } from './render/lit.ts';
 import { Mirror } from './render/mirror.ts';
@@ -58,8 +58,8 @@ import { START_FAILED } from './ui/text.ts';
 
 /** The car waits at the kerb: x, y (data frame) and heading, in line with the street so that it can drive straight off. */
 const PARKED = [810.7, 274.1, -1.93] as const;
-/** People in the streets, White City's numbers. */
-const WALKERS = ['M02', 'F02', 'M05', 'F06', 'M09', 'F04', 'M12', 'F09'];
+/** People in the streets, White City's numbers. Phones take the first four, strong phones and tablets eight, computers all. */
+const WALKERS = ['M07', 'F02', 'M05', 'F06', 'M01', 'F14', 'M12', 'F09', 'F10', 'M11', 'F12', 'M09', 'F01', 'M10', 'F07', 'M04', 'F05', 'M02'];
 const ASKED = new URLSearchParams(location.search), TEST = ASKED.has('test');
 const BASE = import.meta.env.BASE_URL;
 
@@ -70,7 +70,7 @@ async function start() {
   const q = pickQuality(renderer), area = new PlayArea(playArea.ring as XY[]), border = new Border(area.poly, (x, y) => area.signed(x, y).d);
   // Light phones draw straight to the screen; only the big map's close view needs the extra step.
   let post = q.shading ? new Post(renderer, q, border) : null;
-  patchLights(q);
+  patchLights(q); richPeople(!q.phone);
   toneCurve(renderer, LIGHT.exposure);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -79,7 +79,7 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.foot.fov, 1, VIEW.near, VIEW.far), assets = new Assets(q, BASE);
   assets.onProgress = (s) => hud.progress(s);
   const index = await assets.json<WorldIndex>('world/index.json');
-  const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.suffix}.glb`), assets.model(`cars/leon${q.suffix}.glb`), assets.textures()]);
+  const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.joined ? '_m' : q.suffix}.glb`), assets.model(`cars/leon${q.suffix}.glb`), assets.textures()]);
   const sky = new Sky(renderer, scene, q), weather = new Weather();
   // The browser tests need the same weather every time: a clear summer's day, or what the address asks for.
   if (TEST) weather.pick((ASKED.get('weather') ?? 'clear') as WeatherChoice, (ASKED.get('season') ?? 'summer') as SeasonChoice, LIGHT.start); else weather.pick(hud.settings.choice('weather'), hud.settings.choice('season'), LIGHT.start);
@@ -100,8 +100,8 @@ async function start() {
   const grass = map && new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, index.landmarks[0].street);
 
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
-  const me = new Person(physics, world, person, q.phone, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
-  scene.add(me.model); clothe(me.model, 0, MINE); ownBody(me.model);
+  const me = new Person(physics, world, person, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
+  scene.add(me.model); ownBody(me.model);
   const red = new CarModel(car, 0x8a1214, q.phone ? 'far' : 'full', sky.street); scene.add(red.group);
   let ride = new Car(physics, world, red.shape, red, SPECS.leon, put(PARKED[0], PARKED[1]), PARKED[2]);
   const spots = fetch(`${BASE}cars/spots.json`).then((r) => r.json() as Promise<Spot[]>);
@@ -245,7 +245,7 @@ async function start() {
     view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
-    clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, indoors(), (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; sky.set(clock.hour); air.update(dt, at, sky.height);
+    clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, indoors(), (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; life.crowd.warm = weather.warm(clock.hour); me.figure.life.sweat = Math.max(0, Math.min(0.8, (life.crowd.warm - 27) / 11)); me.figure.life.dry = indoors() || ride.driven ? 1 : 0; sky.set(clock.hour); air.update(dt, at, sky.height);
     homes.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying);
     shops.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying, !!homes.within || homes.state.turn > 0);
     test.pose?.(camera, view.look);
@@ -280,8 +280,11 @@ async function start() {
   };
   void assets.late(`cars/leon_in${q.phone ? '_s' : ''}.glb`).then((g) => red.line(g), (e) => console.error(e));
   const people = async () => {
-    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, q.phone ? 4 : WALKERS.length).map((n) => assets.late(`people/walk_${n}${q.joined || q.phone ? '_s' : ''}.glb`)))]);
+    const suffix = q.joined || q.phone ? '_s' : '', file = (n: string) => assets.late(`people/walk_${n}${suffix}.glb`), first = q.phone ? 4 : suffix ? 8 : 6;
+    const [graph, files] = await Promise.all([import('../data/in/gey/roads_graph.json'), Promise.all(WALKERS.slice(0, first).map(file))]);
     const roads = graph.default as unknown as RoadGraph; dash.roads(roads.edges); life.open(roads, files);
+    // On computers the others come one after another, so that the first minutes stay light.
+    if (!suffix) void (async () => { for (const n of WALKERS.slice(first)) { await new Promise((r) => setTimeout(r, 4000)); life.crowd.add(await file(n)); } })().catch((e) => console.error(e));
   };
   void Promise.all([town.extras(), fleet().then(people)]).then(() => { rooms.prepare(); test.extras = true; }, (e) => console.error(e));
   test.ready = true;

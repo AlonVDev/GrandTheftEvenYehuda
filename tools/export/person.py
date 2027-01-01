@@ -1,14 +1,22 @@
-"""White City people as standard rigged GLBs with idle, walk and run.
-The player: python3 tools/export/person.py <white-city> P1. People in the streets, light: python3 tools/export/person.py <white-city> walk M02 F02 ..."""
+"""White City people as standard rigged GLBs with idle, walk and run, in three levels of detail that share their points and pictures:
+person (close, desktop only), person_mid and person_far. Each point also says what is alive about it (`_LIVE`, four signed bytes): on skin the way
+of an eyelid and the share of the lower jaw, on hair the way a lock grows and how freely it hangs, on clothes how loose they are.
+The player: tools/export/person.py <white-city> P1. People in the streets: tools/export/person.py <white-city> walk M07 F02 ...
+(the list is WALKERS in src/main.ts; those after the first eight are only for computers: computer instead of walk)."""
 import base64
 import io
 import json
+import os
 import sys
+from multiprocessing import Pool
 
 import numpy as np
 from PIL import Image
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
-from glb import FLOAT, I8, U8, U16, Glb
+from face import LID, calm_lips, fine_face, jaw, under_cloth
+from glb import FLOAT, I8, I16, U8, U16, U32, Glb
 from thin import thin
 
 BONES = ["hips", "spine", "chest", "head", "uL", "fL", "hL", "uR", "fR", "hR", "tL", "sL", "oL", "tR", "sR", "oR", "eL", "eR"]
@@ -20,67 +28,109 @@ HEAD = 1900
 STRIDE_MPS = {"walk": 2.1, "run": 5.8}
 
 
-def person(wc, name, phone, out=None, goal=None, light=True):
-    if name in ("M08", "C1", "C2", "C3"):  # M08 has the face of a real person; the others are police
-        sys.exit(f"FAIL {name} is not for the streets")
-    src = json.load(open(f"{wc}/www/rb/{name}_l.json"))
+# Triangles of the middle and the far level; of the hair a share of the locks.
+MID = {"head": HEAD, "body": 0.8, "hair": 1}
+FAR = {"head": 420, "body": 900, "hair": 0.34}
+# Metres in one unit of the stored points (the bones undo it), and how often the clothes' picture fits into the stored place in it.
+UNIT, PARTS = 2.0, 4.0
+
+
+# White City's people.py: what it says about eyes, freckles and age (years; everybody is an adult). Linear colours.
+IRIS = {"brown": [0.13, 0.055, 0.022], "hazel": [0.17, 0.11, 0.035], "blue": [0.12, 0.21, 0.30], "green": [0.13, 0.17, 0.07]}
+EYES = {"M13": "hazel", "F07": "blue", "F10": "green", "F14": "hazel"}
+FRECKLES = {"M13": 0.8, "F01": 0.3, "F07": 0.4, "F14": 0.6}
+AGE = {"M03": 72, "M06": 60, "M10": 58, "M14": 64, "F05": 70, "F08": 56, "F13": 60}
+
+
+def read(wc, name, light):
+    src = json.load(open(f"{wc}/www/rb/{name}{'_l' if light else ''}.json"))
     M, buf = src["meta"], base64.b64decode(src["bin"])
-    V, o = M["V"], M["offs"]
+    V, o, big = M["V"], M["offs"], np.uint32 if M["i32"] else np.uint16
     A = lambda t, k, n: np.frombuffer(buf, t, n, o[k])
     pos = A(np.uint16, 0, V * 3).reshape(V, 3) / 65535 * (np.array(M["pmax"]) - M["pmin"]) + M["pmin"]
     nrm = np.zeros((V, 4), np.int8)
     nrm[:, :3] = A(np.int8, 1, V * 4).reshape(V, 4)[:, :3]
     uv = A(np.uint16, 2, V * 2).reshape(V, 2) / 65535 * (np.array(M["umax"]) - M["umin"]) + M["umin"]
     uv[:, 1] = 1 - uv[:, 1]
-    skin, weight = A(np.uint8, 3, V * 4).reshape(V, 4).copy(), A(np.uint8, 4, V * 4).reshape(V, 4).copy()
-    idx = A(np.uint32 if M["i32"] else np.uint16, 9, M["I"]).astype(np.uint16)
-    far = np.frombuffer(base64.b64decode(src["far"]["i"]), np.uint16)
-    # White City's simple people have smeared lips and only scraps of their glasses, which belong to the body: both are made anew from the full ones.
-    left, groups, glasses = [], [], {}
-    for start, n, m in src["far"]["g"]:
-        t, full = far[start:start + n].reshape(-1, 3), np.concatenate([idx[a:a + k] for a, k, w in M["groups"] if w == m]).reshape(-1, 3)
-        if M["mats"][m] == "head":
-            t = full
-            if light:  # the face stays as it is, only the skull, ears and mouth get simpler
-                mid, eye = pos[full].mean(1), M["J"]["eL"]
-                face = (mid[:, 2] > eye[2] - 0.005) & (mid[:, 1] > eye[1] - 0.085) & (mid[:, 1] < eye[1] + 0.03)
-                t = np.concatenate([full[face], thin(pos, full[~face].astype(int), max(300, HEAD - int(face.sum())), uv * 0.7)[0]])
-                print(name, "face", int(face.sum()), "of", len(t))
-        if M["mats"][m] == "body":
-            low = M["J"]["eL"][1] - 0.06
-            glasses[m], t = full[pos[full][:, :, 1].min(1) > low], t[pos[t][:, :, 1].min(1) <= low]
-        groups.append([3 * sum(map(len, left)), 3 * len(t), m])
-        left.append(t)
-    far, src["far"]["g"] = np.concatenate(left).ravel().astype(np.uint16), groups
-    if goal is not None:  # still fewer triangles, each group of one material by itself
-        left, groups, tri = [], [], far.reshape(-1, 3)
-        for start, n, m in src["far"]["g"]:
-            t = tri[start // 3:(start + n) // 3]
-            if M["mats"][m] in goal:
-                t = thin(pos, t.astype(int), int(goal[M["mats"][m]] * n / 3), uv * 0.7)[0]
-            t = np.concatenate([t, glasses.get(m, t[:0])])
-            groups.append([3 * sum(map(len, left)), 3 * len(t), m])
-            left.append(t)
-        far, src["far"]["g"] = np.concatenate(left).ravel().astype(np.uint16), groups
-    if phone:  # only the simpler person, without the points nobody uses
-        used, far = np.unique(far, return_inverse=True)
-        far, pos, nrm, uv, skin, weight = far.astype(np.uint16), pos[used], nrm[used], uv[used], skin[used], weight[used]
+    skin, weight, idx = A(np.uint8, 3, V * 4).reshape(V, 4).copy(), A(np.uint8, 4, V * 4).reshape(V, 4).copy(), A(big, 9, M["I"]).astype(np.int64)
+    parts = {k: np.concatenate([idx[s:s + n] for s, n, m in M["groups"] if M["mats"][m] == k]).reshape(-1, 3) for k in M["mats"]}
+    # White City's own simpler clothes and hair: chosen with care there, the widest locks and no holes.
+    few = np.frombuffer(base64.b64decode(src["far"]["i"]), big).astype(np.int64)
+    simple = {k: np.concatenate([few[s:s + n] for s, n, m in src["far"]["g"] if M["mats"][m] == k] or [few[:0]]).reshape(-1, 3) for k in M["mats"]}
+    low_eye = M["J"]["eL"][1] - 0.06  # of glasses it keeps only scraps: those come from the full person
+    simple["body"] = np.concatenate([simple["body"][pos[simple["body"]][:, :, 1].min(1) <= low_eye], parts["body"][pos[parts["body"]][:, :, 1].min(1) > low_eye]])
+    simple["head"], simple["opacity"] = parts["head"], parts["opacity"]
+    live = np.zeros((V, 4))
+    lids, way = A(big, 7, M["nb"]).astype(np.int64), A(np.int16, 8, M["nb"] * 3).reshape(-1, 3) * M["ms"]
+    live[:] = A(np.int8, 10, V * 4).reshape(V, 4) / 127
+    face = np.unique(parts["head"])
+    live[face] = 0
+    live[lids, :3] = way / LID
+    low, mouth = jaw(pos, nrm[:, :3] / 127, parts["head"], M["J"]["eL"])
+    live[face, 3] = low[face]
+    under_cloth(pos, nrm[:, :3] / 127, parts["head"], parts["body"])
+    if name[0] == "P":
+        calm_lips(pos, mouth, parts["head"])
+    if AGE.get(name, 30) < 50:
+        fine_face(pos, mouth, M["J"]["eL"], parts["head"], name[0] == "F")
+    return M, pos, nrm, uv, skin, weight, np.round(np.clip(live, -1, 1) * 127).astype(np.int8), parts, simple, mouth
+
+
+def fewer(pos, uv, M, parts, goal, glasses):
+    """A simpler person from the same points: the face keeps its points longest, glasses stay whole, hair loses whole locks."""
+    eye, out = M["J"]["eL"], {}
+    for k, t in parts.items():
+        g = goal.get(k, 1)
+        if k == "head":
+            mid = pos[t].mean(1)
+            face = (mid[:, 2] > eye[2] - 0.005) & (mid[:, 1] > eye[1] - 0.085) & (mid[:, 1] < eye[1] + 0.03)
+            keep = t[face] if g > 1000 else thin(pos, t[face], g // 2, uv * 0.2)[0]
+            t = np.concatenate([keep, thin(pos, t[~face], max(g // 2, g - len(keep)), uv * (0.7 if g > 1000 else 0.2))[0]])
+        elif k == "body":
+            low = eye[1] - 0.06
+            high = pos[t][:, :, 1].min(1) > low
+            rest = t[~high]
+            t = np.concatenate([thin(pos, rest, int(g if g > 1 else g * len(rest)), uv * (0.7 if g <= 1 else 0.2))[0], t[high] if glasses else t[:0]])
+        elif k == "hair" and g < 1:
+            lock = connected_components(coo_matrix((np.ones(len(t) * 2), (np.r_[t[:, 0], t[:, 1]], np.r_[t[:, 1], t[:, 2]])), (len(pos),) * 2), directed=False)[1][t[:, 0]]
+            names = np.unique(lock)
+            t = t[np.isin(lock, names[np.random.default_rng(1).random(len(names)) < g])]
+        elif k == "opacity" and goal is FAR:
+            continue
+        out[k] = t
+    return out
+
+
+def person(wc, name, kind, out):
+    """kind: "" for computers, "_m" for strong phones and tablets, "_s" for light phones and for everybody in the street on both."""
+    phone, light = kind == "_s", kind != ""
+    if name in ("M08", "C1", "C2", "C3"):  # M08 has the face of a real person; the others are police
+        sys.exit(f"FAIL {name} is not for the streets")
+    M, pos, nrm, uv, skin, weight, live, parts, simple, mouth = read(wc, name, light)
+    levels = [] if phone else [("person", parts)]
+    levels.append(("person_mid", fewer(pos, uv, M, simple, MID, True)))
+    levels.append(("person_far", fewer(pos, uv, M, levels[-1][1], FAR, False)))
+    # Only the points somebody uses.
+    used, back = np.unique(np.concatenate([t.ravel() for _, l in levels for t in l.values()]), return_inverse=True)
+    place = np.zeros(len(pos), np.int64)
+    place[used] = np.arange(len(used))
+    pos, nrm, uv, skin, weight, live = pos[used], nrm[used], uv[used], skin[used], weight[used], live[used]
 
     g = Glb()
-    g.views[:0] = []
+    q = np.zeros((len(pos), 4), np.int16)
+    q[:, :3] = np.round(pos / UNIT * 32767)
     attrs = {
-        "POSITION": g._acc(pos.astype(np.float32), FLOAT, "VEC3", minmax=(pos.min(0).tolist(), pos.max(0).tolist())),
-        "NORMAL": g._acc(nrm, I8, "VEC3", True), "TEXCOORD_0": g._acc(uv.astype(np.float32), FLOAT, "VEC2"),
-        "JOINTS_0": g._acc(skin, U8, "VEC4"), "WEIGHTS_0": g._acc(weight, U8, "VEC4", True),
+        "POSITION": g._acc(q, I16, "VEC3", True, minmax=(q[:, :3].min(0).tolist(), q[:, :3].max(0).tolist())),
+        "NORMAL": g._acc(nrm, I8, "VEC3", True), "TEXCOORD_0": g._acc(np.round(np.clip(uv / PARTS, 0, 1) * 65535).astype(np.uint16), U16, "VEC2", True),
+        "JOINTS_0": g._acc(skin, U8, "VEC4"), "WEIGHTS_0": g._acc(weight, U8, "VEC4", True), "_LIVE": g._acc(live, I8, "VEC4", True),
     }
 
     half = 2 if phone else 1
 
-    def picture(path, size, q):
-        im = Image.open(path)
+    def picture(im, size, q):
         im = im.convert("RGBA" if im.mode in ("RGBA", "LA", "P") else "RGB").resize((size // half, size // half), Image.LANCZOS)
         b = io.BytesIO()
-        im.save(b, "WEBP", quality=q)
+        im.save(b, "WEBP", quality=q, method=6)
         g.views.append({"buffer": 0, "byteOffset": len(g.bin), "byteLength": b.tell()})
         g.bin += b.getvalue() + b"\0" * (-b.tell() % 4)
         g.images.append({"bufferView": len(g.views) - 1, "mimeType": "image/webp"})
@@ -88,16 +138,27 @@ def person(wc, name, phone, out=None, goal=None, light=True):
         return len(g.textures) - 1
 
     rb = f"{wc}/www/rb"
-    tex = {k: picture(f"{rb}/{name}_{k}.jpg", s, q) for k, s, q in (("body", 1024, 82), ("body_n", 1024, 85), ("head", 1024, 85), ("head_n", 512, 85))}
-    tex["opacity"] = picture(f"{rb}/{name}_opacity.webp", 512, 85)
-    tex["hair"] = picture(f"{rb}/strands.webp", 512, 85)
+    fine = f"{rb}/hd/{name}" if not light and os.path.exists(f"{rb}/hd/{name}_head.jpg") else f"{rb}/{name}"
+
+    def relief(part, size, q):
+        """The bumps, with how rough the surface is in the blue that a shader can work out by itself."""
+        n, r = Image.open(f"{fine}_{part}_n.jpg").convert("RGB"), Image.open(f"{fine}_{part}_r.jpg").convert("L")
+        n = np.asarray(n.resize((size, size), Image.LANCZOS)).copy()
+        n[:, :, 2] = np.asarray(r.resize((size, size), Image.LANCZOS))
+        return picture(Image.fromarray(n), size, q)
+
+    tex = {k: picture(Image.open(f"{fine}_{k}.jpg"), s, 86) for k, s in (("body", 1024), ("head", 2048 if "/hd/" in fine else 1024))}
+    tex |= {"body_n": relief("body", 1024, 88), "head_n": relief("head", 1024 if "/hd/" in fine else 512, 88)}
+    tex["opacity"] = picture(Image.open(f"{fine}_opacity.webp"), 512, 88)
+    tex["hair"] = picture(Image.open(f"{rb}/strands.webp"), 512, 88)
     for m in M["mats"]:
         cut = m in ("opacity", "hair")
-        d = {"name": m, "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": tex[m]}, "metallicFactor": 0, "roughnessFactor": 0.62 if cut else 0.8}}
+        place_in = {"extensions": {"KHR_texture_transform": {"scale": [PARTS, PARTS]}}}
+        d = {"name": m, "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": tex[m]} | place_in, "metallicFactor": 0, "roughnessFactor": 0.62 if cut else 0.8}}
         if cut:
             d |= {"alphaMode": "MASK", "alphaCutoff": 0.36}
         else:
-            d["normalTexture"] = {"index": tex[m + "_n"]}
+            d["normalTexture"] = {"index": tex[m + "_n"]} | place_in
         if m == "hair":
             d["pbrMetallicRoughness"]["baseColorFactor"] = [min(1, c / 0.45) for c in M["hc"]] + [1]
         g.materials.append(d)
@@ -111,10 +172,12 @@ def person(wc, name, phone, out=None, goal=None, light=True):
         if not g.nodes[-1]["children"]:
             del g.nodes[-1]["children"]
     inv = np.tile(np.eye(4, dtype=np.float32).T.flatten(), (len(BONES), 1))
+    inv[:, [0, 5, 10]] = UNIT
     inv[:, 12:15] = -joint
     ibm = g._acc(inv.astype(np.float32), FLOAT, "MAT4", target=None)
-    for mesh, groups, ix in [("person", M["groups"], idx)] * (not phone) + [("person_far", src["far"]["g"], far)]:
-        g.meshes.append({"name": mesh, "primitives": [{"attributes": attrs, "indices": g._acc(ix[s:s + c], U16, "SCALAR", target=34963), "material": m} for s, c, m in groups]})
+    for mesh, level in levels:
+        prims = [{"attributes": attrs, "indices": g._acc(place[t].ravel().astype(np.uint16 if len(pos) < 65536 else np.uint32), U16 if len(pos) < 65536 else U32, "SCALAR", target=34963), "material": M["mats"].index(k)} for k, t in level.items() if len(t)]
+        g.meshes.append({"name": mesh, "primitives": prims})
         g.nodes.append({"name": mesh, "mesh": len(g.meshes) - 1, "skin": 0})
 
     # movements
@@ -162,16 +225,18 @@ def person(wc, name, phone, out=None, goal=None, light=True):
         if v.get("target") is None:
             v.pop("target", None)
     n = len(BONES)
-    doc = {"asset": {"version": "2.0", "generator": "tools/export/person.py"}, "extensionsUsed": ["KHR_mesh_quantization", "EXT_texture_webp"], "extensionsRequired": ["KHR_mesh_quantization"],
+    doc = {"asset": {"version": "2.0", "generator": "tools/export/person.py"}, "extensionsUsed": ["KHR_mesh_quantization", "KHR_texture_transform", "EXT_texture_webp"], "extensionsRequired": ["KHR_mesh_quantization"],
            "scene": 0, "scenes": [{"nodes": [0] + list(range(n, len(g.nodes)))}], "samplers": [{"wrapS": 10497, "wrapT": 10497, "magFilter": 9729, "minFilter": 9987}],
            "images": g.images, "textures": g.textures, "skins": [{"joints": list(range(n)), "inverseBindMatrices": ibm, "skeleton": 0}], "animations": anims,
-           "extras": {"walk": STRIDE_MPS["walk"], "run": STRIDE_MPS["run"]}}
-    out = out or f"people/player{'_s' if phone else ''}.glb"
-    size = g.write("public/" + out, doc) / 1e6
-    print(f"{'PASS' if size < 1.5 else 'FAIL'} {out} {size:.2f} MB, {len(far if phone else idx) // 3} triangles")
-    return size < 1.5
+           "extras": {"walk": STRIDE_MPS["walk"], "run": STRIDE_MPS["run"], "eye": [round(float(v), 4) for v in joint[16]], "mouth": mouth, "iris": IRIS[EYES.get(name, "brown")], "freckles": FRECKLES.get(name, 0.05), "age": AGE.get(name, 30), "woman": name[0] == "F"}}
+    size, limit = g.write("public/" + out, doc) / 1e6, {"": 4.5, "_m": 1.5, "_s": 0.5}[kind]
+    print(f"{'PASS' if size < limit else 'FAIL'} {out} {size:.2f} MB, {len(pos)} points, triangles " + ", ".join(f"{m[7:] or 'near'} {sum(map(len, l.values()))}" for m, l in levels), flush=True)
+    return size < limit
 
 
-wc, first, *names = sys.argv[1:]
-if not all([person(wc, n, True, f"people/walk_{n}{s}.glb", goal, bool(s)) for n in names for s, goal in (("", {}), ("_s", {"body": 0.4}))] if first == "walk" else [person(wc, first, phone, goal={}) for phone in (False, True)]):
-    sys.exit(1)
+if __name__ == "__main__":
+    wc, first, *names = sys.argv[1:]
+    jobs = [(wc, n, s, f"people/walk_{n}{s}.glb") for n in names for s in (("", "_s") if first == "walk" else ("",))] if first in ("walk", "computer") else [(wc, first, s, f"people/player{s}.glb") for s in ("", "_m", "_s")]
+    with Pool() as pool:
+        if not all(pool.starmap(person, jobs, 1)):
+            sys.exit(1)

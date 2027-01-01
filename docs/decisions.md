@@ -142,3 +142,6 @@ One line each. Replace a line when it changes; git keeps the history.
   a middle one, and the lightest far away. Where many cars stand together, only the nearest get the finest (Amit, 2026-12-28).
   Its 12 racing and classic cars (VDrift, Speed Dreams) stand at the bays nearest the start. Marks, sponsors and drivers are taken out,
   the doors are cut free, they borrow a road car's cabin fitted into their body (the F40 has its own), and the two with the wheel on the right are mirrored (Amit, 2026-12-28).
+- People come from White City's full models on computers (within 11 m; a middle shape to 24 m, a far one beyond) and its light ones on phones, whose files, points and triangles stay as they were.
+  Roughness travels in the blue of the relief picture, and lids, jaw, hair direction and loose cloth in four bytes per point (`_LIVE`), so nothing got heavier (Amit, 2027-01-01).
+- Lips, jaw, nose and cheekbones of the younger people are made a little finer (tools/export/face.py), everybody stays an adult and made up. M08 (a real man's face) and the police stay out.

@@ -10,6 +10,7 @@ const HEAD = /^(head|eL|eR)$/;
 const NECK = '.04';
 
 export function ownBody(model: THREE.Object3D) {
+  const done = new Set<THREE.Material>();
   model.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isSkinnedMesh) return;
@@ -17,12 +18,15 @@ export function ownBody(model: THREE.Object3D) {
     for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (bones[index.getComponent(i, k)]) share[i] += weight.getComponent(i, k);
     g.setAttribute('headShare', new THREE.BufferAttribute(share, 1));
     for (const mat of [m.material].flat()) {
-      mat.onBeforeCompile = (s) => {
-        lit(s); s.uniforms.uEyes = EYES;
+      if (done.has(mat)) continue; done.add(mat);
+      // The person's own shader first.
+      const before = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+      mat.onBeforeCompile = (s, r) => {
+        before.call(mat, s, r); lit(s); s.uniforms.uEyes = EYES;
         s.vertexShader = 'attribute float headShare; varying float vHead;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHead = headShare;');
         s.fragmentShader = 'uniform float uEyes; varying float vHead;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif(uEyes > .5 && (vHead > ${NECK} || dot(vViewPosition,vViewPosition) < .014)) discard;`);
       };
-      mat.customProgramCacheKey = () => 'own body';
+      mat.customProgramCacheKey = () => 'own body ' + key;
     }
   });
 }
