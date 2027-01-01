@@ -7,15 +7,15 @@ WOOD, IRON, CONCRETE, SOIL = "#a8682e", "#4a4d50", "#b9b4aa", "#6d5340"
 
 
 class Kit:
-    """Collects boxes and triangles. A part is drawn at u (along), v (to its left) and a height, from the place it stands on."""
+    """Collects boxes and triangles. A part is drawn at u (along), v (to its left) and a height, from the place it stands on, or from `base`, a height over the sea."""
 
     def __init__(self, ground):
-        self.ground, self.boxes, self.shapes, self.wires = ground, [], [], []
+        self.ground, self.base, self.boxes, self.shapes, self.wires = ground, None, [], [], []
         self.x = self.y = self.z = self.yaw = 0
 
     def at(self, x, y, deg, z=None):
         self.x, self.y, self.yaw = x, y, math.radians(deg)
-        self.z = self.ground(x, y) if z is None else z
+        self.z = z if z is not None else self.ground(x, y) if self.base is None else self.base
 
     def point(self, u, v):
         c, s = math.cos(self.yaw), math.sin(self.yaw)

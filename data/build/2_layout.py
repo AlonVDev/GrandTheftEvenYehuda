@@ -165,10 +165,14 @@ def beside_houses(things, shapes, asphalt, gap):
 
 def traced(asphalt, sidewalk, streets):
     """Streets drawn from the aerial photo: their asphalt replaces ours, and what is left of the old street is pavement."""
+    # Only the town inside the redrawn places takes part: cutting all of it once for every street took minutes.
+    inside = union([poly([s["area"]]) for s in streets])
+    rest, asphalt, sidewalk = (asphalt.difference(inside), sidewalk.difference(inside)), asphalt.intersection(inside), sidewalk.intersection(inside)
     for s in streets:
         area, road = poly([s["area"]]), poly([s["road"]])
         old = union([asphalt.intersection(area), sidewalk.intersection(area), road.buffer(PAVEMENT).intersection(area)]).buffer(0.1, join_style=2).buffer(-0.1, join_style=2)
         asphalt, sidewalk = asphalt.difference(area).union(road.intersection(area)), sidewalk.difference(area).union(old.difference(road))
+    asphalt, sidewalk = union([rest[0], asphalt]), union([rest[1], sidewalk])
     # closes the hairline that rounding leaves where a redrawn street meets the old one
     return seamless(asphalt.buffer(0.03, join_style=2).buffer(-0.03, join_style=2), sidewalk)
 
@@ -281,8 +285,13 @@ def main():
             kinds = {out[k]["kind"] for k in inside if shapes[k].intersects(part)}
             homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": bool(kinds) and kinds <= HOME})
     more = d["wc"]["details"]
+    for m in redraw["poles"]:
+        k = min(range(len(more["poles"])), key=lambda i: math.dist(more["poles"][i][:2], m["at"]))
+        if math.dist(more["poles"][k][:2], m["at"]) > 1:
+            raise SystemExit(f"data/fixes/streets.json: no pole at {m['at']}")
+        more["poles"][k] = [*m["to"], *more["poles"][k][2:]]
     go = lambda b: (0, 0) if str(b["id"]) in fixes["outline"] else move.get(b.get("annexOf", b["id"]), (0, 0))[:2]
-    ruled = union([asphalt, sidewalk, body])
+    ruled = [asphalt, sidewalk, body]
     plants, cut = details.fit_plants(more["plants"], [poly([b["ring"]]) for b in wc], [go(b) for b in wc], Cells(ruled, 12))
     poles, spans = details.fit_poles(more["spans"], beside_houses(off_tar([[*p, i] for i, p in enumerate(more["poles"])], tar), shapes, tar, 0.3))
     places = {k: beside_houses(off_tar(v, tar, 12) if k == "traffic_light" else off_tar(v, tar) if k in STREETSIDE else v, shapes, tar, 0.3) for k, v in set_right(d["wc"]["places"], redraw["moved"]).items()}

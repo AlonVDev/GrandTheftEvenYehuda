@@ -119,7 +119,7 @@ async function start() {
   const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   crowd = life.crowd;
   // The browser tests need the same light every time, so there the clock stands.
-  const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
+  const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field, () => town.glows()), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
   const outdoors = new Outdoors({ sky, air, town, world, rain: new Rain(scene, q.phone ? 900 : q.joined ? 2200 : 4200, map, index.landmarks[0].street) }, weather);
   const shades = q.shading ? new LampShades(scene, q.tier === 'desktop' ? 2048 : 1024, sky.sun) : null;
   const behind = q.behind && new RearView(renderer, scene, q.behind.size, q.behind.reach);

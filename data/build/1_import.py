@@ -1,4 +1,6 @@
 """Step 1: read both old maps. Houses and plots only inside the border; streets, trees and land also around it."""
+import math
+
 import addresses
 import details
 from common import border, read, step_out
@@ -13,9 +15,12 @@ def shops():
     """Shop list with the corrections of data/fixes/shops.json on top."""
     out = read("data/in/shops.json")["shops"]
     for fix in read("data/fixes/shops.json")["shops"]:
-        hits = [s for s in out if fix["match"] in s["name"]]
+        hits = [s for s in out if fix["match"] in s["name"] and ("at" not in fix or math.dist(fix["at"], (s["x"], s["y"])) < 1)]
         if not hits:
             raise SystemExit(f"data/fixes/shops.json: nothing is called {fix['match']}")
+        if fix.get("drop"):
+            out = [s for s in out if s not in hits]
+            continue
         for s in hits:
             s.update(fix["set"])
     for s in out:

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { buildHome } from '../home/home.ts';
 import { realPlan } from '../home/real/spec.ts';
 import { type ShopRoom, layout } from './layout.ts';
-import { placed, shopHome, shopReal } from './room.ts';
+import { LIFT, STOOP, placed, shopHome, shopReal, stoop, stoopSteps } from './room.ts';
 
 const shops = (JSON.parse(readFileSync('data/facts/shoprooms.json', 'utf8')) as { shops: ShopRoom[] }).shops;
 
@@ -44,3 +44,11 @@ test('one can walk from the door to the till', () => {
 });
 
 test('the frame of a shop is that of the plan', () => { const s = shops[0], p = realPlan(shopHome(s, 0), shopReal(s)), [x, y] = placed(s, 1, 2); assert.ok(Math.hypot(p.ox + 1 * p.c - 2 * p.s - x, p.oy + 1 * p.s + 2 * p.c - y) < 0.01); });
+
+test('a door over the pavement gets steps that one can walk up, and a level one none', () => {
+  const s = shops[0]; assert.equal(stoop(s, 0.02), null); assert.equal(stoopSteps(0.5), 3);
+  for (const rise of [0.1, 0.35, 0.7, 1.2]) {
+    const q = stoop(s, rise)!, y = [...q.pos].filter((_, i) => i % 3 === 1); assert.ok(Math.abs(Math.max(...y) - s.base - LIFT) < 1e-4 && Math.min(...y) < s.base + LIFT - rise);
+    assert.ok(Math.atan2(rise, stoopSteps(rise) * STOOP.tread) < Math.PI / 5);
+  }
+});

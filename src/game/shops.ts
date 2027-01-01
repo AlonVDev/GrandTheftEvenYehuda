@@ -10,7 +10,7 @@ import type { Box } from '../world/cut.ts';
 import type { Physics } from '../world/physics.ts';
 import { type BuiltHome, type Home, pointInRing } from '../world/query.ts';
 import { type Layout, type ShopRoom, layout } from '../world/shop/layout.ts';
-import { LIFT, ceiling, placed, shopHome } from '../world/shop/room.ts';
+import { LIFT, ceiling, placed, shopHome, stoop } from '../world/shop/room.ts';
 import type { Crowd } from './crowd.ts';
 import type { Figure } from './figure.ts';
 import { outline, sunny } from './homes.ts';
@@ -19,7 +19,7 @@ import { outline, sunny } from './homes.ts';
 const SHOP = { build: 16, forget: 24, door: 2.3, pay: 1.25, greet: 4, wide: 45 };
 const QUARTER = Math.PI / 2, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-interface Live { s: ShopRoom; h: Home; keys: string[]; plan: Layout; view: RoomView | null; built: BuiltHome; front: ShopFront | null; carved: Carved; undo: (() => void)[]; /** What is still to be done before it stands open. */ todo: (() => void)[]; walls: ReturnType<Physics['mesh']> | null; house: THREE.Vector4; size: THREE.Vector4; staff: { who: Figure; x: number; z: number; rest: number; h: number }[] }
+interface Live { s: ShopRoom; h: Home; keys: string[]; plan: Layout; view: RoomView | null; built: BuiltHome; front: ShopFront | null; carved: Carved; undo: (() => void)[]; /** What is still to be done before it stands open. */ todo: (() => void)[]; walls: ReturnType<Physics['mesh']>[]; house: THREE.Vector4; size: THREE.Vector4; staff: { who: Figure; x: number; z: number; rest: number; h: number }[] }
 
 export class Shops {
   readonly list = (facts as unknown as { shops: ShopRoom[] }).shops;
@@ -97,16 +97,22 @@ export class Shops {
     // The building belongs to the tile its middle is in, which may be the next one.
     const around: string[] = []; for (const a of [-SHOP.wide, 0, SHOP.wide]) for (const b of [-SHOP.wide, 0, SHOP.wide]) { const k = this.key(s.x + a, s.y + b); if (!around.includes(k) && this.town.group(k)) around.push(k); }
     // One thing a frame, so that no frame takes long; the town opens only when all of it is there.
-    const carved = new Carved(boxes), solid = boxes.map((b) => ({ ...b, y0: b.y0 + 0.02 })), undo: (() => void)[] = [], v: Live = { s, h, keys: around, plan: layout(s), built, carved, undo, ...outline(h), staff: [], todo: [], view: null, front: null, walls: null };
-    this.live = v; v.todo = [...around.map((k) => () => carved.look(this.town.group(k)!)), () => carved.look(this.town.centre), () => { v.view = this.rooms.add(built); v.view.group.visible = false; }, () => { v.front = new ShopFront(this.scene, s, this.sky, this.shadows); v.front.group.visible = false; }, () => { v.walls = this.physics.mesh(built.solid.pos, built.solid.idx); },
+    const carved = new Carved(boxes), solid = boxes.map((b) => ({ ...b, y0: b.y0 + 0.02 })), undo: (() => void)[] = [], v: Live = { s, h, keys: around, plan: layout(s), built, carved, undo, ...outline(h), staff: [], todo: [], view: null, front: null, walls: [] }, rise = this.rise(s);
+    this.live = v; v.todo = [...around.map((k) => () => carved.look(this.town.group(k)!)), () => carved.look(this.town.centre), () => { v.view = this.rooms.add(built); v.view.group.visible = false; }, () => { v.front = new ShopFront(this.scene, s, this.sky, this.shadows, rise); v.front.group.visible = false; }, () => { v.walls.push(this.physics.mesh(built.solid.pos, built.solid.idx)); const q = stoop(s, rise); if (q) v.walls.push(this.physics.mesh(q.pos, q.idx)); },
       ...[null, ...around].map((k) => () => { undo.push(this.physics.carve(k, solid)); }), () => { carved.open(true, this.scene); v.front!.group.visible = true; }];
     this.looked = 0;
+  }
+
+  /** How high the floor lies over the pavement before the door. */
+  private rise(s: ShopRoom) {
+    const { R, world } = this.physics, [x, y] = placed(s, 0, -0.9), top = s.base + 1, hit = world.castRay(new R.Ray({ x, y: top, z: -y }, { x: 0, y: -1, z: 0 }), 3, true, R.QueryFilterFlags.ONLY_FIXED);
+    return hit ? s.base + LIFT - (top - hit.timeOfImpact) : 0;
   }
 
   private forget() {
     const v = this.live; if (!v) return;
     this.live = null; if (!v.todo.length) v.carved.open(false, this.scene); for (const f of v.undo) f();
-    if (v.walls) this.physics.world.removeCollider(v.walls, false); v.view?.dispose(); v.front?.dispose(); for (const p of v.staff) this.crowd()?.dismiss(p.who);
+    for (const w of v.walls) this.physics.world.removeCollider(w, false); v.view?.dispose(); v.front?.dispose(); for (const p of v.staff) this.crowd()?.dismiss(p.who);
     LIT.uHouseSize.value.x = 0; if (this.within) { this.within = null; this.onStep(false); }
   }
 }

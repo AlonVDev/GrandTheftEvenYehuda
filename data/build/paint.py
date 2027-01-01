@@ -43,7 +43,11 @@ def redrawn(paint, streets):
     mine = [d for s in streets for line in s["dashes"] for d in dashed(line)]
     mine += [solid(line) for s in streets for line in s.get("lines", [])]
     out = {c: shapes if c == "tar" else [s for s in shapes if not areas.has(*polygon(s).representative_point().coords[0])] for c, shapes in paint.items()}
-    return {**out, "white": out["white"] + mine}
+    fills = {}
+    for s in streets:
+        for q in s.get("fills", []):
+            fills.setdefault(q["color"], []).append([[v for p in q["ring"] for v in p]])
+    return {**out, **fills, "white": out["white"] + mine}
 
 
 def lay(paint, asphalt, islands, crossings, bumps):
