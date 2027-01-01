@@ -15,8 +15,8 @@ import { rubble } from './rubble.ts';
 /** `from` and `more`: metres per second a car must lose for something of a kilogram, and what weight adds; `most`: enough for anything. `small`: metres, what is no longer goes to pieces as a whole;
  * `reach`: how far round the blow the rest breaks. `low`: metres above the wheels, what is lower is driven over. */
 const SMASH = { from: 1.6, more: 0.42, most: 13, small: 2.8, reach: 1.1, wider: 0.05, low: 0.2, air: 0.22 };
-/** Metres per second from which a house loses its plaster, from which windows and doors there break too; half the width and the depth of the crater. */
-const HOUSE = { from: 5, frames: 7, r: 0.6, wider: 0.045, widest: 1.5, deep: 0.05, deeper: 0.02, deepest: 0.34 };
+/** Metres per second from which a house loses its plaster, from which windows and doors there break too; half the width and the depth of the crater; `over`: metres a house may reach out of its tile. */
+const HOUSE = { from: 5, frames: 7, r: 0.6, wider: 0.045, widest: 1.5, deep: 0.05, deeper: 0.02, deepest: 0.34, over: 45 };
 const SKIN = new Set(['plaster', 'stone', 'paint', 'brick', 'wood', 'shutter', 'glass', 'metal']), HANGS = { swing_seat: 1, swing_baby: 1 };
 
 type Tile = { key: string; group: THREE.Group; things: Float32Array; x0: number; y0: number };
@@ -60,7 +60,7 @@ export class Smash {
     return null;
   }
 
-  private over(t: { x0: number; y0: number }, at: THREE.Vector3) { const s = this.town.size; return at.x > t.x0 - 4 && at.x < t.x0 + s + 4 && -at.z > t.y0 - 4 && -at.z < t.y0 + s + 4; }
+  private over(t: { x0: number; y0: number }, at: THREE.Vector3, by = 4) { const s = this.town.size; return at.x > t.x0 - by && at.x < t.x0 + s + by && -at.z > t.y0 - by && -at.z < t.y0 + s + by; }
 
   private apart(t: Tile, l: Float32Array, hit: number, go: number[], at: THREE.Vector3, reach: number, mass: number, dx: number, dz: number, lost: number) {
     const inside = (x: number, y: number, z: number) => go.some((i) => gap(l, i, x, y, z) < 0.015), foot = l[hit + 1] + l[hit + 5] * 0.5;
@@ -90,8 +90,10 @@ export class Smash {
   /** A car ran into a house, or into something as heavy. */
   crater(c: Car, at: THREE.Vector3, dx: number, dz: number, lost: number) {
     if (lost < HOUSE.from) return;
-    for (const t of this.town.stretches()) {
-      if (!this.over(t, at)) continue;
+    // A house belongs to the tile its middle is in, and a big one reaches far over the edge of that.
+    const all = [...this.town.stretches()], close = all.filter((t) => this.over(t, at)), wide = all.filter((t) => !close.includes(t) && this.over(t, at, HOUSE.over)), was = this.houses;
+    for (const t of [...close, ...wide]) {
+      if (this.houses > was && wide.includes(t)) break;
       const over = lost - HOUSE.from, r = Math.min(HOUSE.widest, HOUSE.r + over * HOUSE.wider), b: Blast = { x: at.x, y: Math.max(at.y, c.position.y + 0.5), z: at.z, dx, dz, r, deep: Math.min(HOUSE.deepest, HOUSE.deep + over * HOUSE.deeper), seed: Math.random() * 100 };
       const p = new THREE.Vector3(b.x, b.y, b.z), tri = new THREE.Triangle(), q = new THREE.Vector3();
       const fresh = pick(t.group, SKIN, (u, v, w, n) => {

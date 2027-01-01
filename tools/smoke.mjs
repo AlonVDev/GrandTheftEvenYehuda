@@ -196,7 +196,9 @@ const streets = async () => {
   const near = (list) => list.map((p) => [Math.hypot(p[0] - at.x, p[2] - at.z), ...p]).filter((p) => p[0] < 120).sort((p, q) => p[0] - q[0]).slice(0, 10), trees = [], things = [], houses = [], S = L.smash, F = L.felling;
   t.town.field.near(Object.fromEntries(t.town.field.names(/^tree_/).map((n) => [n, 1])), at.x, at.z, 120, (n, l, i) => trees.push([l[i], l[i + 1], l[i + 2]]));
   for (const { things: l } of t.town.stretches()) for (let i = 0; i < l.length; i += 13) if (l[i + 5] > 0.5 && l[i + 8] < 400) things.push([l[i], l[i + 1], l[i + 2]]);
-  for (let k = 0; k < 24; k++) { const b = (k * Math.PI) / 12, d = L.p.physics.ray({ x: at.x, y: at.y + 2.6, z: at.z }, { x: Math.sin(b), y: 0, z: Math.cos(b) }, 110, c.rigid); if (d !== null) houses.push([at.x + Math.sin(b) * d, at.y, at.z + Math.cos(b) * d, b]); }
+  for (let k = 0; k < 72; k++) { const b = (k * Math.PI) / 36, d = L.p.physics.ray({ x: at.x, y: at.y + 2.6, z: at.z }, { x: Math.sin(b), y: 0, z: Math.cos(b) }, 110, c.rigid); if (d === null) continue; const x = at.x + Math.sin(b) * d, z = at.z + Math.cos(b) * d, X = x - Math.sin(b) * 5, Z = z - Math.cos(b) * 5, g = t.world.ground(X, at.y + 2, Z, 6); if (g === null) continue;
+    // Only walls with nothing in front of them: behind a fence a car loses its speed before it gets there.
+    const clear = [-0.8, 0, 0.8].map((o) => L.p.physics.ray({ x: X + Math.cos(b) * o, y: g + 0.7, z: Z - Math.sin(b) * o }, { x: Math.sin(b), y: 0, z: Math.cos(b) }, 9, c.rigid) ?? 0); if (Math.min(...clear) > 3.8) houses.push([x, at.y, z, b]); }
   const n = [F.felled, S.things, S.houses];
   for (const [, x, y, z] of near(trees)) for (let b = 0; b < 6 && F.felled === n[0]; b += Math.PI / 2) ram(x, y, z, b, 22);
   for (const [, x, y, z] of near(things)) for (let b = 0; b < 6 && S.things === n[1]; b += Math.PI / 2) ram(x, y, z, b, 17);
