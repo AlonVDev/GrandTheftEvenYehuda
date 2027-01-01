@@ -101,8 +101,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - A school or library named after a person carries its name without the person (session, 2026-12-28).
 - Building models change only when they are wrong against the real building. A request such as "make it a lot
   bigger" gets a no, because it would break the model (Alon, 2026-12-28).
-- Cars drive by White City's rules and numbers (src/game/drive.ts, carspecs.ts), not like real ones; `npm run smoke -- handling` compares
-  the car in the game with what White City's own code gives (Amit, 2026-12-28). Rapier still does springs, kerbs and walls.
+- Cars drive like real ones (Amit, 2027-01-01, in place of White City's rules of 2026-12-28): real weight, horsepower, air and tyres (src/game/carspecs.ts, estimates from memory), one grip shared by
+  braking and bends (src/game/drive.ts), 9.81 m/s² of fall. Wet roads hold 62 %. `npm run smoke -- handling` checks it against what real cars of this size do.
 - Hands hold the steering wheel's real rim, measured from each car's file (src/game/wheelman.ts, src/render/grip.ts); the wheel shown turns 4 times as far as the road wheels, no faster than hands can.
   Where the gear lever stands is a guess, and the Cybertruck's wheel is our own shape: its file has none (Amit, 2026-12-31).
 - Getting in, stealing and damage follow White City (src/game/boarding.ts, moves.ts, car.ts): from the left the driver is dragged out, from the right kicked out,

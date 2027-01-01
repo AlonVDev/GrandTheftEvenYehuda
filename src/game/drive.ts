@@ -1,4 +1,5 @@
-// White City's driving, number for number (its stepCar, v191): how gas, brake, steering and handbrake change the speed of a car.
+// How gas, brake, steering and handbrake change the speed of a car. Tyres hold only so much, as real ones do: what braking takes is gone for the bend,
+// and a wet road holds less. Engines push with their power, air and tyres slow down.
 // Pure numbers: metres, seconds, radians. Forward is +, left is +.
 import type { CarSpec } from './carspecs.ts';
 
@@ -7,30 +8,45 @@ export interface Motion {
   ahead: number; aside: number; yaw: number; steer: number;
 }
 
-const toZero = (v: number, by: number) => v - Math.sign(v) * Math.min(Math.abs(v), by);
+const G = 9.81;
+/** Share of the engine's power that reaches the road, over all gears; the hardest pull of two driven wheels, in shares of the grip; watts of one horsepower. */
+const REACHES = 0.8, PULL = 0.58, HP = 736;
+/** m/s² that rolling and the engine take when nobody presses the gas; m/s of the reverse gear. */
+const ROLL = 0.14, COAST = 0.9, REVERSE = 9;
+/** Roads: how well they hold, as a share of dry asphalt. */
+export const ROAD = { dry: 1, wet: 0.62 };
 
-/** One step. gas and turn are -1..1 (turn: right is +); `driven` is false for a car nobody sits in. */
-export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, turn: number, hand: boolean, driven: boolean, ground: boolean, dt: number) {
-  const most = 0.62 / (1 + Math.abs(m.ahead) / 13) + 0.035;
-  m.steer += (-turn * most - m.steer) * Math.min(1, dt * 9);
+const toZero = (v: number, by: number) => v - Math.sign(v) * Math.min(Math.abs(v), by);
+/** Metres per second at which the air takes all the engine gives. */
+export const topSpeed = (s: CarSpec) => Math.cbrt((s.hp * HP * REACHES) / s.air);
+
+/** One step. gas and turn are -1..1 (turn: right is +); `driven` is false for a car nobody sits in; `road` is how well the ground holds (ROAD). */
+export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, turn: number, hand: boolean, driven: boolean, ground: boolean, dt: number, road = ROAD.dry) {
+  // At speed the same push on the key turns the wheel less, about as far as the tyres can follow.
+  const hold = spec.grip * G * road, fast = Math.abs(m.ahead), most = Math.min(0.6, Math.atan((hold * 1.12 * wheelBase) / Math.max(1, fast * fast)) + 0.012);
+  m.steer += (-turn * most - m.steer) * Math.min(1, dt * (Math.abs(turn) < 0.05 ? 9 : 6.5));
   if (!ground) { m.yaw *= Math.exp(-0.8 * dt); return; }
-  let v = m.ahead;
-  if (gas !== 0 && Math.sign(gas) !== Math.sign(v) && Math.abs(v) > 1.2) v = toZero(v, 24 * Math.abs(gas) * dt);
-  else if (gas > 0) v += spec.acc * gas * Math.max(0, 1 - (Math.max(0, v) / spec.top) ** 1.6) * dt;
-  else if (gas < 0) v += gas * spec.acc * 0.7 * Math.max(0, 1 - Math.max(0, -v) / 12) * dt;
-  else v = toZero(v, 2.6 * dt);
-  if (hand) v = toZero(v, (driven ? 9 : 12) * dt);
-  // Beyond 6 m/s sideways the tyres have let go and hold only half as well; the handbrake lets them go at once.
-  m.aside *= Math.exp(-(hand && driven ? 1.7 : spec.grip * (Math.abs(m.aside) > 6 ? 0.55 : 1)) * dt);
-  const want = (v / wheelBase) * Math.tan(m.steer) * (hand && Math.abs(v) > 5 ? 1.35 : 1);
-  m.yaw += (want - m.yaw) * Math.min(1, dt * (hand ? 5 : 9));
+  let v = m.ahead, pull = 0;
+  if (gas !== 0 && Math.sign(gas) !== Math.sign(v) && fast > 0.9) pull = -Math.sign(v) * hold * 0.94 * Math.abs(gas);
+  else if (gas > 0) pull = gas * Math.min(hold * PULL, (spec.hp * HP * REACHES) / (spec.mass * Math.max(3, fast)));
+  else if (gas < 0) pull = gas * Math.min(2.6, hold * PULL) * Math.max(0, 1 - Math.max(0, -v) / REVERSE);
+  else v = toZero(v, COAST * Math.min(1, fast / 4 + 0.25) * dt);
+  const before = v; v += pull * dt; if (pull * before < 0 && v * before < 0) v = 0;
+  v = toZero(v, (ROLL + (spec.air * fast * fast) / spec.mass) * dt);
+  if (hand) v = toZero(v, hold * (driven ? 0.55 : 0.9) * dt);
+  // What is left of the grip for going round the bend. Brakes that don't lock leave the front wheels something.
+  const spare = hold * Math.max(0.55, Math.sqrt(Math.max(0, 1 - (pull / hold) ** 2))), slide = hand && driven;
+  const side = (v / wheelBase) * Math.tan(m.steer) * (slide && fast > 5 ? 1.35 : 1), can = (spare * (slide ? 2.3 : road < 0.9 ? 1.04 : 0.96)) / Math.max(1, Math.abs(v)), want = Math.max(-can, Math.min(can, side));
+  // Sideways the tyres hold until they can't; the handbrake lets the rear ones go at once.
+  m.aside = toZero(m.aside * Math.exp(-(slide ? 0.5 : 0) * dt), Math.min(Math.abs(m.aside) * (1 - Math.exp(-15 * dt)), (slide ? 0.3 : 1) * hold * 1.05 * dt));
+  m.yaw += (want - m.yaw) * Math.min(1, dt * (hand ? 5 : 8));
   m.ahead = v;
 }
 
-/** White City's springs for this kind of car: bounces per second, metres to the stop, stiffness of the anti-roll bars. */
+/** The springs of this kind of car: bounces per second, metres to the stop, stiffness of the anti-roll bars. */
 export function springs(spec: CarSpec, tyreR: number): { rate: number; travel: number; bar: number } {
-  if (spec.mass > 2400) return { rate: 1.15, travel: 0.1, bar: 0.35 };
-  if (spec.top > 50) return { rate: 1.95, travel: 0.06, bar: 0.6 };
+  if (spec.mass > 2800) return { rate: 1.15, travel: 0.1, bar: 0.35 };
+  if (spec.grip > 1.03) return { rate: 1.95, travel: 0.06, bar: 0.6 };
   if (tyreR > 0.385) return { rate: 1.3, travel: 0.12, bar: 0.175 };
   return { rate: 1.5, travel: 0.085, bar: 0.35 };
 }

@@ -14,6 +14,8 @@ export { type XY, pointInRing } from './geom.ts';
 export class World {
   private readonly physics: Physics;
   private readonly area: PlayArea;
+  /** How well the roads hold a tyre now, as a share of dry asphalt. */
+  road = 1;
   constructor(physics: Physics, area: PlayArea) { this.physics = physics; this.area = area; }
 
   /** Height of the highest solid thing below y, Three.js frame. */

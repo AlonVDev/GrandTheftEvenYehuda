@@ -89,7 +89,7 @@ Tests: `.venv/bin/pytest tools`.
 |---|---|
 | `npm run dev` | play on this computer, reloads on every save |
 | `npm run check` | types, unit tests, map data against its schema, lint, download size |
-| `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages, and the /map page (`-- map`), and compares the car on a flat plate with White City's own driving code: speed, brakes, bends, lean (`-- handling`) |
+| `npm run smoke` | starts the game in all three versions (or one: `-- phone`), checks that trees stay while moving, walks, drives, both languages, and the /map page (`-- map`), and compares the car on a flat plate with real ones: speed, brakes on dry and wet roads, bends, lean (`-- handling`) |
 | `npm run shot -- street` | the game beside White City's picture, in out/. Places: data/config/places.json. The White City pictures are in out/reference/, not in git |
 | `npm run perf -- street` | draw calls, triangles, download and frame time beside the saved numbers; `--save` keeps the new ones |
 | `npm run map` | the whole map build, from data/in/ to public/world/, in about two minutes. The result is not in git: run it once after cloning and whenever data/ changed |

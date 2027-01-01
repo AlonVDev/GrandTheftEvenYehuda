@@ -72,7 +72,7 @@ class Pilot {
     this.idle = Math.abs(v) < 0.4 ? this.idle + dt : 0;
     a.moveX = THREE.MathUtils.clamp(-d * 2.4, -1, 1);
     a.jumpHeld = want < 0.3 && v < 1.2;
-    a.moveY = a.jumpHeld ? 0 : v > want + 0.4 ? (v > 1.5 ? -Math.min(1, (v - want) * 0.3) : 0) : Math.min(0.55, Math.max(0, want - v) * 0.3);
+    a.moveY = a.jumpHeld ? 0 : v > want + 0.4 ? (v > 1.5 ? -Math.min(0.8, (v - want) * 0.4) : 0) : Math.min(0.7, Math.max(0, want - v) * 0.4);
     return a;
   }
 }
