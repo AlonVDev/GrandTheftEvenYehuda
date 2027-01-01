@@ -5,9 +5,10 @@ import struct
 
 import numpy as np
 
-KINDS = "a2 c3 leon micra mini etron patrol pat0 gt jeep mkz tesla crown charger prius impala tt ccc coupe mustang dcab cyber sprinter t2".split()
+KINDS = "a2 c3 leon micra mini etron patrol pat0 gt jeep mkz tesla crown charger prius impala tt ccc coupe mustang dcab cyber sprinter t2 boxer".split()
 TYPE = {5121: np.uint8, 5123: np.uint16, 5126: np.float32, 5120: np.int8, 5122: np.int16, 5125: np.uint32}
 STEP = 0.05
+AERIAL = 0.03
 
 
 def load(path):
@@ -48,11 +49,14 @@ def measure(kind):
             (glass if name.startswith("glass_win") else body).append(x[numbers(j, data, p["indices"]).astype(int).reshape(-1, 3)])
     glass = np.concatenate(glass)
     pts = spread(np.concatenate([*body, glass]))
-    mid = pts[np.abs(pts[:, 0]) < 0.12]
+    # An aerial is thin and stands alone: only what is there on both sides of the middle counts as roof.
+    mid = pts[(np.abs(pts[:, 0]) < 0.12) & (np.abs(pts[:, 0]) > AERIAL)]
     z0, z1 = np.percentile(pts[:, 2], [0.02, 99.98])
     zs = np.arange(z0, z1 + STEP, STEP)
     top = [float(mid[np.abs(mid[:, 2] - z) < 0.045, 1].max(initial=0)) for z in zs]
     # Panes on the middle line: the one in front and the one behind.
+    # What sits lower than half the car is the cover of a lamp, no window.
+    glass = glass[glass[:, :, 1].min(1) > max(top) * 0.5]
     n = np.cross(glass[:, 1] - glass[:, 0], glass[:, 2] - glass[:, 0])
     n /= np.linalg.norm(n, axis=1)[:, None] + 1e-12
     c = glass.mean(1)

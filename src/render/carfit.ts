@@ -1,5 +1,6 @@
 // Corrections to the shapes of the car files, made once when a car is loaded: arches that the wheels don't cut, round bodies instead of flat facets.
 import * as THREE from 'three';
+import { packed } from './carshapes.ts';
 
 /** Furthest that a front wheel is drawn turned, radians; how far a wheel comes up into its arch; free room round the tyre, metres. */
 export const ARCH = { steer: 0.5, up: 0.055, free: 0.012 };
@@ -35,6 +36,45 @@ export function clearWheels(shapes: Iterable<THREE.BufferGeometry>, wheels: read
     }
   }
   return moved;
+}
+
+/** Half circle and a bit, over which a wheel well is lined, from the front of the wheel over its top to the back; metres between the pressed-up tyre and the lining; how far the lining stays inside the body. */
+const WELL = { from: -0.45, to: Math.PI + 0.45, air: 0.03, inside: 0.012 };
+/** Black plastic wells over the wheels, so that nobody looks through the car past a tyre. They end inside the skin of the body, wherever that is. `shapes`, `wheels`, `r` and `half` as above. */
+export function wells(shapes: Iterable<THREE.BufferGeometry>, wheels: readonly (readonly number[])[], r: number, half: number, steps: number): THREE.BufferGeometry {
+  const R = r + ARCH.free + ARCH.up + WELL.air, pos: number[] = [], nrm: number[] = [], angle = (i: number) => WELL.from + ((WELL.to - WELL.from) * i) / steps;
+  // How far out the skin reaches at each step of the arch.
+  const skin = wheels.map(() => new Float32Array(steps + 1).fill(-1)), ys = Array.from({ length: steps + 1 }, (_, i) => Math.sin(angle(i)) * R), zs = Array.from({ length: steps + 1 }, (_, i) => Math.cos(angle(i)) * R);
+  for (const g of shapes) {
+    const a = g.getAttribute('position').array, idx = g.index!.array;
+    for (let t = 0; t < idx.length; t += 3) {
+      const i = idx[t] * 3, j = idx[t + 1] * 3, k = idx[t + 2] * 3;
+      for (let w = 0; w < wheels.length; w++) {
+        const [wx, wy, wz] = wheels[w], out = Math.sign(wx), z0 = a[i + 2] - wz, z1 = a[j + 2] - wz, z2 = a[k + 2] - wz; if (a[i] * out < 0 || Math.min(z0, z1, z2) > R || Math.max(z0, z1, z2) < -R) continue;
+        const y0 = a[i + 1] - wy, y1 = a[j + 1] - wy, y2 = a[k + 1] - wy, d = (y1 - y2) * (z0 - z2) + (z2 - z1) * (y0 - y2); if (Math.min(y0, y1, y2) > R || Math.abs(d) < 1e-9) continue;
+        for (let n = 0; n <= steps; n++) {
+          const u = ((y1 - y2) * (zs[n] - z2) + (z2 - z1) * (ys[n] - y2)) / d, v = ((y2 - y0) * (zs[n] - z2) + (z0 - z2) * (ys[n] - y2)) / d; if (u < 0 || v < 0 || u + v > 1) continue;
+          const x = (u * a[i] + v * a[j] + (1 - u - v) * a[k]) * out; if (x > skin[w][n]) skin[w][n] = x;
+        }
+      }
+    }
+  }
+  wheels.forEach(([wx, wy, wz], w) => {
+    const out = Math.sign(wx), x = Math.abs(wx), deep = x - half - (w < 2 ? r * Math.sin(ARCH.steer) + 0.02 : 0.05), edge = (i: number) => Math.max(deep, Math.min(skin[w][i] - WELL.inside, x + half));
+    const put = (px: number, i: number, k: number, nx: number, ny: number, nz: number) => { pos.push(px * out, wy + ys[i] * k, wz + zs[i] * k); nrm.push(nx * out, ny, nz); };
+    // Old racing cars have wheels in the open, and below the bumpers there is nothing either: no skin over the tyre, no well.
+    for (let i = 0; i < steps; i++) {
+      if (Math.min(skin[w][i], skin[w][i + 1]) < x) continue;
+      const j = i + 1, quad = (n: number, far: boolean) => put(far ? edge(n) : deep, n, 1, 0, -ys[n] / R, -zs[n] / R), side: [number, boolean][] = [[i, false], [j, false], [j, true], [i, false], [j, true], [i, true]];
+      for (const [n, far] of out > 0 ? side : side.reverse()) quad(n, far);
+      const wall: [number, number][] = [[i, 0], [j, 1], [i, 1]]; for (const [n, k] of out > 0 ? wall : wall.reverse()) put(deep, n, k, 1, 0, 0);
+    }
+  });
+  // The other side as well: some cabins are open at the feet, and there one would see the tyre.
+  for (let i = 0, n = pos.length; i < n; i += 9) for (const k of [0, 6, 3]) { pos.push(pos[i + k], pos[i + k + 1], pos[i + k + 2]); nrm.push(-nrm[i + k], -nrm[i + k + 1], -nrm[i + k + 2]); }
+  const g = new THREE.BufferGeometry(), n = pos.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(0.016), 3)); g.setAttribute('surf', packed(Array.from({ length: n * 2 }, (_, i) => (i % 2 ? 0 : 0.92)))); g.setIndex(Array.from({ length: n }, (_, i) => i));
+  return g;
 }
 
 /** Points at one place share one direction of the surface where the faces meet at a blunt angle: a body made of few faces looks round. */

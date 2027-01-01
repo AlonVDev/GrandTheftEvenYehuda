@@ -25,7 +25,7 @@ const drive = (BENDS) => {
   put(0); for (let i = 0; i < 90; i++) step({}); const stood = place(); for (let i = 0; i < 60; i++) step({}); out.creep = Math.hypot(...place().map((v, i) => v - stood[i]));
   let n = 0; while (now().v < 27.8 && n < 1800) { step({ moveY: 1 }); n++; } out.to100 = n * DT;
   put(27.8); const z = B.translation().z; out.dive = 0; for (n = 0; now().v > 0.3 && n < 600; n++) { step({ moveY: -1 }); out.dive = most(out.dive, now().pitch); } out.brake = B.translation().z - z;
-  c.world.road = 0.62; put(27.8); const y = B.translation().z; for (n = 0; now().v > 0.3 && n < 900; n++) step({ moveY: -1 }); out.wet = B.translation().z - y; c.world.road = 1;
+  c.world.road = 0.68; put(27.8); const y = B.translation().z; for (n = 0; now().v > 0.3 && n < 900; n++) step({ moveY: -1 }); out.wet = B.translation().z - y; c.world.road = 1;
   put(20); for (let i = 0; i < 60; i++) step({}); out.coast = now().v;
   put(0); for (let i = 0; i < 180; i++) step({ moveY: -1 }); out.reverse = -now().v;
   const unroll = () => { let last = 0, all = 0; return () => { const h = now().h; all += ((h - last + 540) % 360) - 180; last = h; return all; }; };

@@ -11,13 +11,14 @@ import type { World } from '../world/query.ts';
 import { Car, type CarLook } from './car.ts';
 import { BOOK, type BookKind } from './carbook.ts';
 import { type CarKind, SPECS, deal, noise, pickCar } from './carspecs.ts';
+import { type Near, nextKinds } from './carqueue.ts';
 import { GARAGE } from './config.ts';
 
 /** x, y (data frame) and heading of a place to park; with a kind, that one always stands there. */
 /** East, north, heading; and where it is known, what kind of car stands there and in which colour. */
 export type Spot = [number, number, number, CarKind?, string?];
 interface Parked { kind: CarKind; color: number; at: THREE.Vector3; turn: THREE.Quaternion; id: number; body: Rapier.RigidBody | null; bb: number[] }
-interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; live: number; /** Cars within `reach` metres get the finest light model, the `most` nearest of them. */ fine: { files: string[]; reach: number; most: number } }
+interface Kit { fleet: Fleet; load: (kind: CarKind) => Promise<GLTF>; /** What shows behind open doors. */ inner: (kind: CarKind) => Promise<GLTF>; envMap: THREE.Texture; detail: 'full' | 'far'; /** Windows in a slot, see CarModel. */ slots: boolean; live: number; /** Cars within `reach` metres get the finest light model, the `most` nearest of them. */ fine: { files: string[]; reach: number; most: number } }
 
 /** The kind whose file a car is drawn from. */
 const baseOf = (kind: CarKind) => (BOOK.get(kind as BookKind)?.base ?? kind) as CarKind;
@@ -44,6 +45,7 @@ export class Garage {
   private kit: Kit | null = null;
   private readonly under = new Under(GARAGE.shades);
   private tick = 0;
+  private readonly near: Near[] = [];
   private cursor = 0;
   private readonly rings = new Uint16Array(40);
   /** Told about every car that becomes a real one. */
@@ -96,8 +98,10 @@ export class Garage {
     // A wreck stays a wreck for as long as there are not too many of them.
     let wrecks = 0; for (const c of this.live) if (c.wrecked) wrecks++;
     for (const c of [...this.live]) if (!c.driven && !c.pilot && !c.wait && c !== this.current && c.position.distanceTo(at) > (c.wrecked && wrecks < 5 ? GARAGE.seen : GARAGE.back)) this.retire(c);
-    for (const p of [...this.parked]) if (p.at.distanceTo(at) < GARAGE.real) { this.wake(p); break; }
-    this.choose(at);
+    let next: Parked | null = null, least: number = GARAGE.real;
+    for (const p of this.parked) { const d = p.at.distanceTo(at); if (d < least) { least = d; next = p; } }
+    if (next) this.wake(next);
+    this.choose(at); this.bring(at);
   }
 
   private grade(d: number, fine: number) { const top = this.kit!.fine.files.length - 1; return d < fine ? top : d < GARAGE.middle ? top - 1 : 0; }
@@ -124,25 +128,35 @@ export class Garage {
     let room = this.kit!.live + 1;
     const want = new Set<Car>(); for (const c of order) { if (!room) break; want.add(c); room--; }
     for (const c of this.live) if (c.dressed.full && !want.has(c) && c.position.distanceTo(at) > (want.size > this.kit!.live ? 0 : GARAGE.back)) this.hide(c);
-    for (const c of want) if (!c.dressed.full) { this.show(c); break; }
+    // One a turn, because dressing a car takes time; one whose model is still on its way keeps nobody waiting.
+    for (const c of want) if (!c.dressed.full && this.show(c)) break;
+  }
+
+  /** Ask for the models of the nearest cars, and on foot or at walking pace for those one comes to next. */
+  private bring(at: THREE.Vector3) {
+    const calm = !this.current.driven || Math.abs(this.current.speed) < GARAGE.calm, reach = calm ? GARAGE.early : GARAGE.detail, n = this.near; n.length = 0;
+    for (const c of this.live) if (!c.dressed.full) { const distance = c.driven || c.wait ? -1 : c.position.distanceTo(at); if (distance < reach) n.push({ kind: c.kind, distance }); }
+    for (const p of this.parked) { const distance = p.at.distanceTo(at); if (distance < reach) n.push({ kind: p.kind, distance }); }
+    for (const kind of nextKinds(n, (k) => this.models.has(k), this.loading, this.kit!.live + (calm ? 2 : 1), GARAGE.lines)) this.fetch(kind);
   }
 
   /** Somebody is about to get in: it needs its doors. */
   ready(car: Car) { car.wait = true; this.show(car); }
 
-  /** Draw a car in full, if its model is here and free. */
-  private show(c: Car) {
-    if (c.dressed.full || !this.kit) return;
+  /** Draw a car in full, if its model is here and free. Says whether it did. */
+  private show(c: Car): boolean {
+    if (c.dressed.full || !this.kit) return false;
     const model = this.models.get(c.kind)?.pop();
     if (!model) {
-      if (!this.models.has(c.kind)) { this.fetch(c.kind); return; }
+      if (!this.models.has(c.kind)) { if (c.driven || c.wait) this.fetch(c.kind); return false; }
       const other = this.live.find((o) => o !== c && o.kind === c.kind && o.dressed.full && !o.driven && !o.wait);
-      if (!other || !(c.driven || c.wait)) return;
-      this.hide(other); this.show(c); return;
+      if (!other || !(c.driven || c.wait)) return false;
+      this.hide(other); return this.show(c);
     }
     const light = c.dressed as Light;
     this.kit.fleet.drop(light.id); model.setPaint(c.color); c.dress(model); c.draw(1); this.scene.add(model.group);
     if (c.pilot) this.crew?.board(c);
+    return true;
   }
 
   private hide(c: Car) {
@@ -239,7 +253,7 @@ export class Garage {
   private fetch(kind: CarKind) {
     if (this.loading.has(kind)) return;
     const kit = this.kit!, made = BOOK.get(kind as BookKind);
-    this.loading.set(kind, kit.load(baseOf(kind)).then((g) => { const m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size, made); this.models.set(kind, [m]); this.fit(kind, m); this.forget(); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
+    this.loading.set(kind, kit.load(baseOf(kind)).then((g) => { const m = new CarModel(g, 0xffffff, kit.detail, kit.envMap, SPECS[kind].size, made, kit.slots); this.models.set(kind, [m]); this.fit(kind, m); this.forget(); }, (e) => console.warn(e)).finally(() => this.loading.delete(kind)));
   }
 
   /** Models of kinds that nobody has been near for the longest time go, when there are too many. */

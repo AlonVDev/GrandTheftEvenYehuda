@@ -11,6 +11,7 @@
     "smoke": "node tools/smoke.mjs",
     "shot": "node tools/shot.mjs",
     "people": "node tools/people.mjs",
+    "cars": "node tools/cars.mjs",
     "perf": "node tools/perf.mjs",
     "map": "python3 data/build/run.py && python3 tools/export/shoprooms.py && python3 tools/map_page.py town && node tools/schema.mjs"
   },
