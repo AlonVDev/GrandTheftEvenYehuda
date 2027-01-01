@@ -1,6 +1,7 @@
 // Puts built tiles on screen: one mesh per surface and tile, repeated objects through PropField, and
 // the landmark with its own model. The distant copy of the town is in far.ts.
 import * as THREE from 'three';
+import { onlyShade } from './uses.ts';
 import { MIRROR_LAYER } from './mirror.ts';
 import type { BuiltFar } from '../world/build/far.ts';
 import type { BuiltTile } from '../world/build/tile.ts';
@@ -254,8 +255,7 @@ function sheets(p: BuiltTile['shade']): THREE.Mesh {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1)); g.computeBoundingSphere();
   const mesh = new THREE.InstancedMesh(g, SHEET, 1);
-  mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.count = 0; mesh.castShadow = true; mesh.boundingSphere = g.boundingSphere;
-  mesh.onBeforeShadow = () => { mesh.count = 1; }; mesh.onAfterShadow = () => { mesh.count = 0; };
+  mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.boundingSphere = g.boundingSphere; onlyShade(mesh);
   return mesh;
 }
 const SHEET = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });

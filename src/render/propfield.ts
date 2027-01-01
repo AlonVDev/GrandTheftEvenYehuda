@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Batch } from './batch.ts';
 import { ITEM } from '../world/build/mesh.ts';
 import { MOVING } from './lit.ts';
+import { onlyShade, useOf } from './uses.ts';
 
 export interface Level { geometry: THREE.BufferGeometry; material: THREE.Material; /** Drawn up to this distance. */ to: number; shadow: boolean; /** Simpler shape that throws the shadow instead of this one. */ thrower?: THREE.BufferGeometry; /** Colour for this part when the placed object has none. */ tint?: THREE.Color }
 interface Model { name: string; /** Drawn together with other models, level k as shape `ids[k]`. */ batch: Batch | null; ids: number[]; levels: Level[][]; /** One shape per part that throws the shadow of every level: a draw per part and not per level. */ cast: Level[]; caster: THREE.InstancedMesh[]; meshes: THREE.InstancedMesh[][]; /** Meshes that are drawn into the shadow map only. */ throwers: THREE.InstancedMesh[][]; reach: number; size: number; lists: Map<string, Float32Array>; count: number[]; /** How many of them, the first in the list, are near enough for the shadow map. */ near: number[] }
@@ -123,7 +124,7 @@ export class PropField {
       for (const mesh of m.meshes[k]) this.write(mesh, n, l, i);
     }
     if (m.cast.length) this.casters(m, p);
-    m.throwers.forEach((list, k) => { for (const t of list) t.visible = m.near[k] > 0; });
+    m.throwers.forEach((list, k) => { for (const t of list) t.userData.none = !m.near[k]; });
     m.meshes.forEach((list, k) => {
       for (const mesh of list) {
         mesh.count = m.count[k]; mesh.visible = mesh.count > 0;
@@ -160,17 +161,17 @@ export class PropField {
       for (const old of m.caster) { this.scene.remove(old); old.dispose(); }
       m.caster = m.cast.map((c) => {
         const mesh = this.instances(m, c.geometry, c, Math.ceil(need * 1.5) + 8);
-        mesh.castShadow = true; mesh.count = 0; mesh.onBeforeShadow = () => { mesh.count = mesh.userData.near as number; }; mesh.onAfterShadow = () => { mesh.count = 0; };
+        onlyShade(mesh);
         return mesh;
       });
     }
     let n = 0;
     for (const l of m.lists.values()) for (let i = 0; i < l.length; i += ITEM) if (this.level(m, l, i, p) >= 0 && this.d < this.shade) { for (const mesh of m.caster) this.write(mesh, n, l, i); n++; }
-    for (const mesh of m.caster) { mesh.userData.near = n; mesh.visible = n > 0; if (n) sendUsed(mesh, n); }
+    for (const mesh of m.caster) { mesh.count = n; mesh.userData.none = !n; if (n) sendUsed(mesh, n); }
   }
 
   private instances(m: Model, geometry: THREE.BufferGeometry, p: Level, size: number): THREE.InstancedMesh {
-    const mesh = new THREE.InstancedMesh(geometry, p.material, size);
+    const mesh = new THREE.InstancedMesh(geometry, useOf(p.material, geometry.getAttribute('color')?.itemSize === 4 ? 'many, see-through' : 'many'), size);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
     const moving = MOVING.get(p.material); if (moving) mesh.customDepthMaterial = moving;
@@ -206,8 +207,8 @@ export class PropField {
       mesh.castShadow = p.shadow && !p.thrower;
       if (p.shadow && p.thrower) {
         const t = new THREE.InstancedMesh(p.thrower, p.material, 0);
-        t.instanceMatrix = mesh.instanceMatrix; t.name = m.name; t.frustumCulled = false; t.castShadow = true; t.customDepthMaterial = mesh.customDepthMaterial;
-        t.onBeforeShadow = () => { t.count = m.near[k]; }; t.onAfterShadow = () => { t.count = 0; };
+        t.instanceMatrix = mesh.instanceMatrix; t.instanceColor = mesh.instanceColor; t.name = m.name; t.frustumCulled = false; onlyShade(t); t.customDepthMaterial = mesh.customDepthMaterial;
+        t.onBeforeShadow = () => { t.count = m.near[k]; };
         m.throwers[k].push(t); this.scene.add(t);
       } else if (p.shadow) { mesh.onBeforeShadow = () => { mesh.count = m.near[k]; }; mesh.onAfterShadow = () => { mesh.count = m.count[k]; }; }
       return mesh;

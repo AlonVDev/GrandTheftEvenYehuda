@@ -16,8 +16,8 @@ export class Dents {
     const pole = width < 0.6, wide = pole ? 0.16 + width * 0.5 + depth * 0.7 : width * 0.56 + 0.12 + depth, high = (pole ? 0.62 : 0.4) + depth, deep = 0.45 + depth * 2, lean = Math.sin(seed * 7) * 0.35, slant = Math.sin(seed * 3) * 0.25;
     this.count++;
     for (const g of shapes) {
-      const pos = g.getAttribute('position') as THREE.BufferAttribute, p = pos.array as Float32Array, paint = g.getAttribute('color') as THREE.BufferAttribute | undefined, moved = new Set<number>(), known = this.whole.get(g), was = known?.pos ?? p.slice();
-      const worn = paint?.array instanceof Float32Array ? paint.array : null, clean = known ? known.color : worn?.slice() ?? null; let scraped = false;
+      const pos = g.getAttribute('position') as THREE.BufferAttribute, p = pos.array as Float32Array, paint = g.getAttribute('color') as THREE.BufferAttribute | undefined, moved = new Int32Array(p.length / 3), known = this.whole.get(g), was = known?.pos ?? p.slice();
+      const worn = paint?.array instanceof Float32Array ? paint.array : null, clean = known ? known.color : worn?.slice() ?? null; let scraped = false, many = 0;
       for (let i = 0; i < p.length; i += 3) {
         const x = was[i] - at.x, y = was[i + 1] - at.y, z = was[i + 2] - at.z, into = x * dir.x + z * dir.z, along = x * dir.z - z * dir.x + y * slant;
         const r = (along / wide) ** 2 + (y / high) ** 2 + (into / deep) ** 2;
@@ -28,28 +28,28 @@ export class Dents {
         const dx = p[i] - was[i] + dir.x * push, dy = p[i + 1] - was[i + 1] - push * 0.12 + fold * push * 0.12, dz = p[i + 2] - was[i + 2] + dir.z * push, l = Math.max(1, Math.hypot(dx, dy, dz) / DEEPEST);
         if (!this.whole.has(g)) this.whole.set(g, { pos: was, normal: g.getAttribute('normal') as THREE.BufferAttribute, color: clean });
         p[i] = was[i] + dx / l; p[i + 1] = was[i + 1] + dy / l; p[i + 2] = was[i + 2] + dz / l;
-        moved.add(i / 3);
+        moved[i / 3] = ++many;
         // Paint is scraped where it touched.
         if (worn && r < 0.45 && depth > 0.03) { const k = 1 - (0.45 - r) * Math.min(1.3, depth * 7) * (0.7 + 0.5 * fold), n = (i / 3) * paint!.itemSize; for (let c = 0; c < 3; c++) worn[n + c] = Math.max(0.16, worn[n + c] * Math.min(1, k)); scraped = true; }
       }
-      if (!moved.size) continue;
+      if (!many) continue;
       pos.needsUpdate = true; if (scraped) paint!.needsUpdate = true;
-      this.shade(g, p, moved);
+      this.shade(g, p, moved, many);
     }
   }
 
-  /** New directions of the surface for the moved points. */
-  private shade(g: THREE.BufferGeometry, p: Float32Array, moved: Set<number>) {
-    const idx = g.index!.array, sum = new Map<number, [number, number, number]>(), old = g.getAttribute('normal'), n = old.clone();
-    for (const i of moved) sum.set(i, [0, 0, 0]);
+  /** New directions of the surface for the moved points: `moved` has the number of each, from one, or nought. */
+  private shade(g: THREE.BufferGeometry, p: Float32Array, moved: Int32Array, many: number) {
+    const idx = g.index!.array, sum = new Float64Array((many + 1) * 3), old = g.getAttribute('normal'), n = old.clone(), add = (k: number, x: number, y: number, z: number) => { sum[k * 3] += x; sum[k * 3 + 1] += y; sum[k * 3 + 2] += z; };
     for (let t = 0; t < idx.length; t += 3) {
-      const a = idx[t], b = idx[t + 1], c = idx[t + 2];
-      if (!moved.has(a) && !moved.has(b) && !moved.has(c)) continue;
+      const a = idx[t], b = idx[t + 1], c = idx[t + 2], ka = moved[a], kb = moved[b], kc = moved[c];
+      if (!(ka | kb | kc)) continue;
       const ux = p[b * 3] - p[a * 3], uy = p[b * 3 + 1] - p[a * 3 + 1], uz = p[b * 3 + 2] - p[a * 3 + 2], vx = p[c * 3] - p[a * 3], vy = p[c * 3 + 1] - p[a * 3 + 1], vz = p[c * 3 + 2] - p[a * 3 + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      for (const i of [a, b, c]) { const s = sum.get(i); if (s) { s[0] += nx; s[1] += ny; s[2] += nz; } }
+      // Number nought takes what belongs to nobody.
+      add(ka, nx, ny, nz); add(kb, nx, ny, nz); add(kc, nx, ny, nz);
     }
-    for (const [i, s] of sum) { const l = Math.hypot(...s); if (l > 1e-12) n.setXYZ(i, s[0] / l, s[1] / l, s[2] / l); }
+    for (let i = 0; i < moved.length; i++) { const k = moved[i] * 3; if (!k) continue; const l = Math.hypot(sum[k], sum[k + 1], sum[k + 2]); if (l > 1e-12) n.setXYZ(i, sum[k] / l, sum[k + 1] / l, sum[k + 2] / l); }
     g.setAttribute('normal', n);
   }
 

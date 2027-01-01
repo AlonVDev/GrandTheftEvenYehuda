@@ -12,28 +12,23 @@ const take = (a: number[], i: number, n: number, out: number[]) => { for (let k 
 
 /** Cuts every edge longer than `most` metres in half until none is left. `where` picks the edges by their middle. Neighbours cut the same edge in the same place, so no gaps open when it bends. */
 export function split(s: Soup, most: number, where: (x: number, y: number, z: number, long: number) => boolean = () => true, rounds = 12): Soup {
-  let from = s;
-  for (let round = 0; round < rounds; round++) {
-    const out = soup(s.tones); let cut = false;
-    const put = (list: number[], src: Soup) => { for (const i of list) { take(src.pos, i, 3, out.pos); take(src.nrm, i, 3, out.nrm); take(src.col, i, s.tones, out.col); if (src.uv.length) take(src.uv, i, 2, out.uv); } };
-    for (let t = 0; t < from.pos.length / 9; t++) {
-      const v = [t * 3, t * 3 + 1, t * 3 + 2], p = from.pos; let worst = -1, long = most;
-      for (let e = 0; e < 3; e++) {
-        const a = v[e] * 3, b = v[(e + 1) % 3] * 3, l = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
+  // All points, old and new; a triangle that is cut puts its halves in its place.
+  const from: Soup = { pos: s.pos.slice(), nrm: s.nrm.slice(), col: s.col.slice(), uv: s.uv.slice(), tones: s.tones }, p = from.pos, out = soup(s.tones), left: number[] = [];
+  for (let t = 0; t < s.pos.length / 9; t++) {
+    left.push(t * 3, t * 3 + 1, t * 3 + 2, 0);
+    while (left.length) {
+      const round = left.pop()!, v2 = left.pop()!, v1 = left.pop()!, v0 = left.pop()!; let worst = -1, long = most;
+      if (round < rounds) for (let e = 0; e < 3; e++) {
+        const a = (e === 0 ? v0 : e === 1 ? v1 : v2) * 3, b = (e === 0 ? v1 : e === 1 ? v2 : v0) * 3, l = Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]);
         if (l > long + 1e-6 && where((p[a] + p[b]) / 2, (p[a + 1] + p[b + 1]) / 2, (p[a + 2] + p[b + 2]) / 2, l)) { long = l; worst = e; }
       }
-      if (worst < 0) { put(v, from); continue; }
-      cut = true;
-      const a = v[worst], b = v[(worst + 1) % 3], c = v[(worst + 2) % 3], n = from.pos.length / 3;
-      const wide: Soup = { pos: [], nrm: [], col: [], uv: [], tones: s.tones };
-      mix(from.pos, a, b, 3, wide.pos); mix(from.nrm, a, b, 3, wide.nrm); mix(from.col, a, b, s.tones, wide.col); if (from.uv.length) mix(from.uv, a, b, 2, wide.uv);
-      const one = (i: number) => (i === n ? put([0], wide) : put([i], from));
-      for (const i of [a, n, c, n, b, c]) one(i);
+      if (worst < 0) { for (const i of [v0, v1, v2]) { take(p, i, 3, out.pos); take(from.nrm, i, 3, out.nrm); take(from.col, i, s.tones, out.col); if (from.uv.length) take(from.uv, i, 2, out.uv); } continue; }
+      const a = worst === 0 ? v0 : worst === 1 ? v1 : v2, b = worst === 0 ? v1 : worst === 1 ? v2 : v0, c = worst === 0 ? v2 : worst === 1 ? v0 : v1, n = p.length / 3;
+      mix(p, a, b, 3, p); mix(from.nrm, a, b, 3, from.nrm); mix(from.col, a, b, s.tones, from.col); if (from.uv.length) mix(from.uv, a, b, 2, from.uv);
+      left.push(n, b, c, round + 1, a, n, c, round + 1);
     }
-    from = out;
-    if (!cut) break;
   }
-  return from;
+  return out;
 }
 
 const A: V = [0, 0, 0], B: V = [0, 0, 0];

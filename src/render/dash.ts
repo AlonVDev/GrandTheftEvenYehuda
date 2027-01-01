@@ -6,7 +6,7 @@ export interface Gauges { kmh: number; steer: number; hand: boolean; health: num
 
 const W = 1024, H = 320, DIAL = 256, FROM = Math.PI * 0.75, SWEEP = Math.PI * 1.5;
 /** Pictures a second, metres of town across half the screen. */
-const RATE = { desktop: 20, phone: 8 }, AROUND = 130;
+const RATE = { desktop: 15, phone: 8, /** Seen from behind the car. */ far: 2 }, AROUND = 130;
 /** Share of the top speed at which each gear ends. */
 const GEARS = [0.17, 0.3, 0.45, 0.62, 0.82, 1.01];
 
@@ -29,11 +29,12 @@ export class Dash {
   /** Lines in the frame of the map: x east, y north. */
   roads(lines: { pts: [number, number][] }[]) { this.streets = lines.map((l) => new Float32Array(l.pts.flatMap(([x, y]) => [x, -y]))); }
 
-  update(dt: number, g: Gauges) {
+  update(dt: number, g: Gauges, close = true) {
     const gear = Math.max(0, GEARS.findIndex((k) => g.kmh / g.top < k)), low = gear ? GEARS[gear - 1] * 0.72 : 0, rev = 0.12 + 0.72 * Math.min(1, Math.max(0, (g.kmh / g.top - low) / (GEARS[gear] - low)));
     this.needle += (g.kmh - this.needle) * Math.min(1, dt * 10); this.revs += (rev - this.revs) * Math.min(1, dt * 7); this.blink += dt;
-    if ((this.wait -= dt) > 0) return;
-    this.wait = 1 / (this.phone ? RATE.phone : RATE.desktop);
+    const every = 1 / (!close ? RATE.far : this.phone ? RATE.phone : RATE.desktop);
+    if ((this.wait = Math.min(this.wait, every) - dt) > 0) return;
+    this.wait = every;
     this.instruments(g, gear); this.screen(g); this.picture.needsUpdate = true;
   }
 

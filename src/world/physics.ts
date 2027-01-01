@@ -14,6 +14,8 @@ export class Physics {
   constructor(readonly R: RapierModule) {
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
     this.world.timestep = STEP;
+    // After every step the library looks through all bodies and shapes for pieces torn off soft bodies. The game has none, and it took a tenth of the frame.
+    this.world.mapNewSoftBodies = () => {};
   }
 
   static async create(): Promise<Physics> { return new Physics(await import('@dimforge/rapier3d')); }
