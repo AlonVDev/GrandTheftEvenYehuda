@@ -129,3 +129,4 @@ Run once each; the results are in git. Only needed again to change a model.
 - `person.py`: the player, with `walk M07 F02 ...` the people in the streets, and with `computer ...` those who only walk on computers. `face.py` finds lids, jaw and lips for it.
   Look at them with `npm run people` (tools/people.mjs and tools/studio: the game's light and materials in a small room), always with `walk` and `run` too; cars with `car=r_corolla,leon front:0:10`.
 - `textures.py`: the surface pictures.
+- `node tools/icon.mjs`: draws the app's icons into public/app/. `npm run smoke -- app`: real touches on a phone, and the app started without a network.

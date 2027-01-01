@@ -62,7 +62,7 @@ const DESKTOP: Quality = {
 };
 /** Recent phones and tablets: the desktop's files and effects with shorter reaches. */
 const STRONG: Quality = {
-  tier: 'strong', phone: false, joined: true, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048, reach: 320 }, town: { reach: 190, block: 11, land: 16, windows: 640, walls: 450 }, map: { world: 320, every: 2 },
+  tier: 'strong', phone: false, joined: true, suffix: '', maxPixelRatio: 2, minPixelRatio: 1.25, shadow: { size: 2048, radius: 36, far: 2048, reach: 320 }, town: { reach: 190, block: 11, land: 16, windows: 560, walls: 400 }, map: { world: 320, every: 2 },
   kits: 100, props: 150, plants: { coat: 28, dense: 7, models: 80 }, furniture: 160, cars: 1, fine: { files: ['fleet_s', 'fleet', 'fleet_h'], reach: 100, most: 14 }, mirror: 0, behind: { size: 224, reach: 90 }, night: { wide: 130, points: 192, seen: 300 }, clouds: { size: 1536, steps: 48, near: 30, lights: 5 }, leaves: 100, flocks: 2, rays: 14, crowd: 6, traffic: 5, treeNear: 9, treeMid: 28, treeFar: 80, treePicture: 384, anisotropy: 8, shading: 8, grass: { reach: 18, tufts: 30, dense: { reach: 6, tufts: 100 } },
 };
 const PHONE: Quality = {

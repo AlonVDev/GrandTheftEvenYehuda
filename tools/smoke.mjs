@@ -1,4 +1,5 @@
 // npm run smoke: builds the game as it is published and plays it on a desktop, a strong phone and a plain phone: start, walk, drive, language, trees. Also opens the /map page and measures how the car handles. One part: npm run smoke -- phone (or desktop, strong, map, handling)
+import { app } from './lib/app.mjs';
 import { handling } from './lib/handling.mjs';
 import { browser, open, serve } from './lib/page.mjs';
 
@@ -466,8 +467,16 @@ async function feel(b, url) {
   } finally { await g.close(); }
 }
 
+/** The game in the hand: fingers on a phone, and the app that starts without a network. */
+async function hand(b, url) {
+  const r = await app(b, url), bad = wanted(r.checks);
+  console.log(`${bad.length ? 'FAIL' : 'PASS'} app: ${r.line}`);
+  for (const l of bad) console.log('  ' + l);
+  return !bad.length;
+}
+
 const server = await serve(true);
-const todo = process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling'], one = (b, s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : play(b, server.url, s));
+const todo = process.argv[2] ? [process.argv[2]] : ['desktop', 'strong', 'phone', 'map', 'handling', 'app'], one = (b, s) => (s === 'map' ? map(b, server.url) : s === 'handling' ? feel(b, server.url) : s === 'app' ? hand(b, server.url) : play(b, server.url, s));
 let ok = true;
 // Two browsers at a time: they draw without a graphics card, and more of them starve each other until one gives up.
 const run = async () => { const b = await browser(); try { for (let s = todo.shift(); s; s = todo.shift()) ok = (await one(b, s).catch((e) => { console.log(`FAIL ${s}: ${String(e).slice(0, 600)}`); return false; })) && ok; } finally { await b.close(); } };

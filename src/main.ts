@@ -53,6 +53,7 @@ import type { RoadGraph } from './world/roadgraph.ts';
 import type { WorldIndex } from './world/schema.gen.ts';
 import { TAB, takeTile, tileMiddle } from './map/link.ts';
 import { installTest } from './test.ts';
+import { App } from './ui/app.ts';
 import { Hud } from './ui/hud.ts';
 import type { Player } from './ui/minimap.ts';
 import { START_FAILED } from './ui/text.ts';
@@ -65,6 +66,7 @@ const ASKED = new URLSearchParams(location.search), TEST = ASKED.has('test');
 const BASE = import.meta.env.BASE_URL;
 
 async function start() {
+  performance.setResourceTimingBufferSize(4000);
   const hud = new Hud(), canvas = document.getElementById('view') as HTMLCanvasElement;
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: TEST, powerPreference: 'high-performance' }); } catch { hud.fail('no_webgl'); return; }
@@ -128,9 +130,18 @@ async function start() {
   const governor = new Governor(q, () => resize());
   const resize = () => { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(governor.ratio); renderer.setSize(w, h, false); post?.resize(); camera.aspect = w / h; camera.updateProjectionMatrix(); town.field.refresh(); };
   addEventListener('resize', resize); resize();
+  // The menu and the app: see src/ui/menu.ts and src/ui/app.ts.
+  const app = new App(hud.text), LOOK = { slow: 0.6, normal: 1, fast: 1.6 }, chosen = hud.settings, hush = () => outdoors.sounds.quiet(hud.menu.open || document.hidden || chosen.choice('sound') === 'off');
+  const fingers = () => { input.fingers = { arrows: chosen.choice('steer') === 'arrows', lefty: chosen.choice('hand') === 'right', look: LOOK[chosen.choice('look')], buzz: chosen.choice('buzz') === 'on' }; hud.hand(); };
+  const fill = () => { if (!TEST && input.device === 'touch') void app.fill(chosen.choice('screen') === 'full'); };
+  fingers(); app.watch(canvas);
+  hud.menu.onOpen = () => { input.rest(); document.exitPointerLock?.(); hush(); };
+  hud.menu.onClose = () => { left = 0; hush(); if (playing) { input.lock(); fill(); } };
+  // Whoever answers a call comes back to a game that waited.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && playing && input.device === 'touch' && !hud.map.open) hud.menu.show(true); hush(); });
   input.onDevice = (d) => hud.setDevice(d); hud.setDevice(input.device);
   canvas.addEventListener('click', () => { if (playing) input.lock(); });
-  hud.onPlay = () => { playing = true; if (!TEST) outdoors.sounds.start(); hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); arrive(); };
+  hud.onPlay = () => { playing = true; if (!TEST) outdoors.sounds.start(); hush(); fill(); hud.start(); input.lock(); void loadPlan(BASE).then((p) => hud.town(p, model), (e) => console.error(e)); arrive(); };
   const player: Player = { x: 0, y: 0, heading: 0, yaw: 0, driving: false, car: [0, 0] };
   const where = () => {
     const at = ride.driven ? ride.position : me.position;
@@ -151,6 +162,8 @@ async function start() {
   };
   window.name = TAB.game; addEventListener('hashchange', arrive);
   hud.settings.onChange = (s) => {
+    if (s === 'steer' || s === 'hand' || s === 'look' || s === 'buzz') fingers();
+    if (s === 'sound') hush(); if (s === 'screen' && playing) fill();
     if (s === 'graphics') { localStorage.removeItem('gtey-quality'); location.reload(); }
     if (s === 'season' || s === 'weather') outdoors.pick(hud.settings.choice('weather'), hud.settings.choice('season'), clock.hour);
     if (s === 'debug') { if (me.flying) fly(); hud.help(); } };
@@ -267,7 +280,7 @@ async function start() {
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;
-    if (test.paused) return;
+    if (test.paused || hud.menu.open) return;
     if (hud.map.open) {
       const a = input.read(ms / 1000, false);
       if (a.map) hud.map.close(); else { hud.map.steer(Math.min(ms / 1000, 0.1), a.moveX, a.moveY, Math.sign(a.lookX), -Math.sign(a.lookY)); if (a.jump) hud.map.accept(); }
@@ -277,6 +290,8 @@ async function start() {
     frame(Math.min(ms / 1000, 0.1));
   });
   hud.ready();
+  // Kept only once everything for the start is here, so that it is in nobody's way.
+  if (import.meta.env.PROD && (!TEST || ASKED.has('app'))) void app.keep(BASE, [...tiles.asked, new URL(`${BASE}world/plan.json`, location.href).href]).catch((e) => console.warn(e));
   const fleet = async () => {
     const level = async (name: string) => { const [index, data] = await Promise.all([fetch(`${BASE}cars/${name}.json`).then((r) => r.json() as Promise<FleetIndex>), assets.file(`cars/${name}.bin`)]); return { index, data }; };
     const levels = await Promise.all(q.fine.files.map(level));

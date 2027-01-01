@@ -1,7 +1,7 @@
 // Keyboard, mouse, touch and gamepad become one set of actions per frame.
 import { type Actions, NO_ACTIONS } from './actions.ts';
 import { padActions } from './gamepad.ts';
-import { Touch, type TouchParts } from './touch.ts';
+import { Touch, type TouchOptions, type TouchParts } from './touch.ts';
 
 export { type Actions, NO_ACTIONS } from './actions.ts';
 export type Device = 'keyboard' | 'touch' | 'gamepad';
@@ -27,13 +27,17 @@ export class Input {
     canvas.addEventListener('wheel', (e) => { this.mouse[2] += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   }
 
+  /** What was chosen in the menu. */
+  set fingers(o: TouchOptions) { this.touch.options = o; }
+  /** Lets go of everything, for a menu. */
+  rest() { this.touch.rest(); this.keys.clear(); this.pressed.clear(); }
   lock() { if (this.device === 'keyboard' && document.pointerLockElement !== this.canvas) void Promise.resolve(this.canvas.requestPointerLock()).catch(() => {}); }
 
   private from(d: Device) { if (d !== this.device) { this.device = d; this.onDevice(d); } }
 
   /** The object is reused every frame: read it, don't keep it. */
   read(dt: number, driving: boolean): Actions {
-    const k = this.keys, on = (a: string, b: string) => (k.has(a) || k.has(b) ? 1 : 0), t = this.touch.read(), a = this.out;
+    const k = this.keys, on = (a: string, b: string) => (k.has(a) || k.has(b) ? 1 : 0), t = this.touch.read(dt, driving), a = this.out;
     a.moveX = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + this.touch.move[0];
     a.moveY = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') + this.touch.move[1];
     a.lookX = this.mouse[0] * MOUSE + t.lookX * FINGER;

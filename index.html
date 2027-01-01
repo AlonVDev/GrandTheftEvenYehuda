@@ -6,20 +6,30 @@
   <meta name="theme-color" content="#12181d">
   <title>גרנד ת׳פט אבן יהודה</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e8a33d'/><path d='M6 24V14l10-7 10 7v10h-7v-6h-6v6z' fill='%2312181d'/></svg>">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="apple-touch-icon" href="/app/icon-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="אבן יהודה">
   <link rel="stylesheet" href="/src/ui/style.css">
+  <link rel="stylesheet" href="/src/ui/phone.css">
 </head>
 <body>
   <canvas id="view"></canvas>
   <div id="hud" hidden>
     <div id="touch" hidden>
-      <div id="stick" hidden><i id="knob"></i></div>
-      <button id="use" hidden></button>
-      <button id="part" hidden></button>
-      <button id="jump"></button>
-      <button id="sink" data-text="down" hidden></button>
-      <button id="fly" hidden></button>
-      <button id="seat" data-text="seat" hidden></button>
+      <div id="stick"><i id="knob"></i></div>
+      <button id="left" class="round arrow" data-label="left"></button>
+      <button id="right" class="round arrow" data-label="right"></button>
+      <button id="gas" class="pedal" data-label="gas"></button>
+      <button id="brake" class="pedal" data-label="brake"></button>
+      <button id="jump" class="round"></button>
+      <button id="sink" class="round" data-label="down" hidden></button>
+      <div id="deeds"><button id="part" class="deed" hidden></button><button id="use" class="deed" hidden></button></div>
+      <div id="corner"><button id="menu-open" class="round small" data-label="menu"></button><button id="seat" class="round small" data-label="seat"></button><button id="fly" class="round small" hidden></button></div>
     </div>
+    <p id="turn" data-text="turn"></p>
     <button id="mini" data-label="map"><canvas></canvas></button>
     <p id="help"></p>
     <p id="hint" hidden></p>
@@ -58,7 +68,7 @@
       <p data-text="subtitle"></p>
       <div id="loading"><p id="loading-text" data-text="loading"></p><div class="track"><i id="bar"></i></div></div>
       <button id="play" data-text="play" hidden disabled></button>
-      <div class="row"><button id="lang" class="quiet" data-text="language"></button><button id="credits-open" class="quiet" data-text="credits"></button></div>
+      <div class="row"><button id="install" class="quiet" data-text="install" hidden></button><button id="settings-open" class="quiet" data-text="settings"></button><button id="lang" class="quiet" data-text="language"></button><button id="credits-open" class="quiet" data-text="credits"></button></div>
       <small data-text="fiction"></small>
     </div>
     <section id="credits" hidden>
@@ -68,6 +78,20 @@
       <button id="credits-close" class="quiet" data-text="close"></button>
     </section>
   </main>
+  <section id="menu" class="sheet" hidden>
+    <div class="paper">
+      <h2 data-text="menu_title"></h2>
+      <div class="row"><button id="menu-close"></button><button id="menu-map" class="quiet" data-text="open_map"></button><button id="menu-install" class="quiet" data-text="install" hidden></button><button id="menu-lang" class="quiet" data-text="language"></button></div>
+      <div id="menu-rows"></div>
+    </div>
+  </section>
+  <section id="how-app" class="sheet" hidden>
+    <div class="paper">
+      <h2 data-text="how_app_title"></h2>
+      <ol><li data-text="how_app_1"></li><li data-text="how_app_2"></li><li data-text="how_app_3"></li></ol>
+      <button id="how-app-close" data-text="close"></button>
+    </div>
+  </section>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

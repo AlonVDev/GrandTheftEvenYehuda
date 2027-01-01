@@ -23,7 +23,6 @@ small { opacity: .75; }
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000a; }
 #help, #hint, #edge, #travel { position: absolute; left: 50%; translate: -50% 0; background: #0f151ab8; border-radius: 9px; padding: .45em .95em; text-align: center; width: max-content; max-width: 92vw; }
 #help { bottom: calc(1.1rem + env(safe-area-inset-bottom)); font-size: .9rem; }
-@media (orientation: portrait) { .touch #help { bottom: calc(10.8rem + env(safe-area-inset-bottom)); } }
 #say { position: absolute; left: 50%; top: calc(1.2rem + env(safe-area-inset-top)); translate: -50% 0; background: #fbf7eff0; color: var(--ink); text-shadow: none; border-radius: 14px; padding: .5em 1.1em; font-weight: 600; max-width: 62vw; text-align: center; }
 #shop { position: absolute; inset-inline-end: max(1.2rem, env(safe-area-inset-right)); top: 50%; translate: 0 -50%; width: min(19rem, 72vw); max-height: 86vh; overflow: auto; pointer-events: auto; background: #10171deb; border-radius: 14px; padding: 1rem; display: grid; gap: .6rem; z-index: 2; }
 #shop h2 { font-size: 1.2rem; line-height: 1.2; }
@@ -35,7 +34,6 @@ small { opacity: .75; }
 #edge { top: 16vh; }
 #travel { top: 42vh; font-weight: 700; }
 #speed { position: absolute; bottom: calc(1.2rem + env(safe-area-inset-bottom)); right: calc(1.4rem + env(safe-area-inset-right)); }
-.touch #speed { right: auto; left: calc(1.4rem + env(safe-area-inset-left)); bottom: auto; top: calc(.6rem + env(safe-area-inset-top)); }
 #speed-value { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
 #fps { position: absolute; top: calc(.6rem + env(safe-area-inset-top)); left: calc(.8rem + env(safe-area-inset-left)); font-size: .8rem; background: #0f151ab8; border-radius: 7px; padding: .25em .6em; font-variant-numeric: tabular-nums; }
 /* The maps keep White City's look: a white frame, and the player's own place at the same spot on every device. */
@@ -66,13 +64,4 @@ small { opacity: .75; }
 /* On an upright phone the row is as wide as the screen: it stands above the scale. */
 @media (max-width: 640px) { #map .go { bottom: calc(4.8rem + env(safe-area-inset-bottom)); } }
 #map small { position: absolute; right: calc(.8rem + env(safe-area-inset-right)); bottom: calc(.5rem + env(safe-area-inset-bottom)); color: #4b4741; background: #ffffffb3; border-radius: 4px; padding: 0 .4em; direction: ltr; }
-#touch { position: absolute; inset: 0; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
-#stick { position: absolute; left: 0; top: 0; width: 116px; height: 116px; border-radius: 50%; border: 2px solid #ffffff8c; background: #0f151a40; }
-#knob { position: absolute; left: 33px; top: 33px; width: 50px; height: 50px; border-radius: 50%; background: #ffffffbf; }
-#touch button { position: absolute; inset-inline-end: calc(1.1rem + env(safe-area-inset-right)); padding: 0 1em; height: 60px; min-width: 60px; border-radius: 30px; background: #0f151a99; color: #fff; border: 2px solid #ffffff73; font-size: .9rem; }
-#jump { bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
-#use, #sink { bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
-#touch #seat { bottom: calc(11rem + env(safe-area-inset-bottom)); }
-#touch #part { inset-inline-end: calc(9.8rem + env(safe-area-inset-right)); bottom: calc(6.2rem + env(safe-area-inset-bottom)); }
-#touch #fly { inset-inline-end: calc(7rem + env(safe-area-inset-right)); bottom: calc(1.4rem + env(safe-area-inset-bottom)); }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }

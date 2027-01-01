@@ -3,6 +3,8 @@ import type { Device } from '../input/input.ts';
 import type { TouchParts } from '../input/touch.ts';
 import type { Plan } from '../world/query.ts';
 import { BigMap } from './bigmap.ts';
+import { icon, type Icon } from './icons.ts';
+import { Menu } from './menu.ts';
 import { MiniMap, type Player } from './minimap.ts';
 import { PlanDrawing } from './plandraw.ts';
 import { Settings } from './settings.ts';
@@ -17,10 +19,14 @@ export type Part = Extract<TextKey, `part_${string}`> extends `part_${infer P}` 
 
 export class Hud {
   readonly text = new Text();
-  readonly touch: TouchParts = { root: el('touch'), stick: el('stick'), knob: el('knob'), jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat'), open: el('part') };
+  readonly touch: TouchParts = {
+    root: el('touch'), stick: el('stick'), knob: el('knob'),
+    buttons: { jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat'), open: el('part'), gas: el('gas'), brake: el('brake'), left: el('left'), right: el('right') },
+  };
   readonly settings = new Settings();
   /** The two maps; their pictures come once the town is standing. */
   readonly map = new BigMap(el('map'), el('map').querySelector('canvas')!, this.text, this.settings);
+  readonly menu = new Menu(this.text, this.settings);
   onPlay: () => void = () => {};
   onMap: () => void = () => {};
   private mini: MiniMap | null = null;
@@ -44,9 +50,15 @@ export class Hud {
     el('credits-close').onclick = () => (el('credits').hidden = true);
     el('play').onclick = () => this.onPlay();
     el('mini').onclick = () => { el('mini').blur(); this.onMap(); };
+    el('menu-map').onclick = () => { this.menu.close(); this.onMap(); };
+    for (const [id, sign] of [['menu-open', 'menu'], ['seat', 'view'], ['sink', 'down'], ['gas', 'gas'], ['brake', 'brake'], ['left', 'left'], ['right', 'right']] as const) el(id).innerHTML = icon(sign);
+    this.hand();
     this.text.onChange = () => this.refresh();
     el('fps').hidden = !this.counter;
   }
+
+  /** The stick's side and the way of steering, as chosen in the menu. */
+  hand() { const t = el('touch'); t.classList.toggle('lefty', this.settings.choice('hand') === 'right'); t.classList.toggle('arrows', this.settings.choice('steer') === 'arrows'); this.refresh(); }
 
   town(plan: Plan, model: TownModel) { const d = new PlanDrawing(plan); this.map.town(d, model); this.mini = new MiniMap(el('mini').querySelector('canvas')!, d, model, this.settings); }
   travelling(on: boolean) { el('travel').hidden = !on; }
@@ -78,14 +90,17 @@ export class Hud {
   private refresh() {
     const t = this.text, debug = this.settings.get('debug');
     el('help').textContent = t.get(`${this.flying ? 'fly' : debug ? 'debug' : this.driving ? 'drive' : 'help'}_${this.device}`);
-    el('jump').textContent = t.get(this.flying ? 'up' : this.driving ? 'handbrake' : 'jump');
-    el('fly').hidden = !debug; el('fly').textContent = t.get(this.flying ? 'land' : 'fly'); el('sink').hidden = !this.flying;
+    const sign = (id: string, name: Icon, words: TextKey | null, label = false) => { const b = el(id); b.innerHTML = icon(name); if (words) { b.ariaLabel = t.get(words); if (label) b.append(Object.assign(document.createElement('span'), { textContent: t.get(words) })); } };
+    const act = this.flying ? 'up' : this.driving ? 'handbrake' : 'jump'; sign('jump', act, act);
+    el('touch').dataset.mode = this.flying ? 'fly' : this.driving ? 'drive' : 'walk'; el('stick').hidden = this.driving && this.settings.choice('steer') === 'arrows';
+    el('fly').hidden = !debug; sign('fly', this.flying ? 'down' : 'fly', this.flying ? 'land' : 'fly'); el('sink').hidden = !this.flying;
     el('seat').hidden = this.flying;
-    el('use').textContent = t.get(this.driving ? 'leave' : 'enter');
+    sign('use', this.driving ? 'leave' : 'car', this.driving ? 'leave' : 'enter', !this.driving);
     el('use').hidden = !this.driving && !this.near;
     const key = this.device === 'gamepad' ? 'Y' : 'F';
     const part = this.part === 'buy' ? t.get('buy') : this.part && `${t.get(this.opened ? 'shut' : 'open')}: ${t.get(`part_${this.part}`)}`, open = part && !(this.driving && !this.opened);
-    el('part').hidden = !part; el('part').textContent = part ?? '';
+    el('part').hidden = !part;
+    if (part) { el('part').innerHTML = icon(this.part === 'buy' ? 'bag' : this.driving ? 'box' : 'door'); el('part').ariaLabel = part; if (!this.driving) el('part').append(Object.assign(document.createElement('span'), { textContent: part })); }
     el('hint').hidden = this.device === 'touch' || !(open || (this.near && !this.driving));
     el('hint').textContent = [this.near && !this.driving && `${key} · ${t.get('enter')}`, open && `${this.device === 'gamepad' ? 'X' : 'E'} · ${part}`].filter(Boolean).join('\n');
   }
