@@ -27,7 +27,7 @@ export class Carved {
   private readonly rims: THREE.Mesh[] = [];
 
   /** `boxes`: front opening and room. */
-  constructor(private readonly boxes: readonly [Box, Box]) {}
+  constructor(private readonly boxes: readonly Box[], /** Front and room of a shop: what looks out beside the opening is pressed flat instead of cut. */ private readonly press = true) {}
 
   /** Finds what stands in the way in this part of the town. It changes nothing yet. */
   look(root: THREE.Object3D) {
@@ -42,14 +42,14 @@ export class Carved {
     });
   }
 
-  private mesh(m: THREE.Mesh, boxes: readonly [Box, Box]) {
+  private mesh(m: THREE.Mesh, boxes: readonly Box[]) {
     const g = m.geometry, idx = g.index!, I = idx.array, pos = g.getAttribute('position'), n = pos.count, at = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { P.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); at[i * 3] = P.x; at[i * 3 + 1] = P.y; at[i * 3 + 2] = P.z; }
     const back = m.matrixWorld.clone().invert(), names = Object.keys(g.attributes), data: Record<string, number[]> = Object.fromEntries(names.map((k) => [k, []])), tris: number[] = []; let count = 0;
     for (let t = 0; t < I.length; t += 3) {
       const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3; if (a === b) continue;
       if (!boxes.some((q) => near(q, at[a], at[a + 1], at[a + 2], at[b], at[b + 1], at[b + 2], at[d], at[d + 1], at[d + 2]))) continue;
-      const tri = [a, b, d].map((k, i) => [at[k], at[k + 1], at[k + 2], +(i === 0), +(i === 1), +(i === 2)] as Corner), left = out(at, a, b, d, boxes[0]) ? kept(tri, boxes) : rest(tri, boxes); if (!left) continue;
+      const tri = [a, b, d].map((k, i) => [at[k], at[k + 1], at[k + 2], +(i === 0), +(i === 1), +(i === 2)] as Corner), left = this.press && out(at, a, b, d, boxes[0]) ? kept(tri, boxes as [Box, Box]) : rest(tri, boxes); if (!left) continue;
       this.holes.push({ idx, at: t, was: [I[t], I[t + 1], I[t + 2]] });
       for (const piece of left) {
         for (const q of piece) for (const k of names) { if (k === 'position') { P.set(q[0], q[1], q[2]).applyMatrix4(back); data[k].push(P.x, P.y, P.z); continue; } const s = g.getAttribute(k); for (let j = 0; j < s.itemSize; j++) data[k].push(s.getComponent(I[t], j) * q[3] + s.getComponent(I[t + 1], j) * q[4] + s.getComponent(I[t + 2], j) * q[5]); }
