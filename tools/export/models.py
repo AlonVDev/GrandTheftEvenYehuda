@@ -12,8 +12,7 @@ from plates import PLATES, rail, solar_panel  # noqa: E402
 
 RAW = sys.argv[1] if len(sys.argv) > 1 else "out/export"
 OUT = "public"
-LIMIT_MB = {"props/park.glb": 1.8, "props/street.glb": 1.2, "props/walls.glb": 0.9, "trees/near.glb": 3, "props/extra.glb": 2.6}
-KINDS = ["ficus", "olive", "jacaranda", "citrus", "eucalyptus", "pine"]
+LIMIT_MB = {"props/park.glb": 1.8, "props/street.glb": 1.2, "props/walls.glb": 0.9, "props/extra.glb": 2.6}
 STREET = ["lamp_green", "lamp_modern", "bus_stop", "bench_green", "bench_wood", "hoop_rail", "manhole", "manhole_sq", "drain_grate",
           "sign_pole", "lamp_median", "guard_rail", "traffic_light", "elec_cabinet", "hydrant", "park_bin", "recycling_point",
           "palm_trunk", "palm_crown", "ey_cypress", "ey_cypress2", "trash_bag"]
@@ -46,12 +45,6 @@ def levels(g, name, L, mat, phone=False):
             continue
         last = triangles(q)
         g.mesh(f"{name}~{k}", [(q, mat)])
-
-
-def in_atlas(g, k):
-    """Leaf cards point at their kind's cell of the shared leaf picture (three across, two down)."""
-    u = [((k % 3 + v) / 3 if i % 2 == 0 else (k // 3 + 1 - v) / 2) for i, v in enumerate(g["u"])]
-    return {**g, "u": u}
 
 
 def details(raw, g, phone):
@@ -116,14 +109,6 @@ def main():
             levels(g, n, park[n], "paint", phone)
         levels(g, "solar_panel", [solar_panel(), solar_panel(), solar_panel(False)], "paint", phone)
         ok &= save(g, f"props/park{end}.glb")
-    T = json.load(open(f"{RAW}/trees_raw.json"))
-    # one file per distance: desktops load all three, phones only the farthest
-    for lv, name in enumerate(("near", "mid", "far")):
-        g = Glb()
-        for v, kind in enumerate(KINDS):
-            t = T[v * 3 + lv]
-            g.mesh(kind, [(t["wood"], "bark"), (in_atlas(t["leaves"], v), "leaf")])
-        ok &= save(g, f"trees/{name}.glb")
     sys.exit(0 if ok else 1)
 
 

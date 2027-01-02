@@ -43,6 +43,10 @@ const CHANGES: Record<string, (day: number) => Crown> = {
   plum: (d) => ({ leaves: over(d, [[10, 0], [50, 0.1], [78, 1], [318, 1], [345, 0.25], [360, 0]]), turned: over(d, [[20, 0], [290, 0], [325, 0.8], [350, 1]]), blossom: over(d, [[28, 0], [45, 1], [58, 0.9], [76, 0]]) }),
   // Jacaranda: turns yellow late in winter, stands thin in April and goes purple in May and June.
   jacaranda: (d) => ({ leaves: over(d, [[45, 1], [85, 0.3], [115, 0.25], [150, 0.85], [170, 1]]), turned: over(d, [[20, 0], [70, 0.8], [100, 0.9], [125, 0]]), blossom: over(d, [[118, 0], [138, 1], [160, 0.85], [182, 0]]) }),
+  // Royal poinciana: thin in early spring, red all over from May to July.
+  poinciana: (d) => ({ leaves: over(d, [[60, 1], [95, 0.35], [125, 0.4], [155, 0.95], [170, 1]]), turned: over(d, [[30, 0], [85, 0.7], [110, 0.6], [130, 0]]), blossom: over(d, [[130, 0], [150, 1], [185, 0.8], [215, 0]]) }),
+  mulberry: (d) => ({ leaves: over(d, [[60, 0], [88, 1], [322, 1], [346, 0.45], [362, 0]]), turned: over(d, [[60, 0], [300, 0], [335, 0.95], [355, 1]]), blossom: 0 }),
+  pomegranate: (d) => ({ leaves: over(d, [[55, 0.05], [85, 1], [320, 1], [350, 0.35], [364, 0.05]]), turned: over(d, [[60, 0], [295, 0], [328, 1], [355, 1]]), blossom: 0 }),
   autumn: (d) => ({ leaves: over(d, [[5, 0.12], [20, 0], [62, 0], [90, 1], [325, 1], [350, 0.55]]), turned: over(d, [[60, 0], [290, 0], [330, 0.9], [355, 1]]), blossom: 0 }),
   bare: (d) => ({ leaves: over(d, [[55, 0], [84, 1], [315, 1], [338, 0.5], [355, 0]]), turned: over(d, [[60, 0], [285, 0], [320, 0.9], [350, 1]]), blossom: 0 }),
 };

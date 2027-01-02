@@ -13,6 +13,7 @@ import numpy as np
 import islands
 import plan
 import pools
+import treekinds
 from built import FLOOR, Built, cover_with
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
 from hadassim import Campus
@@ -113,6 +114,9 @@ class Town:
         self.house_parts, patios = parts, Cells(union(parts.slabs).buffer(0.25))
         self.places.update(parts.places)
         self.trees = self.with_room([*basins, *parts.slabs, *(s.buffer(0.3) for s in self.built.sails), *(w.buffer(0.4) for w in self.built.noises)], lay["poles"])
+        self.tree_kinds = [*d["wc"]["treeKinds"], *treekinds.MORE]
+        known = [*self.campus.trees, *read("data/fixes/trees.json")["add"], *read("data/facts/meyasdim.json")["trees"]]
+        print("  kinds of trees given by size and shape:", dict(treekinds.finer(self.trees, self.tree_kinds, known)))
         self.built.rest(parts.boxes)
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
@@ -263,7 +267,7 @@ def main():
     os.makedirs(out_dir)
     with get_context("fork").Pool() as pool:
         sizes = pool.map(one, todo, chunksize=4)
-    write("public/world/index.json", {"size": size, "x0": a["x0"], "y0": a["y0"], "x1": a["x1"], "y1": a["y1"], "tiles": todo, "treeKinds": step_in("1_import")["wc"]["treeKinds"],
+    write("public/world/index.json", {"size": size, "x0": a["x0"], "y0": a["y0"], "x1": a["x1"], "y1": a["y1"], "tiles": todo, "treeKinds": TOWN.tree_kinds,
                                       "spawn": [819, 268.2, -1.93], "landmarks": [{"name": "karaso", "at": karaso["origin"], "ring": karaso["ring"], "pit": karaso["pit"], "pitFloor": karaso["pitFloor"], "street": karaso["street"]}]})
     write("data/report/moves.json", {"note": "Houses that were not moved to GEY's position. Look at these by eye; put decisions in data/fixes/buildings.json.", "houses": step_in("2_layout")["report"]})
     distant = far.make(TOWN, b64)

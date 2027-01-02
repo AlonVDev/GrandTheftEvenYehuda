@@ -171,4 +171,8 @@ One line each. Replace a line when it changes; git keeps the history.
 - The device keeps a file only when its mark matches files.json of the published game, so old and new never mix; the /map page is never kept (session, 2027-01-01).
 - The land is White City's, with three spots put right after the Survey of Israel's measured heights (data/facts/land.json; Amit, 2027-01-02): two swellings of 3 to 4 m in town, and beyond the border in the east (1760, -914) a hill of up to 11 m that is not there.
   Everywhere else it was 2.4 m too high, which can't be seen and stays, and 1 to 3 m off without a pattern, which a line every 5 m can't correct.
+- Trees are grown in code, not loaded as models: twelve kinds, no download. Where a tree stands and how big it is stays as in the map; its kind is a guess by size, shape and
+  neighbours, unless a photo shows it (data/build/treekinds.py, data/fixes/trees.json; Amit asked for kinds and roots, 2027-01-02).
+- Soft ground (lawn, wild grass, sand, earth) is known half a metre fine from the ground mesh and the cover map (src/world/soft.ts). Prints are one small picture round the player
+  (src/render/tracks.ts) that ground, grass and stones read; flying grains are a fixed number, oldest first. Nobody else's far-away prints are kept (Amit, 2027-01-02).
 - Swimming pools come from the aerial only, each sorted by eye. The water's colour is the photo's; rim, depth and height over the lawn are a guess. A pool that our house or street covers by more than 40 % is left out until that is settled.

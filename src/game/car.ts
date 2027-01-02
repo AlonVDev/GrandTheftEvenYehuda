@@ -62,7 +62,7 @@ export class Car {
   private inside = false;
   /** Hands and feet of whoever sits at the wheel, and what they do now. */
   readonly hands = new Wheelman();
-  private readonly does: Drives = { steer: 0, gas: 0, brake: false, hand: false, back: false, ahead: 0, aside: 0 };
+  readonly does: Drives = { steer: 0, gas: 0, brake: false, hand: false, back: false, ahead: 0, aside: 0 };
   private lights: CarModel | null = null;
   private readonly sent = new THREE.Vector3();
   private sore = 0;
@@ -83,7 +83,7 @@ export class Car {
   private readonly tyreR: number;
   private flipped = 0;
   private readonly signal = new Signal();
-  private readonly motion: Motion = { ahead: 0, aside: 0, yaw: 0, steer: 0 };
+  readonly motion: Motion = { ahead: 0, aside: 0, yaw: 0, steer: 0 };
   private readonly spring: { rate: number; travel: number; bar: number };
   private held = false;
   private readonly tmp = new THREE.Vector3();
@@ -92,7 +92,7 @@ export class Car {
   private readonly v = new THREE.Vector3();
   private readonly w = new THREE.Vector3();
   private readonly mid = new THREE.Vector3();
-  get asleep() { return this.held; }
+  get asleep() { return this.held; } /** Where the wheels touch the ground. */ get contacts(): readonly { ground: THREE.Vector3; hit: boolean }[] { return this.wheels; }
   readonly up = new THREE.Vector3();
   private readonly ahead = new THREE.Vector3();
   private readonly face = new THREE.Vector3();
@@ -136,7 +136,7 @@ export class Car {
     // What a knock added to the turning of the car fades by itself.
     const spin = THREE.MathUtils.clamp(this.w.dot(this.face) - m.yaw, -2.2, 2.2) * Math.exp(-CAR.calm * dt);
     m.ahead = was; m.aside = slip;
-    drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road, sure);
+    const on = this.world.soft.holds(this.p.x, -this.p.z); drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road * on.hold, sure, on.drag);
     const does = this.does; does.gas = gas; does.hand = !!a && !this.stopping && hand; does.brake = !!a && (this.stopping || gas * was < -0.4 || (hand && Math.abs(was) < 0.3)); does.back = !!a && (was < -0.4 || (gas < 0 && was < 0.4) || (does.back && was < 0.4 && gas <= 0)); does.aside = m.yaw * m.ahead; does.ahead += ((m.ahead - was) / dt - does.ahead) * Math.min(1, dt * 10);
     this.braking = !!a && (hand || gas * was < -0.4);
     this.backing = !!a && gas < 0 && was < 0.5; this.turning = this.signal.step(dt, a ? a.moveX : 0, was); this.look.setLamps(this.braking, this.backing); this.look.setTurn(this.turning);

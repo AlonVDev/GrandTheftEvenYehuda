@@ -12,7 +12,7 @@ LIST = {  # name: (file, desktop size, quality)
     "roof_c": (f"{EY}/roof3_diff.jpg", 1024, 80), "roof_n": (f"{EY}/roof3_nor.jpg", 1024, 80), "shutter_c": (f"{EY}/shut3_diff.jpg", 512, 80),
     "plaster": (f"{EY}/wx_pl.jpg", 1024, 75), "stone": (f"{EY}/wx_st.jpg", 1024, 75), "wear": (f"{EY}/wx_we.jpg", 1024, 75), "wood_c": (f"{EY}/slat3_diff.jpg", 512, 80),
     "brick": (f"{EY}/pv_face.jpg", 512, 80), "lawn_c": (f"{EY}/hd/lawn_c.jpg", 1024, 78), "lawn_n": (f"{EY}/hd/lawn_n.jpg", 1024, 72), "dry_c": (f"{EY}/hd/dry_c.jpg", 1024, 78),
-    "soil_c": (f"{EY}/hd/soil_c.jpg", 512, 80), "sand_c": (f"{EY}/hd/sand_c.jpg", 512, 80), "bark_c": (f"{EXT}/bark3_c.jpg", 512, 80), "bark_n": (f"{EXT}/bark3_n.jpg", 512, 80),
+    "soil_c": (f"{EY}/hd/soil_c.jpg", 512, 80), "bark_c": (f"{EXT}/bark3_c.jpg", 512, 80), "bark_n": (f"{EXT}/bark3_n.jpg", 512, 80),
     "rooms": (f"{EY}/rooms.jpg", 1024, 78),
 }
 SPRIGS = ["fic", "olv", "jac", "cit", "euc", "pin"]  # same order as the tree kinds

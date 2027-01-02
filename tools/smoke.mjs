@@ -195,8 +195,8 @@ const streets = async () => {
   // The nearest lamp: the car stands before it and drives into it.
   let lamp = null, least = 1e9; t.town.field.near({ lamp_green: 1, lamp_modern: 1 }, at.x, at.z, 150, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (d < least) { least = d; lamp = [l[i], l[i + 1], l[i + 2]]; } });
   if (lamp) { const n = L.street.felled; c.place(lamp[0] - Math.sin(h) * 4, lamp[1] + 0.3, lamp[2] - Math.cos(h) * 4); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true); t.frame(1 / 60, {}); c.rigid.setLinvel({ x: Math.sin(h) * 12, y: 0, z: Math.cos(h) * 12 }, true); for (let i = 0; i < 40; i++) t.frame(1 / 60, {}); out.fell = L.street.felled - n; }
-  // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile is out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
-  clear(); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
+  // As battered as it gets, it still drives, once the traffic that came to the crossing meanwhile, and a tree that was knocked over on to it, are out of its way; then its boot is opened from outside, and looked into out of the walker's own eyes.
+  clear(); for (let i = 0; i < 9 && L.debris.count; i++) L.debris.update(100); c.health = 0; c.place(at.x, at.y, at.z); c.rigid.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
   // The crossing may still be loading after the drive to the lamp, and until then the car is held.
   for (let i = 0; i < 900 && !(i > 20 && t.tiles.complete && t.tiles.under(at.x, -at.z)); i++) { t.frame(1 / 60, {}); await wait(5); }
   c.place(at.x, at.y, at.z); for (let i = 0; i < 90; i++) t.frame(1 / 60, { moveY: 1 }); out.wreck = c.speed;

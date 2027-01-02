@@ -40,6 +40,8 @@ export class Puffs {
     const R = () => Math.random() - 0.5;
     for (let i = 0; i < 16; i++) this.one(x + R() * 2 * wide, y + R() * 0.7, z + R() * 2 * wide, R() * 2.6, 0.5 + Math.random() * 1.3, R() * 2.6, 0xc4bbab, 0.42, 1.1 + Math.random() * 1.3, 0.6, 1.9, 0);
   }
+  /** Dust behind a wheel or a foot, in the colour of the ground. */
+  earth(x: number, y: number, z: number, color: number, k: number) { const R = () => Math.random() - 0.5; this.one(x + R() * 0.2, y, z + R() * 0.2, R() * 0.9, 0.25 + Math.random() * 0.5 * k, R() * 0.9, color, 0.16 + 0.1 * k, 0.9 + Math.random() * 1.2, 0.25 + 0.3 * k, 0.9 + k, 0); }
   /** One moment of a jet out of a broken hydrant; `k`: how strong it still is. */
   water(x: number, y: number, z: number, k: number) { const R = () => Math.random() - 0.5; for (let i = 0; i < 3; i++) this.one(x + R() * 0.08, y + 0.1, z + R() * 0.08, R() * 1.5, (5.5 + Math.random() * 2) * k, R() * 1.5, 0xdcecf2, 0.5, 1.25 * Math.max(0.4, k), 0.1, 0.34, 9.8); }
   /** Torn leaves and twigs whirl up. */

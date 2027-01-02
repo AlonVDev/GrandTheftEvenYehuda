@@ -1,6 +1,7 @@
 // What the game may ask about the world. Player, cars and camera go through here and never look at meshes or map files.
 import type { Physics } from './physics.ts';
 import type { PlayArea } from './playarea.ts';
+import { SoftGround } from './soft.ts';
 
 /** What can be smashed, for the game. */
 export { MODELS, THING } from './build/things.ts';
@@ -19,7 +20,9 @@ export class World {
   private readonly area: PlayArea;
   /** How well the roads hold a tyre now, as a share of dry asphalt. */
   road = 1;
-  constructor(physics: Physics, area: PlayArea) { this.physics = physics; this.area = area; }
+  /** Lawn, sand and earth of the loaded tiles. */
+  readonly soft: SoftGround;
+  constructor(physics: Physics, area: PlayArea, size = 128) { this.physics = physics; this.area = area; this.soft = new SoftGround(size); }
 
   /** Height of the highest solid thing below y, Three.js frame. */
   ground(x: number, y: number, z: number, down = 40): number | null {

@@ -47,6 +47,9 @@ Updated 2027-01-01.
 - People look and behave like people (docs/people.md): skin that light goes into, with pores, oil, freckles and moles; wet eyes with a drawn iris; hair that shines in two bands; cloth with threads,
   folds and seams. They breathe, blink, look at you, shift their weight, sweat in the heat, get wet in the rain, smile and talk in shops and look frightened or hurt. Computers have 18 different
   ones in three levels of detail, strong phones 8 and light phones 4 in two; the same person a second time wears other colours. Not on light phones: pores, threads, the second shine.
+- Trees are grown in code (src/render/treegrow.ts): twelve kinds, each with its own trunk, bark, boughs, leaves, fruit and roots that run into the ground. Lawns and wild grass are
+  blades on every device; bare earth and sand have clods, grains and loose stones. Feet and tyres leave prints, press grass flat until it stands up again, and throw grains that fly,
+  bounce and lie; dry earth gives dust. Cars have less grip and roll out sooner on soft ground (src/world/soft.ts, src/game/trails.ts; grip is an estimate).
 - Cars drive, brake and slide with real weights, power and grip (src/game/carspecs.ts, from memory).
 - Light, sky and clouds are our own; cars mirror the real street on a desktop; window panes, and cars on phones, mirror a drawn street, not the real
   surroundings.
@@ -75,7 +78,7 @@ Updated 2027-01-01.
   and sets steering (stick or arrows), the stick's side, look speed, sound, vibration, screen and graphics (src/input/touch.ts, feel.ts, src/ui/menu.ts, phone.css).
 - The game is an app: it can be put on the home screen (public/app.webmanifest), opens over the whole screen, and keeps what it loaded (public/sw.js, files.json from the build),
   so that it starts without a network where one has been before. Not tried on a real phone yet.
-- Known gaps: nearly all trees of the map are evergreen kinds, because which ones shed their leaves is not known from the aerial; awnings. The strong
+- Known gaps: which kind a tree is can't be seen in the aerial, so most kinds are a guess by size and shape (data/build/treekinds.py); awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
 - Running: a daily download of GovMap's aerial photo of the whole town (tools/README.md),

@@ -26,7 +26,9 @@ import { EYES, ownBody } from './render/eyes.ts';
 import { Lamps } from './render/lamps.ts';
 import { LampShades } from './render/lampshade.ts';
 import { CarModel } from './render/carmodel.ts';
+import { Grains } from './render/grains.ts';
 import { Grass, GroundMap } from './render/grass.ts';
+import { Tracks } from './render/tracks.ts';
 import { Post } from './render/post.ts';
 import { Governor, pickQuality } from './render/quality.ts';
 import { shadeFirst } from './render/uses.ts';
@@ -49,6 +51,7 @@ import { Physics, STEP } from './world/physics.ts';
 import { loadPlan } from './world/plan.ts';
 import { PlayArea } from './world/playarea.ts';
 import { type Home, World } from './world/query.ts';
+import { SOFT } from './world/soft.ts';
 import type { RoadGraph } from './world/roadgraph.ts';
 import type { WorldIndex } from './world/schema.gen.ts';
 import { TAB, takeTile, tileMiddle } from './map/link.ts';
@@ -88,13 +91,13 @@ async function start() {
   const sky = new Sky(renderer, scene, q), weather = new Weather();
   // The browser tests need the same weather every time: a clear summer's day, or what the address asks for.
   if (TEST) weather.pick((ASKED.get('weather') ?? 'clear') as WeatherChoice, (ASKED.get('season') ?? 'summer') as SeasonChoice, LIGHT.start); else weather.pick(hud.settings.choice('weather'), hud.settings.choice('season'), LIGHT.start);
-  const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area);
+  const town = new Town(scene, assets, q, index, border), tiles = new Tiles(index, BASE, q.town.reach), world = new World(physics, area, index.size);
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
-  const map = q.grass.reach ? new GroundMap(index.landmarks[0].street, 1024) : null;
+  const map = new GroundMap(index.landmarks[0].street, q.ground[0], q.ground[1], q.phone), tracks = new Tracks(...q.earth.tracks);
   const rooms = new Rooms(scene, q.phone), build = (h: Home) => tiles.inside(h, q.tier === 'desktop', !q.phone);
   const homes = new Homes(physics, town, rooms, scene, build), shops = new Shops(physics, town, rooms, scene, () => crowd, sky.street, !q.phone, build); let crowd: Crowd | null = null;
-  tiles.onTile = (t) => [() => { town.add(t); if (map) map.stale = true; }, ...physics.addTile(t), () => homes.add(t.key, t.homes)];
-  tiles.onDrop = (k) => { homes.drop(k); shops.drop(k); town.drop(k); physics.dropTile(k); };
+  tiles.onTile = (t) => [() => { town.add(t); world.soft.add(t.key, t.soft); map.stale = true; }, ...physics.addTile(t), () => homes.add(t.key, t.homes)];
+  tiles.onDrop = (k) => { homes.drop(k); shops.drop(k); town.drop(k); world.soft.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
   const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer, weather.day), town.landmark(), assets.land()]);
@@ -102,7 +105,7 @@ async function start() {
   physics.landmark(solid.pos, solid.idx);
   while (!tiles.complete) { tiles.step(20); await new Promise((r) => setTimeout(r, 0)); }
   physics.world.step();
-  const grass = map && new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, index.landmarks[0].street);
+  const grass = new Grass(scene, q, map, town.surfaces, assets.tex.lawn_c, index.landmarks[0].street, (x, z) => world.soft.near(x, -z, [SOFT.lawn, SOFT.wild])), grains = new Grains(scene, q.earth, map, town.surfaces, assets.tex.soil_c, index.landmarks[0].street, (x, z) => world.soft.near(x, -z, [SOFT.wild, SOFT.sand, SOFT.earth]));
 
   const put = (x: number, y: number) => new THREE.Vector3(x, (world.ground(x, 200, -y, 300) ?? 50) + 0.05, -y);
   const me = new Person(physics, world, person, put(index.spawn[0], index.spawn[1]), index.spawn[2]);
@@ -116,11 +119,11 @@ async function start() {
   // Who asked their device for less movement gets a calmer head.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) view.nods.much = 0.2;
   const free = () => { const p = me.position; me.setPresent(true); me.place(p.x, p.y, p.z); view.jump(); };
-  const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
+  const life = new Life({ scene, physics, world, me, garage, town, phone: q.phone, crowd: q.crowd, traffic: q.traffic, reach: q.town.reach, shadows: !q.phone, tracks, grains: q.earth.fly, there: (x, y) => tiles.under(x, y), free, seated: (car) => { garage.enter(car); ride = car; car.sitInside(view.inside); view.jump(); } });
   crowd = life.crowd;
   // The browser tests need the same light every time, so there the clock stands.
   const clock = new Clock(LIGHT.start, !TEST), lamps = new Lamps(renderer, scene, q, town.field, () => town.glows(), () => town.windows(), life.flares), air = new Air(scene, q, town.field, town.cards.size, (x, y, z) => world.ground(x, y, z, 30));
-  const outdoors = new Outdoors({ sky, air, town, world, rain: new Rain(scene, q.phone ? 900 : q.joined ? 2200 : 4200, map, index.landmarks[0].street) }, weather);
+  const outdoors = new Outdoors({ sky, air, town, world, rain: new Rain(scene, q.phone ? 900 : q.joined ? 2200 : 4200, q.phone ? null : map, index.landmarks[0].street) }, weather);
   const shades = q.shading ? new LampShades(scene, q.tier === 'desktop' ? 2048 : 1024, sky.sun) : null;
   const behind = q.behind && new RearView(renderer, scene, q.behind.size, q.behind.reach);
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
@@ -204,9 +207,9 @@ async function start() {
     town.field.indoors(indoors()); town.update(camera, view.look, dt);
     far.update(camera, view.look);
     sky.updateFar(renderer, scene, at, far);
-    map?.update(renderer, camera.position.x, camera.position.z, () => town.grounds());
+    if (map.stale) { grass.squares.renew(); grains.squares.renew(); } map.update(renderer, camera.position.x, camera.position.z, () => town.grounds()); tracks.update(renderer, dt, at);
     renderer.info.reset();
-    grass?.update(dt, camera, view.look);
+    grass.update(dt, camera, view.look); grains.update(camera, view.look);
     if (post) { post.reach.value = indoors() ? 0.6 : 1.7; post.render(scene, camera, ends, { dir: sky.toSun, rays: ends || indoors() ? 0 : sky.rays }, EYES.value && !ends ? { dt, dark: sky.dark, lids: view.lids, fresh: travel.busy } : null); } else renderer.render(scene, camera);
   };
   const model = new TownModel3D({
@@ -250,7 +253,7 @@ async function start() {
     me.facing = view.inside && !me.flying ? view.yaw + Math.PI : null;
     if (!ride.driven) me.draw(dt, alpha);
     for (const c of garage.live) c.draw(alpha, dt);
-    life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null);
+    life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null, weather.wet, indoors());
     if (keyed && (keyed !== ride || !ride.driven)) { keyed.off(); keyed = null; }
     if (ride.driven) (keyed = ride).instruments(dt, dash, clock.hour, view.inside);
     const at = ride.driven ? ride.position : me.position;
