@@ -104,10 +104,12 @@ function slab(m: Meshes, s: 'plaster' | 'stone' | 'paint', at: (i: number, k: nu
 
 /** Metres of hedge per repeated piece of leaves. */
 export const HEDGE_BAY = 0.9;
+/** Metres between the cuts of the body, which the leaves hide from near by. */
+const CUT = 1.6;
 const PROFILE: XY[] = [[0.3, 0], [0.42, 0.3], [0.44, 0.62], [0.36, 0.88], [0.16, 1], [-0.16, 1], [-0.36, 0.88], [-0.44, 0.62], [-0.42, 0.3], [-0.3, 0]];
 /** A clipped hedge: a rounded body, uneven the way leaves are, closed at the ends of a run, and the places of the leaves on it. */
 function hedge(m: Meshes, items: Items, a: number[], b: number[], h: number, c: RGB, behind: number, starts: boolean, stops: boolean) {
-  const part = m.part('hedge'), d = dir(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 0.8)), rows = PROFILE.length, first = part.pos.length / 3;
+  const part = m.part('hedge'), d = dir(a, b), l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / CUT)), rows = PROFILE.length, first = part.pos.length / 3;
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = a[0] + (b[0] - a[0]) * t - d[1] * behind, y = a[1] + (b[1] - a[1]) * t + d[0] * behind, z = a[2] + (b[2] - a[2]) * t;
     PROFILE.forEach(([u, v], k) => {
