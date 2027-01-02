@@ -38,7 +38,8 @@ def openings(b, cx, cy):
         ground = y - h / 2 < 2.2
         if kit in BARS and ground and noise(cx * 1.37 + i * 0.1, cy * 0.71) < share:
             kit += "B"
-        shut = 0 if shop else round(max(0.0, noise(cx + i * 3.1, cy - i) * 1.5 - 0.65), 2)
+        # How far the shutters are down: as seen ("shutters" in the fixes), else a guess.
+        shut = b["shutters"][i] if "shutters" in b else 0 if shop else round(max(0.0, noise(cx + i * 3.1, cy - i) * 1.5 - 0.65), 2)
         out.append([edge, round(t, 2), round(y, 2), round(w, 2), round(h, 2), "shop" if shop else kit or "", min(shut, 1)])
     return out
 

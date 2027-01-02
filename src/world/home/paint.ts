@@ -5,11 +5,12 @@ import type { Plan } from './plan.ts';
 
 export type V = readonly [number, number, number];
 /** Pictures that repeat over a surface; the order of the layers in render/looks.ts. How often each repeats in a metre, how deep it is in millimetres, and whether it is a cloth. */
-export const LOOKS = ['plain', 'plaster', 'tiles', 'planks', 'wood', 'cloth', 'small', 'marble', 'rug', 'print', 'linen', 'knit', 'leather', 'wicker', 'metal', 'bedding', 'cladding', 'slats'] as const;
+export const LOOKS = ['plain', 'plaster', 'tiles', 'planks', 'wood', 'cloth', 'small', 'marble', 'rug', 'print', 'linen', 'knit', 'leather', 'wicker', 'metal', 'bedding', 'cladding', 'slats', 'cement', 'corduroy', 'rugs', 'mosaic', 'art'] as const;
 export type Look = (typeof LOOKS)[number];
 export const FEEL: Record<Look, { size: number; deep: number; cloth?: true }> = {
   plain: { size: 1, deep: 0 }, plaster: { size: 0.8, deep: 1.1 }, tiles: { size: 0.8333, deep: 1.2 }, planks: { size: 0.8333, deep: 1.6 }, wood: { size: 1.25, deep: 0.9 }, cloth: { size: 4, deep: 1.6, cloth: true }, small: { size: 1.6667, deep: 1.4 }, marble: { size: 0.6667, deep: 0 },
   rug: { size: 0.625, deep: 5, cloth: true }, print: { size: 1, deep: 0 }, linen: { size: 3, deep: 1.1, cloth: true }, knit: { size: 6.75, deep: 4, cloth: true }, leather: { size: 2.2, deep: 1.6 }, wicker: { size: 5, deep: 6 }, metal: { size: 4.0, deep: 0.12 }, bedding: { size: 0.7, deep: 16, cloth: true }, cladding: { size: 0.8333, deep: 22 }, slats: { size: 1.25, deep: 18 },
+  cement: { size: 0.5, deep: 0.8 }, corduroy: { size: 3.2, deep: 7, cloth: true }, rugs: { size: 1, deep: 3, cloth: true }, mosaic: { size: 3.2, deep: 2 }, art: { size: 1, deep: 0 },
 };
 /** What a surface is made of: colour, picture, how much it mirrors, and whether it shines by itself. */
 export interface Stuff { c: RGB; look?: Look; gloss?: number; glow?: number }

@@ -26,7 +26,7 @@ export interface Home {
 export type Use = 'living' | 'kitchen' | 'hall' | 'stairs' | 'bath' | 'master' | 'bedroom' | 'kids' | 'study' | 'laundry' | 'studio' | 'void';
 export interface Room { k: number; u0: number; v0: number; u1: number; v1: number; use: Use; area: number; /** Rooms without a wall between them share a zone. */ zone: number; open: boolean;
   /** Only for houses whose rooms are known: colours, a ceiling over the start of the stairs, and a roof seen from below (its ridge runs along u at v = at). */
-  wall?: RGB; floor?: Stuff; lid?: true; vault?: { pitch: number; at: number } }
+  wall?: RGB; floor?: Stuff; tiled?: number; tile?: Stuff; /** Painted walls without plaster one can see. */ smooth?: true; lid?: true; vault?: { pitch: number; at: number } }
 export interface Hole { t: number; w: number; z0: number; z1: number; kind: 'window' | 'door' | 'front' | 'gap'; shut: number }
 /** One side of a wall, as one room sees it: starts at (u, v), runs along (du, dv), and looks into the room along (nu, nv). */
 export interface Face { k: number; room: number; u: number; v: number; du: number; dv: number; nu: number; nv: number; l: number; outer: boolean; holes: Hole[]; /** Height of a wall that doesn't reach the ceiling. */ high?: number }
