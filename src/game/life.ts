@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Broken } from '../render/broken.ts';
+import { Flares } from '../render/glow.ts';
 import { Puffs } from '../render/puffs.ts';
 import type { Town } from '../render/town.ts';
 import type { Physics } from '../world/physics.ts';
@@ -43,6 +44,8 @@ export class Life {
   readonly smash: Smash;
   readonly felling: Felling;
   private readonly puffs: Puffs;
+  /** Fire and sparks, for the lamps to draw their light. */
+  readonly flares = new Flares();
   private smoked = 0;
   /** Broken hydrants, and seconds since. */
   private jets: { x: number; y: number; z: number; t: number }[] = [];
@@ -53,7 +56,7 @@ export class Life {
 
   constructor(private readonly p: Parts) {
     const { scene, physics, world, me, garage } = p;
-    this.puffs = new Puffs(scene); this.debris = new Debris(physics, scene); 
+    this.puffs = new Puffs(scene, this.flares); this.debris = new Debris(physics, scene); 
     const broken = new Broken(), town = p.town;
     this.street = new Street(scene, town.field, physics, this.debris, broken, (k) => town.group(k), (...a) => town.sag(...a), !p.phone, { dust: (...a) => this.puffs.dust(...a), glass: (q) => this.puffs.glass(q), sparks: (q, many) => { for (let i = 0; i < many; i++) this.puffs.sparks(q, this.still); }, water: (x, y, z) => this.jets.push({ x, y, z, t: 0 }) });
     const dust = (x: number, y: number, z: number, wide: number) => this.puffs.dust(x, y, z, wide);

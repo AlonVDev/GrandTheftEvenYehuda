@@ -19,7 +19,7 @@ Updated 2027-01-01.
   Irus HaArgaman 8 and HaHadarim 149, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
 - 37 shops, cafés and restaurants can be walked into through their glass door, without loading: each sells what its kind sells, somebody stands at the till and greets, and
   E buys from a list, for shekels (500 to begin with; the bank gives more). Only the shop nearby exists (src/game/shops.ts); the way into its building is cut open just for that time. Names, kinds and places are the map's;
-  rooms, goods, prices and staff are invented (data/facts/shoprooms.json). A door that stands over the pavement gets steps. Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
+  rooms, goods, prices and staff are invented (data/facts/shoprooms.json). Nothing is sold in the Chabad house: a room with books, an ark and a Shabbat table. A door that stands over the pavement gets steps. Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
 - The Hadassim school is built after Amit's two walk videos and a photo (data/facts/hadassim.json): paths, yards, steps, benches, planters, rails, trees,
   the lawn, and the houses along the way with their real windows, doors and colours. The mall's entrance is built after Amit's third video (data/facts/mall.json):
   the plaza level with the terrace, pillars, canopy, pyramid and curved front. HaMeyasdim Street from the library to Super Yuda is built after Amit's night walk (data/facts/meyasdim.json): the kerbs,
@@ -35,7 +35,7 @@ Updated 2027-01-01.
 - The day goes round: morning, noon, sunset, night, in about 20 minutes; T (D-pad left, or "Time of day" on the big map) goes on to the next part.
   The sky has the colours that sunlight gets in real air. Clouds are bodies in the air, not a picture: they are lit from the sun, change shape as
   you pass under them, sink behind the horizon of a round earth, shade the ground and let the sun through; low sun sends rays (desktop and strong). At night only the moon, street lamps, windows,
-  shops and headlamps give light. Trees move in the wind, leaves fall, birds fly. In first person you see your own body, and see as a person does: the head goes with
+  shops, fire and the lamps of cars give light, each in its own colour: brake lights turn the road red, indicators blink on the kerb, windows light gardens. Trees move in the wind, leaves fall, birds fly. In first person you see your own body, and see as a person does: the head goes with
   steps, falls, bends and brakes, the view stays in your eyes while you get in and out of cars, and on desktop and strong phones the eye focuses on what it
   looks at, gets used to light and dark, loses colours at night and keeps a spot after looking into the sun. At night the street lamp overhead and the nearest headlights throw
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
