@@ -19,7 +19,7 @@ Updated 2027-01-01.
   Irus HaArgaman 8 and HaHadarim 149, which have their real ones from White City (src/world/home/real/). Not yet: blocks of flats, people at home, things that open or move inside.
 - 37 shops, cafés and restaurants can be walked into through their glass door, without loading: each sells what its kind sells, somebody stands at the till and greets, and
   E buys from a list, for shekels (500 to begin with; the bank gives more). Only the shop nearby exists (src/game/shops.ts); the way into its building is cut open just for that time. Names, kinds and places are the map's;
-  rooms, goods, prices and staff are invented (data/facts/shoprooms.json). A door that stands over the pavement gets steps. Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
+  rooms, goods, prices and staff are invented (data/facts/shoprooms.json). Nothing is sold in the Chabad house: a room with books, an ark and a Shabbat table. A door that stands over the pavement gets steps. Not yet: שוק הרצל, whose place in the Karaso model has no front, and shops without a sign on the map.
 - The Hadassim school is built after Amit's two walk videos and a photo (data/facts/hadassim.json): paths, yards, steps, benches, planters, rails, trees,
   the lawn, and the houses along the way with their real windows, doors and colours. The mall's entrance is built after Amit's third video (data/facts/mall.json):
   the plaza level with the terrace, pillars, canopy, pyramid and curved front. HaMeyasdim Street from the library to Super Yuda is built after Amit's night walk (data/facts/meyasdim.json): the kerbs,

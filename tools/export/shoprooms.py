@@ -13,7 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 # Metres wide and deep that a shop of a kind would like to be.
 WANT = {"super": (9, 11), "pharm": (8, 9), "deli": (6, 7), "cafe": (6.5, 7), "rest": (6.5, 8), "grill": (6, 7), "pizza": (5.5, 7), "bakery": (6, 7), "bar": (7, 8), "barber": (5.5, 7),
-        "laundry": (5, 7), "fashion": (6, 7), "photo": (5, 6), "florist": (5, 6), "books": (6, 7), "bank": (7, 7), "clinic": (7, 8)}
+        "laundry": (5, 7), "fashion": (6, 7), "photo": (5, 6), "florist": (5, 6), "books": (6, 7), "chabad": (5, 6), "bank": (7, 7), "clinic": (7, 8)}
 # What the category of a sign doesn't say: part of the name -> what the shop really is.
 IS = {"לחיות": "pets", "תומיק": "toys", "המעבדה": "tech", "ניצת הדובדבן": "greens", "שוק הרצל": "greens", "פרשייק": "juice", "פלאפל": "falafel", "Starving": "burger", "סושי": "sushi", "אישימוטו": "sushi",
       "ליטל סיסטר": "pizza", "בר הקינוחים": "sweets", "תיקים": "bags"}
