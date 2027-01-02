@@ -117,7 +117,7 @@ export class Figure {
     this.bones.forEach((b, i) => b.quaternion.copy(this.clip[i])); this.bones[0].position.copy(this.hip);
     this.mixer.update(dt); this.bones.forEach((b, i) => this.clip[i].copy(b.quaternion)); this.hip.copy(this.bones[0].position);
     if (this.calm > 0) { this.calm -= dt; const left = smooth(this.calm, 0, CALM); this.bones.forEach((b, i) => b.quaternion.slerp(this.was[i], left)); }
-    if (run > 0) this.drive(run); this.acting.update(dt, s); this.life.move(dt, s);
+    if (run > 0) this.drive(run); this.acting.update(dt, s, this.model.quaternion); this.life.move(dt, s);
   }
 
   /** At full speed the knee of the free leg comes higher and the fist in front too, more than in the recordings, which were made in a small hall. */
@@ -130,7 +130,7 @@ export class Figure {
 
   /** A pose is over: upright on the feet, facing `heading`, and from there softly back to the clips. */
   stand(heading: number) {
-    this.model.rotation.set(0, heading, 0, 'XYZ'); this.life.rest(); this.lean.rest();
+    this.model.rotation.set(0, heading, 0, 'XYZ'); this.life.rest(); this.lean.rest(); this.acting.loose.reset();
     this.bones.forEach((b, i) => this.was[i].copy(b.quaternion));
     this.clips.forEach((a, i) => { a.stop(); a.play(); a.setEffectiveWeight(i ? 0 : 1); if (i) a.setEffectiveTimeScale(0); });
     this.still(); this.hip.copy(this.rest); this.bones.forEach((b, i) => this.clip[i].copy(b.quaternion)); this.calm = CALM;

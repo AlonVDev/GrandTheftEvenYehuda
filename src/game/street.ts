@@ -99,15 +99,15 @@ export class Street {
   }
 
   /** A car hit something and stopped: a pole that held leans a little, a steel rail is pushed in. Says whether it was one of these. */
-  bump(at: THREE.Vector3, dx: number, dz: number, lost: number): boolean {
+  bump(at: THREE.Vector3, dx: number, dz: number, lost: number, reach = 0.6): boolean {
     // The wires hold the top of a power pole.
     const bend = (y: number, name: string): Bend => LOOSE_THINGS[name] === POST ? { foot: y, lean: 0, kink: 0, crush: 0.03, round: 0.2 } : ({ foot: y, lean: Math.min(0.2, lost * 0.018), kink: Math.min(0.3, lost * 0.035), crush: 0.03, round: 0.2 });
     let done = false;
-    this.field.near(LOOSE_THINGS, at.x, at.z, 0.6, (name, list, i) => {
+    this.field.near(LOOSE_THINGS, at.x, at.z, reach, (name, list, i) => {
       if (done || Math.abs(list[i + 1] - at.y) > 2) return;
       done = true; const it = this.field.take(name, list, i); if (it) this.start(this.bend(name, it), { x: at.x, y: at.y, z: at.z, dx, dz }, bend(it.y, name));
     });
-    for (const b of this.bent) if (!done && !b.flat && b.t >= SETTLED && LOOSE_THINGS[b.name] && Math.hypot(b.x - at.x, b.z - at.z) < 0.6) { done = true; this.start(b, { x: at.x, y: at.y, z: at.z, dx, dz }, bend(b.y, b.name)); }
+    for (const b of this.bent) if (!done && !b.flat && b.t >= SETTLED && LOOSE_THINGS[b.name] && Math.hypot(b.x - at.x, b.z - at.z) < reach) { done = true; this.start(b, { x: at.x, y: at.y, z: at.z, dx, dz }, bend(b.y, b.name)); }
     if (done || lost < 2) return done;
     const push = { foot: 0, lean: 0, kink: 0, crush: Math.min(0.4, 0.05 + lost * 0.03), round: 0.6 + lost * 0.05 };
     const rail = (x: number, z: number) => Math.hypot(x - at.x, z - at.z) < 2.3;

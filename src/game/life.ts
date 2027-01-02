@@ -73,7 +73,7 @@ export class Life {
     this.trails = new Trails(scene, world, p.tracks, this.puffs, p.grains);
     town.onDrop = (k) => { broken.drop(k); this.street.drop(k); this.walls.drop(k); this.smash.drop(k); };
     this.crowd = new Crowd(scene, world, p.crowd, p.shadows, p.there, (x, y, z, dx, dz, far) => { this.dir.x = dx; this.dir.z = dz; return physics.ray(this.tmp.set(x, y, z), this.dir, far, me.rigid) !== null; });
-    this.brawl = new Brawl(me, physics, this.puffs); this.brawl.foes = this.crowd.walkers; this.crowd.brawl = this.brawl;
+    this.brawl = new Brawl(me, physics, this.puffs); this.brawl.foes = this.crowd.walkers; this.brawl.onThing = (...a) => this.struck(...a); this.crowd.brawl = this.brawl;
     this.boarding = new Boarding(me, world, physics, p.seated, p.free, (who, at, heading, from) => this.crowd.fallen(who, at, heading, from));
     garage.crew = { board: (c) => { c.driver ??= this.crowd.hire(); }, empty: (c) => { if (c.driver) this.crowd.dismiss(c.driver); c.driver = null; } };
     garage.onReal = (c) => this.know(c);
@@ -90,7 +90,7 @@ export class Life {
     c.onCrash = ({ car, at, lost, other, dir }) => {
       // What stopped it and is no other car gives a little too.
       if (!other && dir) {
-        const cost = this.smash.bump(car, at, -dir.x, -dir.z, lost);
+        const cost = this.smash.bump({ mass: car.spec.mass, foot: car.position.y }, at, -dir.x, -dir.z, lost);
         if (cost !== null) car.ease(dir, lost * (1 - cost));
         else if (!this.walls.bump(car, at, lost) && !this.street.bump(at, -dir.x, -dir.z, lost)) this.smash.crater(car, at, -dir.x, -dir.z, lost);
       }
@@ -103,6 +103,17 @@ export class Life {
       const push = new THREE.Vector3(v.x * (round ? 0.95 : 0.6) + away.x * 2, round ? 3 : 2.4, v.z * (round ? 0.95 : 0.6) + away.z * 2), spin = round ? new THREE.Vector3(v.z, 0, -v.x).divideScalar(size.y / 2) : new THREE.Vector3(Math.random() * 5, 2, Math.random() * 5);
       this.debris.add(part, size, new THREE.Vector3(), Math.max(1, Math.min(18, size.x * size.y * size.z * 60)), push, spin);
     };
+  }
+
+  /** What the player's fist or foot does to a thing: a car, whatever stands about, a fence, a lamp, a tree or a house. */
+  private struck(at: THREE.Vector3, dx: number, dz: number, much: number, foot: boolean) {
+    const P = this.puffs, low = this.p.me.position.y, tell = (c: number) => P.chips(at, dx, dz, c, much);
+    for (const c of this.p.garage.live) if (dented(c, at, dx, dz, much)) return;
+    if (this.smash.bump({ mass: 1200, foot: low }, at, dx, dz, (foot ? 2.4 : 1.6) + much * 2.4) !== null) return;
+    const fence = this.walls.punch(at, dx, dz, much, () => this.smash.dint(at, dx, dz, much));
+    if (fence === 'hedge') P.leaves(at.x, at.y, at.z, 0.4); else if (fence) tell(fence === 'wall' ? 0xd6cdbb : 0x8a8a86);
+    else if (this.street.bump(at, dx, dz, 0.4 + much, 0.35)) tell(0x8a8a86); else if (this.felling.shake(at)) tell(0x6b5238);
+    else if (this.smash.fist(at, dx, dz, much, low)) tell(0xd6cdbb);
   }
 
   /** Before each step of the world. */
@@ -128,4 +139,11 @@ export class Life {
       for (const c of cars) if (c.health < SMOKES && c.position.distanceTo(at) < 70) this.puffs.smoke(this.tmp.set(0, c.shape.bb[4] * 0.62, c.shape.bb[5] * 0.7).applyQuaternion(c.turn).add(c.position), c.health < BLACK);
     }
   }
+}
+
+/** A fist or a foot at a place in the world against a car: a small dent. Says whether the car stands there. */
+function dented(c: Car, at: THREE.Vector3, dx: number, dz: number, much: number): boolean {
+  const inv = c.turn.clone().invert(), p = at.clone().sub(c.position).applyQuaternion(inv), b = c.shape.bb, air = 0.2;
+  if (p.x < b[0] - air || p.x > b[3] + air || p.z < b[2] - air || p.z > b[5] + air || p.y < b[1] - air || p.y > b[4] + air) return false;
+  c.hurt(p, new THREE.Vector3(dx, 0, dz).applyQuaternion(inv), 2.5 + much * 1.6, 0.3, null, true, true); return true;
 }

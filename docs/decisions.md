@@ -135,6 +135,7 @@ One line each. Replace a line when it changes; git keeps the history.
   raised 5 cm, and flat racing bodies are rounded (src/render/carfit.ts); the trucks' files have rims only, so their tyres are our own shape (Amit, 2026-12-31).
 - Fights (Amit, 2027-01-02): fists, kicks, ducking and sprinting from recorded movement (tools/export/moves.py), cartoon style, no blood, nobody stays down. Only the made-up people in the streets can be hit,
   never staff of a shop. About one in three hits back, the others run or cower. Sprint speeds, breath and strength are guesses, marked in docs/people.md (session).
+- Fists and feet mark what they hit with the same tools as cars do (Smash.dint, Walls.punch), only small; after about five blows a spot gets no worse, nobody breaks through a wall by hand, and a tile that loads anew is whole again (Amit, 2027-01-02; session).
 - People in the streets are White City's made-up ones (MakeHuman), light models only. M08 has a real person's face and the police wait: person.py refuses both.
 - On a desktop cars mirror the real street round them (src/render/mirror.ts, as White City does); phones mirror a drawn street, because of the triangles.
   Paint is White City's: metallic, with the light colours as plain lacquer (Amit, 2026-12-28).

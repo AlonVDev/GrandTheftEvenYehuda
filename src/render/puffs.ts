@@ -41,6 +41,12 @@ export class Puffs {
     for (let i = 0; i < 3 + much * 3; i++) this.one(p.x, p.y, p.z, R() * 1.6, R() * 1.2 + 0.3, R() * 1.6, 0xe9e2d4, 0.3, 0.25 + Math.random() * 0.2, 0.12, 0.7, 0);
     if (much > 0.7) for (let i = 0; i < 7; i++) this.one(p.x, p.y, p.z, R() * 3.6, 0.6 + Math.random() * 1.6, R() * 3.6, 0xffdf6b, 1, 0.45 + Math.random() * 0.3, 0.05, 0, 3);
   }
+  /** Crumbs of what was hit spring back from it, against the blow. */
+  chips(p: THREE.Vector3, dx: number, dz: number, color: number, much: number) {
+    const R = () => Math.random() - 0.5;
+    for (let i = 0; i < 4 + much * 10; i++) this.one(p.x - dx * 0.05 + R() * 0.1, p.y + R() * 0.1, p.z - dz * 0.05 + R() * 0.1, -dx * Math.random() * 1.8 + R() * 1.6, Math.random() * 1.6, -dz * Math.random() * 1.8 + R() * 1.6, color, 1, 0.5 + Math.random() * 0.4, 0.018 + Math.random() * 0.03, 0, 9);
+    for (let i = 0; i < 2 + much * 3; i++) this.one(p.x - dx * 0.1, p.y, p.z - dz * 0.1, -dx * 0.5 + R() * 0.7, 0.1 + Math.random() * 0.3, -dz * 0.5 + R() * 0.7, color, 0.3, 0.7 + Math.random() * 0.6, 0.16, 0.6, 0);
+  }
   /** A wall comes down: a cloud of dust along the hole. */
   dust(x: number, y: number, z: number, wide: number) {
     const R = () => Math.random() - 0.5;

@@ -54,6 +54,16 @@ export class Felling {
     });
   }
 
+  /** Somebody hit a tree: says whether one stands there, and lets some of its leaves go. */
+  shake(at: THREE.Vector3): boolean {
+    let hit = false; this.trees ??= this.names(/^(tree_|palm_trunk|ey_cypress)/);
+    this.field.near(this.trees, at.x, at.z, 1.2, (name, l, i) => {
+      if (hit || Math.hypot(l[i] - at.x, l[i + 2] - at.z) > TREE.trunk * Math.min(1.3, l[i + 4]) + 0.35) return;
+      hit = true; if (!name.startsWith('palm')) this.leaves(l[i], l[i + 1] + Math.min(4, l[i + 5] * 0.6), l[i + 2], 1.6);
+    });
+    return hit;
+  }
+
   /** Does it stand in the way of the car, within its width? */
   private ahead(c: Car, l: Float32Array, i: number, half: number, air: number, high: number): boolean {
     const bb = c.shape.bb, { x, y, z } = this.at.set(l[i], l[i + 1], l[i + 2]).sub(c.position).applyQuaternion(this.inv);

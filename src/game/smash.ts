@@ -40,10 +40,10 @@ export class Smash {
   drop(key: string) { this.rests = this.rests.filter((r) => r.key !== key); this.craters = this.craters.filter((c) => c.key !== key); }
 
   /** A car ran into something that stands about. Returns the share of its lost speed that it really cost, or null when nothing broke. */
-  bump(c: Car, at: THREE.Vector3, dx: number, dz: number, lost: number): number | null {
+  bump(c: { mass: number; foot: number }, at: THREE.Vector3, dx: number, dz: number, lost: number): number | null {
     for (const t of this.town.stretches()) {
       if (!this.over(t, at)) continue;
-      const l = t.things, low = c.position.y + SMASH.low; let hit = -1;
+      const l = t.things, low = c.foot + SMASH.low; let hit = -1;
       for (let i = 0; i < l.length; i += THING) if (l[i + 8] > 0 && l[i + 1] + l[i + 5] > low && gap(l, i, at.x, at.y, at.z) < SMASH.air && (hit < 0 || l[i + 8] < l[hit + 8])) hit = i;
       if (hit < 0) continue;
       const all: number[] = [], box: Box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
@@ -53,9 +53,9 @@ export class Smash {
       }
       const reach = Math.max(box[3] - box[0], box[5] - box[2]) < SMASH.small ? Infinity : SMASH.reach + lost * SMASH.wider;
       const go = all.filter((i) => i === hit || gap(l, i, at.x, at.y, at.z) < reach), mass = go.reduce((m, i) => m + l[i + 8], 0);
-      if (lost < needs(mass, c.spec.mass)) return null;
+      if (lost < needs(mass, c.mass)) return null;
       this.apart(t, l, hit, go, at, reach, mass, dx, dz, lost);
-      return Math.min(0.8, mass / (mass + c.spec.mass) + 0.12);
+      return Math.min(0.8, mass / (mass + c.mass) + 0.12);
     }
     return null;
   }
@@ -90,11 +90,31 @@ export class Smash {
   /** A car ran into a house, or into something as heavy. */
   crater(c: Car, at: THREE.Vector3, dx: number, dz: number, lost: number) {
     if (lost < HOUSE.from) return;
+    const over = lost - HOUSE.from, r = Math.min(HOUSE.widest, HOUSE.r + over * HOUSE.wider);
+    this.into({ x: at.x, y: Math.max(at.y, c.position.y + 0.5), z: at.z, dx, dz, r, deep: Math.min(HOUSE.deepest, HOUSE.deep + over * HOUSE.deeper), seed: Math.random() * 100 }, at, c.position.y, lost);
+  }
+
+  private readonly fists: { x: number; y: number; z: number; n: number; seed: number }[] = [];
+  /** A fist or a foot against a house: cracks first, then plaster comes off and bricks show, more with every blow on the same spot. `much`: 0 to 1. Says whether there was a wall. */
+  fist(at: THREE.Vector3, dx: number, dz: number, much: number, foot: number): boolean {
+    const b = this.dint(at, dx, dz, much); return b !== null && this.into(b, at, foot, 0);
+  }
+  /** What one more blow does there, or null when that spot can't get worse. */
+  dint(at: THREE.Vector3, dx: number, dz: number, much: number): Blast | null {
+    let f = this.fists.find((o) => Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z) < 0.16);
+    if (!f) { this.fists.push((f = { x: at.x, y: at.y, z: at.z, n: 0, seed: Math.random() * 100 })); if (this.fists.length > 60) this.fists.shift(); }
+    if (f.n > 4) return null;
+    f.n += 0.4 + much; const k = Math.min(1, f.n / 4);
+    return { x: f.x, y: f.y, z: f.z, dx, dz, r: 0.085 + 0.1 * k, deep: 0.006 + 0.012 * much, seed: f.seed, cracks: 0.14 + 0.24 * k, off: 0.12 + 1.1 * k };
+  }
+
+  /** The wall gives way there. `lost`: metres per second of a car, 0 for a fist. */
+  private into(b: Blast, at: THREE.Vector3, foot: number, lost: number): boolean {
+    const { dx, dz } = b, r = b.cracks ?? b.r, over = lost - HOUSE.from;
     // A house belongs to the tile its middle is in, and a big one reaches far over the edge of that.
     const all = [...this.town.stretches()], close = all.filter((t) => this.over(t, at)), wide = all.filter((t) => !close.includes(t) && this.over(t, at, HOUSE.over)), was = this.houses;
     for (const t of [...close, ...wide]) {
       if (this.houses > was && wide.includes(t)) break;
-      const over = lost - HOUSE.from, r = Math.min(HOUSE.widest, HOUSE.r + over * HOUSE.wider), b: Blast = { x: at.x, y: Math.max(at.y, c.position.y + 0.5), z: at.z, dx, dz, r, deep: Math.min(HOUSE.deepest, HOUSE.deep + over * HOUSE.deeper), seed: Math.random() * 100 };
       const p = new THREE.Vector3(b.x, b.y, b.z), tri = new THREE.Triangle(), q = new THREE.Vector3();
       const fresh = pick(t.group, SKIN, (u, v, w, n) => {
         if (Math.abs(n) > 0.7 || Math.min(u[0], v[0], w[0]) > b.x + r || Math.max(u[0], v[0], w[0]) < b.x - r || Math.min(u[2], v[2], w[2]) > b.z + r || Math.max(u[2], v[2], w[2]) < b.z - r) return false;
@@ -110,13 +130,14 @@ export class Smash {
         for (const o of [...list]) if (o.pane) { const [hole, rest] = parted(o.soup); o.soup = rest; if (hole.pos.length) list.push({ soup: hole, material: wall, shadow: false, pane: true }); }
         this.craters.push({ key: t.key, x: b.x, y: b.y, z: b.z, list }); this.broken.add(t.key, t.group, list);
       }
-      this.houses++;
+      this.houses++; if (!lost) return true;
       if (lost > HOUSE.frames) burst(this.debris, this.loosened(b), at, 30, -dx, -dz, 3, 3);
-      const y = this.world.ground(at.x - dx * 0.5, c.position.y + 1, at.z - dz * 0.5, 4);
+      const y = this.world.ground(at.x - dx * 0.5, foot + 1, at.z - dz * 0.5, 4);
       if (y !== null) rubble(t, { x: at.x - dx * 0.1, y, z: at.z - dz * 0.1, dx: -dx, dz: -dz, half: r * 0.8, high: 0.3 + over * 0.05, tone }, wall, this.world, this.broken, this.debris, this.phone);
       this.dust(at.x - dx * 0.4, at.y + 0.4, at.z - dz * 0.4, r);
-      return;
+      return true;
     }
+    return false;
   }
 
   private tone(list: Piece[]): number[] { const c = list.reduce((a, p) => (p.soup.col.length > a.length ? p.soup.col : a), [] as number[]); return [0.3, 0.2, 0.15].map((v, k) => (c[k] ?? 0.5) * 0.4 + v * 0.5); }

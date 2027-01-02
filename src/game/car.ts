@@ -263,7 +263,7 @@ export class Car {
   }
 
   /** `also`: one more place of the same crash, which costs no health of its own. */
-  private hurt(at: THREE.Vector3, dir: THREE.Vector3, lost: number, width: number, other: Rapier.RigidBody | null, also = false, gave = false) {
+  hurt(at: THREE.Vector3, dir: THREE.Vector3, lost: number, width: number, other: Rapier.RigidBody | null, also = false, gave = false) {
     const heavy = (1200 / Math.max(800, this.spec.mass)) ** 0.35, depth = Math.min(0.4, Math.max(0.018, (lost - 2.4) * 0.024) * THREE.MathUtils.clamp(1.7 / width, 1, 6) ** 0.28 * heavy);
     if (!also) this.health = Math.max(0, this.health - Math.max(0, lost - 5) ** 2 * 0.0032 * heavy);
     // Leaning on a wall is one blow, not sixty a second.
