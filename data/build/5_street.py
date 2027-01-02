@@ -3,6 +3,7 @@ import math
 
 import details
 import paint
+import pools
 import tidy
 from common import DRIVE, Cells, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
@@ -183,17 +184,19 @@ def main():
     for q in read("data/fixes/buildings.json")["replace"].values():
         F += [{**f, "pts": [[x, y, round(T.at(x, y), 2)] for x, y in f["pts"]]} for f in q.get("fences", [])]
         gates += [{**g, "at": [*g["at"], round(T.at(*g["at"]), 2)]} for g in q.get("gates", [])]
-    F, on_road, double = tidy.walls(F, tar, deep, B)
+    water = pools.basins(Cells(union([poly([b["ring"]]) for b in B])), Cells(paving))
+    F, on_road, double = tidy.walls(F, tar, deep, [*B, *({"ring": list(p.exterior.coords)} for p, _ in water)])
+    paths = [p.difference(union([q.buffer(pools.RIM) for q, _ in water])) for p in paths]
     last, stairs = tidy.doors(B, F, tar, walks, lay["poles"], ways, T, fronts, settled=True)
     changed.update(last)
     none = sum(q is not None and q[1][5] == 2 for q in changed.values())
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)
-    solid = [walk, *stairs] + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates]
+    solid = [walk, *stairs, *(p.buffer(pools.RIM) for p, _ in water)] + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates]
     taken = Cells(solid, 12)
     plants, cut = details.with_room(lay["plants"], taken)
     plants, aside, none_left = details.behind_walls(plants, F, [poly([b["ring"]]) for b in B])
     plants, again = details.with_room(plants, taken)
-    step_out("5_street", {"paint": painted, "bumps": [[*b, round(T.at(b[0], b[1]), 2)] for b in bumps], "crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
+    step_out("5_street", {"pools": [[[[round(x, 2), round(y, 2)] for x, y in p.exterior.coords[:-1]], c] for p, c in water], "paint": painted, "bumps": [[*b, round(T.at(b[0], b[1]), 2)] for b in bumps], "crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,
                           "paths": [rings(q) for q in pieces(walk, 0.2)], "wires": details.cables(lay["poles"], lay["spans"], B, Cells(asphalt), T),
                           "plants": plants, "doors": changed, "steps": [rings(q) for s in stairs for q in pieces(s)], "cracks": details.stand_apart(d["wc"]["details"]["cracks"], Cells(asphalt.difference(pit)), [c[:2] for c in used])})
     return f"{len(used)} crossings, {len(isles)} islands, {len(bumps)} speed bumps, {sum(map(len, painted.values()))} painted shapes ({unpainted} had no room), {len(K)} kerb stones, {len(F)} wall runs, {len(gates)} gates, {len(plants)} plants ({cut + again + none_left} had no room, {aside} moved or cut to stay behind their wall), {on_road} wall bays were on a road or in a house, {double} beside another wall, {len(changed)} doors with turned steps or another place, {none} without room for steps"

@@ -171,3 +171,4 @@ One line each. Replace a line when it changes; git keeps the history.
 - The device keeps a file only when its mark matches files.json of the published game, so old and new never mix; the /map page is never kept (session, 2027-01-01).
 - The land is White City's, with three spots put right after the Survey of Israel's measured heights (data/facts/land.json; Amit, 2027-01-02): two swellings of 3 to 4 m in town, and beyond the border in the east (1760, -914) a hill of up to 11 m that is not there.
   Everywhere else it was 2.4 m too high, which can't be seen and stays, and 1 to 3 m off without a pattern, which a line every 5 m can't correct.
+- Swimming pools come from the aerial only, each sorted by eye. The water's colour is the photo's; rim, depth and height over the lawn are a guess. A pool that our house or street covers by more than 40 % is left out until that is settled.
