@@ -13,6 +13,8 @@ const FAST = { man: 1.12, woman: 1.12 / 1.26 };
 const CLOSER = { thigh: 3.5, elbow: 7 };
 /** Radians a wrist is bent back, so that the knuckles are in line with the forearm. */
 const WRIST = 0.42;
+/** Radians the chest may be turned to the side while the fists are only held up. */
+const SIDE = 0.2;
 const Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
 
 export class Acting {
@@ -94,7 +96,7 @@ export class Acting {
     if (this.weight < 0.01) { this.weight = 0; for (let j = 0; j < 16; j++) B[j].quaternion.toArray(this.last, j * 4); this.last[65] = hips.y - this.rest.y; }
     else {
       const P = this.pose; this.bounce += dt * 0.62;
-      if (this.now) sample(this.now.c, this.now.t, this.woman, P); else if (on) sample(clip(this.other ? 'guard~' : 'guard'), this.bounce, this.woman, P);
+      if (this.now) sample(this.now.c, this.now.t, this.woman, P); else if (on) { sample(clip(this.other ? 'guard~' : 'guard'), this.bounce, this.woman, P); this.square(P); }
       // Over: straight back to standing from the last pose, and not by way of the bent stance of somebody who fights.
       else P.set(this.last);
       this.since += dt; const k = smooth(this.since, 0, this.ease);
@@ -126,6 +128,12 @@ export class Acting {
       // The body turns under the lying person, who stays where they are.
       this.q.setFromAxisAngle(Y, -turn).multiply(this.r.fromArray(this.from, 0)).toArray(this.from, 0);
     } else if ((n.wait -= dt) <= 0) { this.ends = n.kind === 'rise' ? 3.6 : 6; this.now = null; this.from.set(this.last); this.since = 0; this.ease = 0.2; }
+  }
+
+  /** Recorded boxers stand side-on, which looks wrong on somebody who just waits with the fists up: turned on the spot until the chest looks almost straight ahead. */
+  private square(P: Float32Array) {
+    const q = this.q.fromArray(P, 0).multiply(this.r.fromArray(P, 4)).multiply(this.r.fromArray(P, 8)), off = Math.atan2(2 * (q.x * q.z + q.y * q.w), 1 - 2 * (q.x * q.x + q.y * q.y));
+    this.q.setFromAxisAngle(Y, THREE.MathUtils.clamp(off, -SIDE, SIDE) - off).multiply(this.r.fromArray(P, 0)).toArray(P, 0);
   }
 
   /** Women's knees and elbows, a little closer together. */

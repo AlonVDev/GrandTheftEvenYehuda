@@ -54,6 +54,18 @@ test('after a fall or a blow one is upright within a second and a half, without 
   }
 });
 
+/** How far the chest is turned to the side against the way the body faces, degrees. */
+const aside = (bones: THREE.Object3D[]) => { const v = new THREE.Vector3(0, 0, 1).applyQuaternion(bones[0].quaternion.clone().multiply(bones[1].quaternion).multiply(bones[2].quaternion)); return Math.abs(Math.atan2(v.x, v.z)) * 57.3; };
+
+test('after any blow one faces forward again, with the fists up as well as without', () => {
+  for (const woman of [false, true]) for (const base of Object.keys(BLOWS)) for (const name of [base, `${base}~`]) for (const guard of [0.2, 9]) {
+    const { acting, bones } = body(woman), rest = bones[0].position.clone(), go = () => { for (const b of bones) b.quaternion.identity(); bones[0].position.copy(rest); acting.update(1 / 60, 0, STILL); };
+    acting.other = name.endsWith('~'); acting.guard = guard; acting.play(name, 'hit'); for (let i = 0; i < 300 && acting.now; i++) go(); for (let i = 0; i < 48; i++) go();
+    assert.ok(aside(bones) < 16, `${name}, ${guard} s: the chest is ${aside(bones).toFixed(0)} degrees to the side`);
+    if (guard < 1) assert.ok(aside(bones) < 6 && bent(bones) < 6, `${name}: not upright`);
+  }
+});
+
 test('a move with the other hand is its mirror image', () => {
   const a = clip('cross1'), b = clip('cross1~'); assert.equal(b.limb, 'hL'); assert.ok(Math.abs(a.at![0] + b.at![0]) < 1e-9 && a.at![2] === b.at![2]); assert.equal(clip('getupB~').yaw, -clip('getupB').yaw!);
   const i = BONES.indexOf('uL') * 4, j = BONES.indexOf('uR') * 4; assert.ok(Math.abs(a.q[j] - b.q[i]) < 1e-6 && Math.abs(a.q[j + 1] + b.q[i + 1]) < 1e-6);

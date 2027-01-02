@@ -22,7 +22,7 @@ export const HEAD = {
 /** The least turn of the body under a head that looks to `look`: standing, the neck does it alone up to a point; walking, the hips go with the way. */
 export function bodyUnder(look: number, body: number, vx: number, vz: number, turning: boolean): { to: number; turning: boolean } {
   const off = wrap(look - body);
-  if (Math.hypot(vx, vz) < 0.3) { const on = Math.abs(off) > 0.95 || (turning && Math.abs(off) > 0.12); return { to: on ? look : body, turning: on }; }
+  if (Math.hypot(vx, vz) < 0.3) { const on = Math.abs(off) > 0.6 || (turning && Math.abs(off) > 0.12); return { to: on ? look : body, turning: on }; }
   let way = wrap(Math.atan2(vx, vz) - look);
   if (Math.abs(way) > 1.75) way = wrap(way + Math.PI);
   return { to: look + way * 0.6, turning: false };
