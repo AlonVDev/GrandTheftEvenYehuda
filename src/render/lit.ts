@@ -14,7 +14,8 @@ export const LIT = {
   uCast: { value: [new THREE.Vector4(), new THREE.Vector4()] },
   uCastWay: { value: [new THREE.Vector4(0, 0, 1, 5.8), new THREE.Vector4(0, 0, 1, 5.8)] },
   /** Clouds in front of the sun, seen from above, and the place of that picture; last, how much of the sun a cloud takes. */
-  tShade: { value: empty() },
+  /** Not tShade: the last pass over the picture (post.ts) has one of that name, and every material shares these. */
+  tCloudShade: { value: empty() },
   uShadeAt: { value: new THREE.Vector4(0, 0, 0.001, 0) },
   /** Sunlight that the ground throws back up at walls and the undersides of things. */
   uBounce: { value: new THREE.Color(0, 0, 0) },
@@ -42,7 +43,7 @@ export const MOVING = new WeakMap<THREE.Material, THREE.Material>();
 export function lit(s: { uniforms: Record<string, THREE.IUniform> }) { Object.assign(s.uniforms, LIT, ROOM); }
 
 export const LIT_HEAD = /* glsl */ `
-uniform sampler2D tLamp, tShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize; uniform vec3 uRoom; uniform vec4 uYear, uWet;
+uniform sampler2D tLamp, tCloudShade; uniform vec4 uLampAt, uShadeAt; uniform float uLampY; uniform vec3 uBounce; uniform vec4 uCast[2], uCastWay[2], uRoomAt, uRoomSize; uniform vec3 uRoom; uniform vec4 uYear, uWet;
 /** 1 in the rooms of the house that stands open, 0 outside. */
 float inRoom(vec3 w){ vec2 d = w.xz-uRoomAt.xy, q = abs(vec2(dot(d,uRoomAt.zw),dot(d,vec2(-uRoomAt.w,uRoomAt.z)))); return uRoomSize.x > 0. && q.x < uRoomSize.x-.4 && q.y < uRoomSize.y-.4 && w.y > uRoomSize.z-.1 && w.y < uRoomSize.w ? 1. : 0.; }
 /** The light of one of the two lamps with a shadow at a place: the same sum as in the picture of the lamps. */
@@ -51,7 +52,7 @@ float lampAt(int i, vec3 at){ vec2 to = uCast[i].xz-at.xz; vec4 w = uCastWay[i];
 float carved = 1.;
 /** World place of a point in the frame of the camera. */
 vec3 worldOf(vec3 p){ return cameraPosition+p*mat3(viewMatrix); }
-float cloudShade(vec3 w){ return 1.-uShadeAt.w*texture2D(tShade,(w.xz-uShadeAt.xy)*uShadeAt.z+.5).r; }
+float cloudShade(vec3 w){ return 1.-uShadeAt.w*texture2D(tCloudShade,(w.xz-uShadeAt.xy)*uShadeAt.z+.5).r; }
 `;
 
 /** After the sun: what the ground throws back, less where it lies in the shade itself. `sunny` is the share of the sun that arrives here. */

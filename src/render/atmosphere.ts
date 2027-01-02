@@ -3,8 +3,8 @@
 
 /** Kilometres: radius of the earth, top of the air, height of the eye. */
 const EARTH = 6371, TOP = 6451, EYE = 0.1;
-/** Share of the light that a kilometre of air scatters (red, green, blue; a little more green than measured, or screens show violet), how high it reaches, and the same for haze; ozone takes light away. */
-const AIR = [0.0058, 0.0146, 0.0331], AIR_HIGH = 8, HAZE = 0.0085, HAZE_TAKES = 0.0094, HAZE_HIGH = 1.2, OZONE = [0.00065, 0.00188, 0.000085];
+/** Share of the light that a kilometre of air scatters (red, green, blue; matched to the sky of a noon in early summer, filmed here), how high it reaches, and the same for haze; ozone takes light away. */
+const AIR = [0.0072, 0.0138, 0.0365], AIR_HIGH = 8, HAZE = 0.0085, HAZE_TAKES = 0.0094, HAZE_HIGH = 1.2, OZONE = [0.00065, 0.00188, 0.000085];
 /** How strongly haze throws light forward. */
 const FORWARD = 0.74;
 /** Light that is scattered more than once comes from all sides, and by shorter ways than straight from the sun: it stays bluer at dusk. */

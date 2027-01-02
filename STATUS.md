@@ -43,6 +43,8 @@ Updated 2027-01-01.
   looks at, gets used to light and dark, loses colours at night and keeps a spot after looking into the sun. At night the street lamp overhead and the nearest headlights throw
   shadows, and indoors furniture and you shade the lamps, windows and sun (neither on simple phones). Shadows are sharp where
   things touch and soft further away (not on simple phones); sunlit ground lights up walls and rooms. Close by, stones, plaster and battens have a real depth.
+- Colours, garden walls and lamps follow a drive through the town filmed in 2021: field stone, reed mats, white pickets, grey slats and bougainvillea (which wall has what is a guess), slim green and turquoise
+  lamps on the filmed streets, and brick roadways on Beer Ganim, HaAd'ad, HaNurit, Savyon and Ya'ara (data/facts/street_look.json).
 - The year goes by the real date, or as picked on the big map: wild grass is green after the rains and straw in summer, meadows bloom in spring, plum, jacaranda and the few
   trees seen bare in the photos change their crowns, people wear jackets in the cold (src/game/climate.ts; the month averages are estimates, to be checked with the Meteorological Service).
   The weather is the real one of this moment (Open-Meteo), or the climate's, or picked: clouds, rain, thunderstorms, dust days, haze. Rain wets and darkens streets, fills puddles that mirror the street
@@ -52,7 +54,7 @@ Updated 2027-01-01.
   ones in three levels of detail, strong phones 8 and light phones 4 in two; the same person a second time wears other colours. Not on light phones: pores, threads, the second shine.
 - People hit, kick, dodge, flinch, fall and get up with recorded movement, men and women each in their own way (src/game/brawl.ts, acting.ts): left click or J hits, right click or K kicks, C ducks;
   RB, LB and B on a gamepad; buttons on a phone. 35 blows, each with either hand or foot; joints swing after the body (src/game/loose.ts). By hand walls only get scuffs and hairline cracks, cars faint dents; panes and light things break (Life.struck); inside houses and shops walls don't show it yet. Shift sprints: full speed takes a few seconds and lasts about 14. Not yet: weapons, police.
-- Trees are grown in code (src/render/treegrow.ts): twelve kinds, each with its own trunk, bark, boughs, leaves, fruit and roots that run into the ground. Lawns and wild grass are
+- Trees are grown in code (src/render/treegrow.ts): thirteen kinds, each with its own trunk, bark, boughs, leaves, fruit and roots that run into the ground. Lawns and wild grass are
   blades on every device; bare earth and sand have clods, grains and loose stones. Feet and tyres leave prints, press grass flat until it stands up again, and throw grains that fly,
   bounce and lie; dry earth gives dust. Cars have less grip and roll out sooner on soft ground (src/world/soft.ts, src/game/trails.ts; grip is an estimate).
 - Cars drive, brake and slide with real weights, power and grip (src/game/carspecs.ts, from memory).

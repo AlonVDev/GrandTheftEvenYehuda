@@ -46,6 +46,9 @@ One line each. Replace a line when it changes; git keeps the history.
   the real bend can't be seen from the ground (Amit asked for a round, real sky with real clouds, 2026-12-31).
 - The day goes round in about 20 minutes and starts at half past nine (src/render/daylight.ts holds its colours). Night is yellow, and its light comes
   only from things that shine in reality: moon, street lamps, windows, shops and headlamps (Amit, 2026-12-28). Maps are always drawn by day.
+- Sky, leaves, asphalt and paving have the colours measured in a drive filmed in 2021, from 15 of its places with the game's camera at the same spot (Alon, 2027-01-02): differences were matched, not
+  every shade, since the camera changes colours a little. Lamps and brick roadways follow it on the streets it shows (data/facts/street_look.json). The mix of field stone, reed mats, pickets, grey
+  slats and climbers on garden walls is a guess by place in that mix (`as_filmed` in data/build/walls.py); lines and plots stay the aerial's. Golden shower trees are a guess too (treekinds.py).
 - The edge of a shadow widens with the distance to what throws it, more than under a clear sky, and sunlit ground throws light back at walls; the sky is a fifth
   darker and the sun stronger, so that shade stands out (Amit asked for softer light and more shadows, 2026-12-31). Simple phones keep one kind of edge.
 - Joints, plaster and boards have a real depth close by (src/render/depth.ts), not on simple phones. The grain of the plaster is a guess (session, 2026-12-31).

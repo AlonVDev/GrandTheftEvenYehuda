@@ -105,10 +105,12 @@ export interface Building {
 }
 export interface Fence {
   kind: "front" | "side" | "rear";
-  wall?: "plaster" | "stone";
+  wall?: "plaster" | "stone" | "rubble";
   h: number;
-  panel?: "rail" | "slat" | "mesh";
+  panel?: "rail" | "slat" | "mesh" | "reed" | "picket";
   ph?: number;
+  /** Plants that hang over the top: leaves, or in flower */
+  climber?: "leaf" | "pink" | "purple";
   hedge?: number;
   color: string;
   tint: string;
@@ -117,9 +119,9 @@ export interface Fence {
 export interface Gate {
   at: Numbers;
   angle: number;
-  wall?: "plaster" | "stone";
+  wall?: "plaster" | "stone" | "rubble";
   h: number;
-  panel?: "rail" | "slat" | "mesh";
+  panel?: "rail" | "slat" | "mesh" | "reed" | "picket";
   ph?: number;
   hedge?: number;
   color: string;

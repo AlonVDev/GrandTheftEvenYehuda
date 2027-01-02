@@ -16,7 +16,7 @@ import { rubble } from './rubble.ts';
 const WALL = { from: 6.5, tall: 2.2, hedge: 2, most: 0.72, grain: 0.24, reach: 1.7 };
 /** Numbers per stretch in a tile's list, half the thickness of a wall and how far a hedge stands beside its line. */
 const BAY = 9, HALF = 0.12, BESIDE = 0.66;
-const PANELS = { ey_fen3_rail: 1, ey_fen3_slat: 1, ey_fen3_mesh: 1 }, LEAVES = { hedge_leaves: 1 };
+const PANELS = { ey_fen3_rail: 1, ey_fen3_slat: 1, ey_fen3_mesh: 1, ey_fen3_reed: 1, ey_fen3_picket: 1 }, LEAVES = { hedge_leaves: 1 };
 
 interface Stretch { ax: number; ya: number; az: number; bx: number; yb: number; bz: number; high: number; full: number; hedge: number }
 /** A stretch that was hit before: its pieces, the holes in it and the blocks that still stand. */

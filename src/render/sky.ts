@@ -155,7 +155,7 @@ export class Sky {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.soft = [0, 1].map(() => this.pmrem.fromScene(this.only, 0, 0.1, 50));
     this.street = this.soft[0].texture; scene.environment = this.soft[1].texture;
-    LIT.tShade.value = this.clouds.shade.texture;
+    LIT.tCloudShade.value = this.clouds.shade.texture;
     scene.add(this.dome);
     scene.fog = new THREE.Fog(new THREE.Color(), LIGHT.hazeFrom, LIGHT.hazeTo);
 

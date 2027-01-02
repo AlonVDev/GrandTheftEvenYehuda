@@ -10,13 +10,19 @@ type Kind = Pick<Fence, 'wall' | 'h' | 'panel' | 'ph' | 'hedge' | 'color' | 'tin
 const COPING = rgb('#ddd5c4'), LEAF = rgb('#4c5f2a');
 const MODEL: Record<Panel, { name: string; w: number; h: number }> = {
   rail: { name: 'ey_fen3_rail', w: 1.2, h: 1 }, slat: { name: 'ey_fen3_slat', w: 1.2, h: 1.02 }, mesh: { name: 'ey_fen3_mesh', w: 2, h: 1.04 },
+  reed: { name: 'ey_fen3_reed', w: 1.2, h: 1 }, picket: { name: 'ey_fen3_picket', w: 1.2, h: 1.02 },
 };
 /** How far a hedge stands behind its wall: half the wall and the furthest leaf (LEAF_OUT in src/render/hedge.ts). */
 export const BEHIND = 0.66;
 export const HALF = 0.12;
 const PILLAR = 0.2;
 /** Real wood and stone are darker than White City's tints, which it multiplied with a picture. */
-const color = (q: Kind): RGB => (q.wall === 'stone' ? shade(rgb(q.color), 0.86) : rgb(q.color));
+const color = (q: Kind): RGB => (q.wall === 'stone' ? shade(rgb(q.color), 0.86) : q.wall === 'rubble' ? fieldStone(rgb(q.color)) : rgb(q.color));
+/** Field stones share the material of hewn ones: a colour without any blue tells the shader to lay stones of any shape (surfaces.ts). */
+const fieldStone = (c: RGB): RGB => [c[0], c[1], 0];
+const surface = (q: Kind) => (q.wall === 'rubble' ? 'stone' : q.wall!);
+/** Colour of what climbs over a wall, beside the green of hedges (src/render/hedge.ts). */
+const CLIMBER: Record<NonNullable<Fence['climber']>, RGB[]> = { leaf: [[0.9, 0.95, 0.9]], pink: [[3.4, 0.5, 3.6], [0.85, 0.9, 0.8]], purple: [[2, 0.5, 5], [0.8, 0.9, 0.8]] };
 const panelColor = (q: Kind): RGB => shade(rgb(q.tint), q.panel === 'slat' ? 0.8 : 1);
 
 export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: Solid, bays: number[] = []) {
@@ -37,7 +43,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: So
     bays.push(a[0], za, -a[1], b[0], zb, -b[1], q.wall ? q.h : 0, full, q.hedge ?? 0);
     if (q.wall && q.h > 0) {
       shade.quad([a[0], a[1], low], [b[0], b[1], low], [b[0], b[1], zb + q.h], [a[0], a[1], za + q.h]);
-      slab(m, q.wall, side, i, HALF, low, low, za + q.h, zb + q.h, c);
+      slab(m, surface(q), side, i, HALF, low, low, za + q.h, zb + q.h, c);
       slab(m, 'paint', side, i, HALF + 0.045, za + q.h, zb + q.h, za + q.h + 0.065, zb + q.h + 0.065, COPING);
     }
     if (q.panel && q.ph) {
@@ -48,12 +54,14 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: So
         items.put(p.name, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, za + (zb - za) * t + q.h + 0.065, yaw, w, (q.ph - 0.065) / p.h, 1, ((zb - za) / l) * w, tint);
       }
     }
+    if (f.climber) climbers(items, a, b, full, f.climber);
     if (q.hedge) hedge(m, items, a, b, q.hedge, LEAF, q.wall ? BEHIND : 0, i === 0, i === n - 2);
   }
   if (!q.wall) return;
   for (let i = 0; i < n; i++) {
     const end = i === 0 || i === n - 1, turn = !end && Math.abs(cross(dir(P[i - 1], P[i]), dir(P[i], P[i + 1]))) > 0.3;
-    if (end || turn || (q.panel && q.panel !== 'mesh') || i % 3 === 0) {
+    // Walls run long without pillars; railings and pickets have one every third bay.
+    if (end || turn || ((q.panel === 'rail' || q.panel === 'picket') && i % 3 === 0)) {
       const p = P[i], d = dir(P[Math.max(0, i - 1)], P[Math.min(n - 1, i + 1)]);
       const h = pillar(m, q, p, d, c);
       for (const [x, y] of [d, [-d[1], d[0]]]) shade.quad([p[0] - x * PILLAR, p[1] - y * PILLAR, p[2]], [p[0] + x * PILLAR, p[1] + y * PILLAR, p[2]], [p[0] + x * PILLAR, p[1] + y * PILLAR, h], [p[0] - x * PILLAR, p[1] - y * PILLAR, h]);
@@ -64,7 +72,7 @@ export function fence(f: Fence, m: Meshes, items: Items, solid: Solid, shade: So
 /** Returns the height of its top. */
 function pillar(m: Meshes, q: Kind, p: number[], d: XY, c: RGB): number {
   const h = q.panel === 'mesh' ? q.h + 0.06 : q.h + (q.ph ?? 0) + 0.12;
-  m.box(q.wall!, p[0], p[1], p[2] - 0.35, p[2] + h, PILLAR, PILLAR, d[0], d[1], c);
+  m.box(surface(q), p[0], p[1], p[2] - 0.35, p[2] + h, PILLAR, PILLAR, d[0], d[1], c);
   m.box('paint', p[0], p[1], p[2] + h, p[2] + h + 0.07, PILLAR + 0.04, PILLAR + 0.04, d[0], d[1], COPING);
   return p[2] + h + 0.07;
 }
@@ -100,6 +108,20 @@ function slab(m: Meshes, s: 'plaster' | 'stone' | 'paint', at: (i: number, k: nu
   m.face(s, [at(i, half, a0), at(i + 1, half, b0), at(i + 1, half, b1), at(i, half, a1)], c);
   m.face(s, [at(i + 1, -half, b0), at(i, -half, a0), at(i, -half, a1), at(i + 1, -half, b1)], c);
   m.face(s, [at(i, half, a1), at(i + 1, half, b1), at(i + 1, -half, b1), at(i, -half, a1)], c);
+}
+
+/** Creepers in clumps over the top of a bay, more on some than on others; flowers and leaves mixed. */
+function climbers(items: Items, a: number[], b: number[], top: number, kind: NonNullable<Fence['climber']>) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 0.55), yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  for (let i = 0; i < n; i++) {
+    const r = Math.abs(Math.sin((a[0] + i) * 91.7 + a[1] * 47.3) * 4375.85) % 1, q = (r * 57.3) % 1, turned = q > 0.5;
+    const t = (i + 0.1 + r * 0.5 + (turned ? 0.8 : 0)) / (n + 1), x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+    const thick = Math.sin(x * 0.55 + y * 0.35) + Math.sin(x * 0.21 - y * 0.47);
+    if (thick < -0.35) continue;
+    const high = Math.min(top * 0.85, 0.3 + 0.4 * (thick + 0.35) * (0.4 + q) + r * 0.4), tones = CLIMBER[kind], rise = (b[2] - a[2]) / l;
+    // every other clump is turned round and hangs at its own height, so no rows of leaves show
+    items.put('hedge_leaves', x, y, a[2] + (b[2] - a[2]) * t + top + 0.1 + q * 0.12 - high, yaw + (turned ? Math.PI : 0), 0.85 + r * 0.3, high, 0.62 + q * 0.2, turned ? -rise : rise, tones[q < 0.72 || tones.length < 2 ? 0 : 1]);
+  }
 }
 
 /** Metres of hedge per repeated piece of leaves. */

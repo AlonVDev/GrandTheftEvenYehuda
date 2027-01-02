@@ -43,13 +43,13 @@ export interface BuiltTile {
   homes: Home[];
 }
 
-const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#6b6c6e'), blue: rgb('#4c6284') };
+const WHITE = rgb('#ffffff'), PAINTS: Record<string, RGB> = { white: rgb('#e4e4de'), yellow: rgb('#d9a520'), tar: rgb('#525355'), blue: rgb('#4c6284') };
 /** Triangles. */
 const SOLID_PIECE = 6000;
 const RAIL = { half: 2, thick: 0.1, height: 0.86 };
 // Share of lawn, dry grass, soil and sand per ground class of the map (see Cover in the schema).
 const COVER: [number, number, number, number][] = [[0, 0.7, 0.3, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [0, 0, 0, 0], [0.55, 0, 0.45, 0], [0, 0, 1, 0]];
-const POSTS: Record<string, [number, number]> = { pole: [0.16, 9], lamp_green: [0.14, 6], lamp_modern: [0.12, 6], palm_trunk: [0.24, 7], ey_cypress: [0.35, 6], traffic_light: [0.1, 3.4], sign: [0.05, 2.3], crossing: [0.05, 2.9], lamp_median: [0.14, 9],
+const POSTS: Record<string, [number, number]> = { pole: [0.16, 9], lamp_green: [0.14, 6], lamp_modern: [0.12, 6], lamp_slim: [0.1, 7.4], lamp_teal: [0.1, 4.8], palm_trunk: [0.24, 7], ey_cypress: [0.35, 6], traffic_light: [0.1, 3.4], sign: [0.05, 2.3], crossing: [0.05, 2.9], lamp_median: [0.14, 9],
   sail: [0.08, 3], bin: [0.3, 1.05], park_bin: [0.24, 1.05], trash_bag: [0.26, 0.5], hydrant: [0.16, 0.85],
 };
 const TRUNK = { radius: 0.24, height: 3 };

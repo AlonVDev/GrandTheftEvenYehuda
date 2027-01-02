@@ -2,6 +2,7 @@
 import math
 
 from common import Cells, border, lines, pieces, poly, read, rings, union
+from treekinds import dice
 from shapely import line_merge, prepare
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.ops import nearest_points
@@ -133,6 +134,45 @@ def bends(line):
     return out + [run + [line[-1]]]
 
 
+REED, PICKET, ALUMINIUM = "#aca08a", "#efece4", "#8d9194"
+FIELD_STONE = ["#b3aa98", "#bdb29c", "#a69e8f"]
+
+
+def as_filmed(rec, gates):
+    """The mix of garden walls the 2021 drive shows, which White City's types lack: field stone, reed mats, white pickets, grey metal slats
+    and climbers that hang over the top. Which wall has what is a guess (by place, always the same); heights and lines stay. A gate follows its wall."""
+    ends = []
+    for f in rec:
+        if not f.get("wall"):
+            continue
+        old, (x, y) = (f["wall"], f["h"], f.get("panel"), f.get("ph")), f["pts"][0][:2]
+        r, s, t = (dice(x * 10, y * 10, k) for k in (31, 32, 33))
+        stone, panel, new = f["wall"] == "stone", f.get("panel"), {}
+        if stone and not panel and not f.get("hedge"):
+            new = {"wall": "rubble"} if r < 0.55 else {}
+        elif stone and panel == "rail":
+            new = {"wall": "rubble", "panel": "picket", "tint": PICKET, "h": 0.75, "ph": 0.85} if r < 0.14 else {"wall": "rubble", "h": max(f["h"], 0.55), "ph": min(f["ph"], 0.95)} if r < 0.42 else {"wall": "rubble", "panel": "reed", "tint": REED, "h": 0.7, "ph": 1.2} if r < 0.52 else {}
+        elif stone and panel == "slat":
+            new = {"panel": "slat", "tint": ALUMINIUM} if r < 0.34 else {"wall": "rubble", "h": 0.8, "ph": 0.9} if r < 0.55 else {"panel": "reed", "tint": REED} if r < 0.68 else {}
+        elif panel == "slat":
+            new = {"tint": ALUMINIUM} if r < 0.48 else {"panel": "reed", "tint": REED} if r < 0.6 else {}
+        elif panel == "rail":
+            new = {"panel": "picket", "tint": PICKET} if r < 0.25 else {}
+        elif not panel and not f.get("hedge") and 0.8 < f["h"] < 1.4:
+            new = {"panel": "slat", "ph": 0.6, "tint": ALUMINIUM} if r < 0.12 else {"panel": "reed", "ph": 0.9, "tint": REED} if r < 0.2 else {}
+        if new.get("wall") == "rubble":
+            new["color"] = FIELD_STONE[int(s * 3)]
+        f.update(new)
+        if f["kind"] == "front" and not f.get("hedge") and f["h"] + f.get("ph", 0) > 1 and t < 0.24:
+            f["climber"] = ["leaf", "pink", "leaf", "purple"][int(t / 0.06)]
+        ends.append((f, old))
+    tree = STRtree([LineString([p[:2] for p in f["pts"]]) for f, _ in ends])
+    for g in gates:
+        i = tree.nearest(Point(g["at"][:2])) if ends else None
+        if i is not None and ends[i][1] == (g.get("wall"), g["h"], g.get("panel"), g.get("ph")):
+            g.update({k: ends[i][0][k] for k in ("wall", "h", "panel", "ph", "color", "tint") if k in ends[i][0]})
+
+
 def one_kind(look, least=3):
     """Stretches of fewer bays than `least` take the type of their longer neighbour, the shortest first."""
     while True:
@@ -219,4 +259,5 @@ def fences(plots, buildings, paving, T, area, types):
             q = types.look((x - c, y - s), (x + c, y + s), 1)
             if q:
                 gates[tuple(g["at"])] = {**g, **q}
+    as_filmed(rec, gates.values())
     return rec, list(gates.values()), paths

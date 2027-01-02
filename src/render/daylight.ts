@@ -32,7 +32,7 @@ const LOOKS: [number, Look][] = [
   [-1, { top: '#2b4a80', horizon: '#c08a80', ground: '#4c413c', sun: '#ff6a2c', sunPower: 0.05, fillTop: '#5d6d92', fillHorizon: '#a98f92', fillGround: '#5e514a', skyPower: 1, cloud: '#ff9a72', shade: '#5a5878', exposure: 0.95 }],
   [4, { top: '#3a65a6', horizon: '#e6b48e', ground: '#75695c', sun: '#ff9148', sunPower: 3.9, fillTop: '#8396ba', fillHorizon: '#cdb4a4', fillGround: '#857565', skyPower: 1, cloud: '#ffc08c', shade: '#8a86a0', exposure: 0.78 }],
   [14, { top: '#3f74b8', horizon: '#dfd6cc', ground: '#8a8073', sun: '#ffcf98', sunPower: 4.6, fillTop: '#a3b7d4', fillHorizon: '#dfd8cf', fillGround: '#a89a86', skyPower: 1.12, cloud: '#ffeedb', shade: '#a9b0c4', exposure: 0.68 }],
-  [30, { top: '#3f7ac4', horizon: '#d3e0ea', ground: '#8f887c', sun: '#ffedd2', sunPower: 5.1, fillTop: '#b3c4dc', fillHorizon: '#e4e6e6', fillGround: '#b3a794', skyPower: 1.14, cloud: '#fffefa', shade: '#ccd4e2', exposure: 0.66 }],
+  [30, { top: '#4c8bd6', horizon: '#d3e0ea', ground: '#8f887c', sun: '#ffedd2', sunPower: 5.1, fillTop: '#b3c4dc', fillHorizon: '#e4e6e6', fillGround: '#b3a794', skyPower: 1.14, cloud: '#fffefa', shade: '#ccd4e2', exposure: 0.66 }],
 ];
 const COLORS = ['top', 'horizon', 'ground', 'sun', 'fillTop', 'fillHorizon', 'fillGround', 'cloud', 'shade'] as const, AMOUNTS = ['sunPower', 'skyPower', 'exposure'] as const;
 export type Tone = Record<(typeof COLORS)[number], [number, number, number]> & Record<(typeof AMOUNTS)[number], number>;

@@ -22,6 +22,7 @@ from houseparts import HouseParts
 from scipy.spatial import cKDTree
 from shapely import prepare
 from shapely.geometry import LineString, Point, box
+from shapely.strtree import STRtree
 from tidy import put_door
 
 Roads = import_module("5_street").Roads
@@ -30,7 +31,7 @@ PAVED = {"primary", "secondary", "tertiary", "residential", "living_street", "se
 
 SIDEWALK, MARK, TAR, PATH, BED = 0.15, 0.012, 0.004, 0.04, 0.14
 ISLAND_PAVING = "cream"
-CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "lamp_median": "lamp_median", "crossing_pole": "crossing_pole", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
+CLASSES = {"lamp_green": "lamp_green", "lamp_modern": "lamp_modern", "lamp_led": "lamp_modern", "lamp_walk": "lamp_modern", "lamp_median": "lamp_median", "lamp_slim": "lamp_slim", "lamp_teal": "lamp_teal", "crossing_pole": "crossing_pole", "bus_stop": "bus_stop", "bench_green": "bench_green", "bench_wood": "bench_wood",
            "hoop_rail": "hoop_rail", "manhole": "manhole", "manhole_sq": "manhole_sq", "drain_grate": "drain_grate", "elec_cabinet": "elec_cabinet", "hydrant": "hydrant", "park_bin": "park_bin",
            "recycling_point": "recycling_point", "palm_trunk": "palm_trunk", "ey_cypress": "ey_cypress", "traffic_light": "traffic_light", "sign_stop": "sign_stop", "sign_yield": "sign_yield",
            **{k: k for k in ("tombstone", "trash_bag", "bin_240", "bin_walk", "pylon_hv", "kit_gas", "kit_gset")}}
@@ -40,7 +41,26 @@ TRUNK = 0.5  # metres from the middle of a trunk to the next thing
 SOIL, PAVING = 4, 5  # classes of the ground cover
 COVERS = {"lawn": 1, "dry": 2, "soil": SOIL, "sand": 3, "paved": PAVING}
 TRAFO = (0.48, 6.25)  # how far behind its pole a transformer hangs, and how high
-ON_PAVING = {"crossing_pole", "lamp_median", "lamp_green", "lamp_modern", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
+ON_PAVING = {"crossing_pole", "lamp_median", "lamp_green", "lamp_modern", "lamp_slim", "lamp_teal", "bench_green", "bench_wood", "bus_stop", "hoop_rail", "palm_trunk", "hydrant", "park_bin", "elec_cabinet", "traffic_light", "sign_stop", "sign_yield"}
+
+FILMED = 14  # metres from the middle of a filmed street to its lamps
+
+
+def filmed_lamps(places, kinds, roads):
+    """Lamps along a street that was filmed are of the kind seen there; those of White City's own videos stay."""
+    unknown = set(kinds) - {r.get("name") for r in roads}
+    if unknown:
+        raise SystemExit(f"data/facts/street_look.json: no such streets: {sorted(unknown)}")
+    named = [r for r in roads if r.get("name") and len(r["pts"]) > 1]
+    tree, out = STRtree([LineString(r["pts"]) for r in named]), {k: v for k, v in places.items() if k not in ("lamp_green", "lamp_modern")}
+    for k in ("lamp_green", "lamp_modern"):
+        for q in places.get(k, []):
+            i = tree.nearest(Point(q[:2]))
+            kind = kinds.get(named[i]["name"]) if tree.geometries[i].distance(Point(q[:2])) < FILMED else None
+            if isinstance(kind, list):
+                kind = next(c for lo, hi, c in kind if lo <= q[1] < hi)
+            out.setdefault(kind or k, []).append(q)
+    return out
 
 
 def b64(a):
@@ -86,8 +106,24 @@ class Town:
         paint = {k: [poly(q) for q in v] for k, v in st["paint"].items()}
         self.paint = {"white": Cells(union([poly(s) for s in st["stripes"]] + paint.pop("white"))), **{k: Cells(union(v)) for k, v in paint.items()}}
         # streets laid with stones instead of asphalt, and pavements with their own colour
-        others = union([LineString(r["pts"]).buffer(r["w"] / 2 + 0.6) for r in roads if r["id"] not in self.built.roads])
-        self.stones = {self.built.roads[r["id"]]: Cells(LineString(r["pts"]).buffer(r["w"] / 2 + 2).intersection(asphalt).difference(others)) for r in roads if r["id"] in self.built.roads}
+        look = read("data/facts/street_look.json")
+        bricks = {r["id"]: look["bricks"][r["name"]] for r in roads if r.get("name") in look["bricks"]}
+        laid = {**bricks, **self.built.roads}
+        others = union([LineString(r["pts"]).buffer(r["w"] / 2 + 0.6) for r in roads if r["id"] not in laid])
+        cars = [r for r in roads if r["id"] not in laid and r["class"] in PAVED - {"service"}]
+
+        def mine(r):
+            """The roadway of a street laid with stones. Bricks seen on film stop straight across, before the corner with a street of asphalt."""
+            line, w = LineString(r["pts"]), r["w"] / 2 + 2
+            if r["id"] not in bricks:
+                return line.buffer(w).intersection(asphalt).difference(others)
+            met = [(LineString(o["pts"]), o["w"] / 2) for o in cars]
+            met = [(o, half) for o, half in met if o.distance(line) < 1]
+            left = line.difference(union([o.intersection(line.buffer(1)).buffer(half + 4.5) for o, half in met]))
+            ends = [Point(p).buffer(w) for p in (r["pts"][0], r["pts"][-1]) if left.distance(Point(p)) < 0.01]
+            return union([left.buffer(w, cap_style="flat"), *ends]).intersection(asphalt).difference(union([o.buffer(half + 0.6) for o, half in met]))
+
+        self.stones = {s: Cells(union([mine(r) for r in roads if laid.get(r["id"]) == s])) for s in sorted(set(laid.values()))}
         self.beds = Cells(union([poly(q) for i in lay["islands"] for q in i.get("bed", [])]))
         self.islands = Cells(union([poly(i["shape"]) for i in lay["islands"]]))
         self.rounds = Cells(union([poly(i["shape"]) for i in lay["islands"] if i["kind"] == "round"]))
@@ -100,7 +136,7 @@ class Town:
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
         # the way out of every door, with room to walk
         doorstep = Cells(union([poly(p).buffer(0.55) for p in st["steps"]]))
-        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2]) and not self.campus.area.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs + self.campus.facts["signs"]
+        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2]) and not self.campus.area.has(*q[:2])] for k, v in {**filmed_lamps(lay["places"], look["lamps"], roads), **self.built.standing}.items()}, d["shops"] + self.built.signs + self.campus.facts["signs"]
         self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
         self.trees = [t for t in self.trees if not self.campus.area.has(*t[:2])] + self.campus.trees
         street = [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])]
@@ -190,7 +226,7 @@ class Town:
         for k, v in self.campus.floors.items():
             add(f"{k}:campus", union(v), self.campus.lift, self.campus.turn if k.startswith("paving") else False)
         for k, v in sorted(self.paint.items()):
-            add(f"paint:{k}", v.near(here), TAR if k == "tar" else MARK)
+            add(f"paint:{k}", v.near(here).difference(union(list(stones.values()))) if k == "tar" else v.near(here), TAR if k == "tar" else MARK)
         return out
 
     def props(self, x0, y0):
@@ -230,7 +266,7 @@ class Town:
         return b64(a)
 
     def cracks(self, here):
-        return [[round(c[0], 2), round(c[1], 2), round(self.T.at(c[0], c[1]), 2), round(c[2], 3), round(c[3] / 100, 2), round(c[4] / 100, 2), int(c[5]), int(c[6])] for c in here]
+        return [[round(c[0], 2), round(c[1], 2), round(self.T.at(c[0], c[1]), 2), round(c[2], 3), round(c[3] / 100, 2), round(c[4] / 100, 2), int(c[5]), int(c[6])] for c in here if not any(stones.has(*c[:2]) for stones in self.stones.values())]
 
     def tile(self, ix, iy):
         a, g, size, T = self.area, self.g, self.size, self.T

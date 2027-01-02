@@ -21,6 +21,7 @@ The /map page shows the first table.
 | Tree heights already in White City (Meta and WRI canopy height maps, 1 m) | https://registry.opendata.aws/dataforgood-fb-forestsv2/ | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | as in White City | "Tree heights: Meta and World Resources Institute, CC BY 4.0" |
 | KartaView street photos, looked at for White City's garden walls, pavements and house colours; no picture is kept here (places: data/in/wc/photo_spots.json) | https://kartaview.org | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | photographed 2017 to 2026, used by White City in December 2026 | listed here and on the /map page |
 | Videos by Amit, looked at for White City's walls, streets, Karaso centre, mall (outside and inside), campus, HaMeyasdim Street beside the library and the inside of Irus HaArgaman 8 (January 2027); no picture is kept here (places: data/in/wc/photo_spots.json) | https://github.com/amitagiv/white-city | our own | December 2026 | "White City by Amit" |
+| Drive through Even Yehuda, video by the channel MY LITTLE ISRAEL, given by Alon; looked at for the colours of sky, leaves, asphalt and paving, the kinds of garden walls and street lamps, brick roadways and trees in flower (data/facts/street_look.json); no picture is kept here | file from Alon, no page given | all rights with the channel: only looked at, nothing copied | filmed in early summer 2021, read 2027-01-02 | listed here |
 
 ## Models, textures and movement
 

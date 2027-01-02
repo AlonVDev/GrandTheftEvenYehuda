@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 FICUS, OLIVE, JACARANDA, CITRUS, EUCALYPTUS, PINE = range(6)
-MORE = ["stonepine", "carob", "mulberry", "poinciana", "lemon", "pomegranate"]
+MORE = ["stonepine", "carob", "mulberry", "poinciana", "cassia", "lemon", "pomegranate"]
 BLOCK = 45         # metres: big trees of one kind stand together, as they were planted
 ORCHARD = (9, 6)   # metres, and citrus trees within them: an orchard has one kind
 
@@ -36,7 +36,7 @@ def finer(trees, kinds, known):
         if k == FICUS:
             new = "carob" if r < 0.24 and h < 1.6 else "mulberry" if r > 0.86 else None
         elif k == JACARANDA:
-            new = "poinciana" if r < 0.34 and w / h > 1.3 else None
+            new = "poinciana" if r < 0.34 and w / h > 1.3 else "cassia" if r > 0.9 else None
         elif k == PINE:
             new = "stonepine" if r < 0.45 and w / h > 1.5 else None
         elif k == CITRUS and not row[id(t)]:

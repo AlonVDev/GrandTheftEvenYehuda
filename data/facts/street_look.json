@@ -1,0 +1,17 @@
+{
+ "note": "How streets look beyond their shape, read by eye from the 2021 drive through the town (docs/sources.md). lamps: the kind of street lamp along a street, by its name in data/in/wc/streets.json; a list gives [from y, to y, kind] in metres north for a street with several. bricks: streets whose roadway is laid with small bricks, with the paving style that comes nearest. Streets that were not filmed are not listed and keep White City's.",
+ "lamps": {
+  "העצמאות": "lamp_slim",
+  "תל צור": "lamp_slim",
+  "השומרון": "lamp_slim",
+  "ההדרים": [[-9999, 150, "lamp_slim"], [150, 9999, "lamp_modern"]],
+  "בן גוריון": "lamp_modern",
+  "הבנים": "lamp_teal",
+  "הנוטר": [[-9999, 690, "lamp_modern"], [690, 9999, "lamp_teal"]],
+  "הנורית": "lamp_teal",
+  "המחתרת": "lamp_teal",
+  "סביון": "lamp_teal",
+  "באר גנים": "lamp_teal"
+ },
+ "bricks": { "הנורית": "umber", "סביון": "umber", "באר גנים": "umber", "עדעד": "umber", "יערה": "umber" }
+}

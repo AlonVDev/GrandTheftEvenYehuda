@@ -140,7 +140,7 @@ export function leaves(t: Skeleton, d: Detail): Soup {
     const up = unit(add(add(add(unit(sub(t.at[node], t.at[back])), away, 0.7), jitter(1.5)), [0, 0.35 - k.hang * 1.7, 0])), face = unit(add(away, jitter(1.3))), side = unit(cross(up, face)), flat = cross(side, up);
     const h = size * (0.75 + rnd() * 0.5), half = h * 0.47, n = s.pos.length / 3, normal = unit(add(add(away, flat, 0.25), [0, 0.35, 0]));
     // Dark inside and under the crown, light on its skin.
-    const tone = (0.42 + 0.58 * d0 * d0) * (0.72 + 0.28 * Math.min(1, Math.max(0, (at[1] - k.mid + k.down) / (k.up + k.down)) * 1.5)) * (0.86 + rnd() * 0.28), foot = add(at, up, -0.1 * h), top = add(foot, up, h);
+    const tone = (0.08 + 0.97 * d0 ** 3.2) * (0.42 + 0.6 * Math.min(1, Math.max(0, (at[1] - k.mid + k.down) / (k.up + k.down)) * 1.5)) * (0.86 + rnd() * 0.28), foot = add(at, up, -0.1 * h), top = add(foot, up, h);
     if (d.bent) {
       // Folded along its stalk, with the tip hanging.
       const droop = add([0, -0.16 * h, 0], flat, -0.05 * h), lift = 0.2 * h;

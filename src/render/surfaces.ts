@@ -45,6 +45,11 @@ vec2 grit(vec2 p){ vec2 i = floor(p), f = p-i; float a = 9., n = 0.; for(int y=-
 /** A lump of earth: the slope of its side, the distance to its middle, and a number of its own. */
 vec4 lump(vec2 p){ vec2 i = floor(p), f = p-i, s = vec2(0.); float a = 9., n = 0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = vec2(x,y), c = i+g; float h = rnd(c); vec2 r = g+vec2(h,rnd(c+31.7))*.8+.1-f; float d = dot(r,r); if(d < a){ a = d; n = rnd(c+7.1); s = r; } } a = sqrt(a); return vec4(-s/max(a,.05)*a*1.6,a,n); }
 float joint(float i, float r){ return i*.46+(rnd(vec2(i,r))-.5)*.25; }
+/** 1 on a garden wall of field stones, whose colour has no blue (fence.ts). fieldStone: metres to the next stone, and the number of this one; fieldSide is the way out from its middle. */
+float fieldWall = 0.; vec2 fieldSide;
+vec4 fieldStone(vec2 q){ vec2 g = q*vec2(5.2,7.)+sin(q.yx*vec2(17.,13.))*.13, c = floor(g), a = vec2(0.), b = vec2(0.), id = c; float da = 9., db = 9.;
+  for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 n = c+vec2(float(i),float(j)), p = n+vec2(rnd(n),rnd(n+31.7))*.84+.08; float l = length(p-g); if(l<da){ db = da; b = a; da = l; a = p; id = n; } else if(l<db){ db = l; b = p; } }
+  fieldSide = g-a; return vec4(dot(g-(a+b)*.5,normalize(a-b))/6.,0.,id); }
 /** How much of the street a wet place mirrors, for the finishing pass (post.ts): it travels in the fourth value of the picture, below zero. */
 float wetMirror = 0.;
 /** Rings of falling drops on standing water: a slope. p in metres. */
@@ -58,6 +63,7 @@ vec2 tn = normalize(vec2(-N.z,N.x)+vec2(1e-5,0.));
 bumpA = mix(vec3(tn.x,0.,tn.y), vec3(1.,0.,0.), tp); bumpB = mix(vec3(0.,1.,0.), vec3(0.,0.,1.), tp);
 vec2 q = mix(vec2(dot(vPlace.xz,tn), vPlace.y), vPlace.xz, tp);
 vec3 col = diffuseColor.rgb*vColor.rgb, paint0 = vColor.rgb; float px = max(fwidth(q.x),fwidth(q.y)); float above = vColor.a*4.;
+fieldWall = vColor.b < .002 && vColor.r > .02 ? 1. : 0.;
 vec3 we = texture2D(tWear, q*.16+vec2(0.,.13)).rgb; float big = texture2D(tWear, q.yx*.043+.31).r-.5;
 `;
 /** Close to the eye a surface has a grain that no picture is large enough for. `d` is the grain: x its height, y the tone of one piece. */
@@ -80,6 +86,12 @@ bump = (a.rg-.5)*1.2+(c.rg-.5)*.62;
 ${NEAR(98, 'float lump = .55+.75*d.y; col *= 1.+(.07-.27*smoothstep(.12,.62,d.x))*nr*lump; bump += slope*2.5*nr*lump;')}
 ${FOOT}`,
   stone: /* glsl */ `
+if(fieldWall > .5){
+  vec3 base = vec3(vColor.rg,vColor.g*.84); vec4 st = fieldStone(q); float e = st.x, h = rnd(st.zw+.5), h2 = rnd(st.zw+7.7), near = 1.-smoothstep(.012,.06,px); vec3 f = texture2D(tStone,q*1.3+h*7.).rgb;
+  float gap = 1.-smoothstep(.002,.014+px,e); col = base*mix(.66,1.34,h)*mix(vec3(1.06,.99,.9),vec3(.96,1.,1.07),h2)*(1.+(f.b-.5)*.9); col *= mix(1.,smoothstep(-.02,.05,e)*.42+.64,near); col = mix(col, base*vec3(.36,.33,.30), gap*.7);
+  bump = ((f.rg-.5)*1.5-fieldSide*1.9*smoothstep(.07,.0,e)+(vec2(h,h2)-.5)*.5)*near*(1.-gap);
+  col *= 1.+(we.r-.5)*.3+big*.3;
+} else {
 const float RH = .25; float row = floor(q.y/RH), fy = q.y-row*RH, x = q.x+rnd(vec2(row,3.))*9., i = floor(x/.46);
 if(x<joint(i,row)) i -= 1.; else if(x>joint(i+1.,row)) i += 1.;
 float l = joint(i,row), r = joint(i+1.,row), h1 = rnd(vec2(i,row)+.5), h2 = rnd(vec2(row,i)+7.7);
@@ -92,12 +104,13 @@ col *= 1.-.13*(1.-smoothstep(.003,.02,e))*nk; col = mix(col, diffuseColor.rgb*vC
 vec4 b = 1.-smoothstep(vec4(0.),vec4(.03),ed); bump = (vec2(b.y-b.x,b.w-b.z)*.7*nk+(f.rg-.5)*1.2*ro)*(1.-jt); rough = -(f.b-.5)*.2;
 ${NEAR(210, 'col *= 1.+((d.y-.5)*.22-.10*smoothstep(.3,.7,d.x))*nr*(1.-jt); bump += slope*1.5*nr*(1.-jt);')}
 col *= 1.+(we.r-.5)*.22+big*.2;
+}
 ${FOOT}`,
   paint: /* glsl */ `
 vec3 a = texture2D(tPlaster, q*1.25+vPlace.y*.37).rgb; col *= 1.+(a.b-.5)*.36+(we.r-.5)*.26+big*.12; col *= 1.-we.b*.2*(1.-tp); bump = (a.rg-.5)*.8;
 // Painted kerbs lose their colour where tyres and shoes rub them, and grey dust settles in.
 float kerb = step(paint0.g*1.9,paint0.r), chip = smoothstep(.56,.74,texture2D(tWear,q*1.9+.1).r*.6+texture2D(tWear,q*.7).r*.4+(a.b-.5)*.3);
-col = mix(col, vec3(.40,.38,.35), clamp(kerb*(.16+chip*.6)+tp*chip*.28,0.,1.));`,
+col = mix(col, vec3(.40,.38,.35), clamp(kerb*(.3+chip*.58)+tp*chip*.28,0.,1.));`,
   roof: /* glsl */ `
 bumpB = normalize(cross(vec3(bumpA.x,0.,bumpA.z),N)); if(bumpB.y<0.) bumpB = -bumpB;
 bumpA = vec3(tn.x,0.,tn.y); vec2 u = N.y > .995 ? vPlace.xz*.4 : vec2(dot(vPlace.xz,tn), vPlace.y/max(sqrt(1.-N.y*N.y),.2))*.4;
@@ -121,13 +134,14 @@ bump = (a.rg-.5)*.6;`,
   asphalt: /* glsl */ `
 q = vPlace.xz; vec2 u = q*.3333, u2 = mat2(.8,-.6,.6,.8)*u*.83+vec2(.37,.71); float bl = smoothstep(.38,.62,texture2D(tWear,q*.037).r);
 vec3 g = mix(texture2D(tColor,u).rgb, texture2D(tColor,u2).rgb, bl); vec3 n1 = texture2D(tBump,u).rgb;
-col = max(g+(g-vec3(.083,.079,.071))*.05, .012)*vec3(1.96,1.90,1.82)*(1.+(we.r-.5)*.1+big*.16); col *= 1.-.16*smoothstep(.55,.85,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
-bump = (n1.xy-.5)*1.5;
-${NEAR(105, 'float st = smoothstep(.62,.2,d.x); col *= mix(1.,mix(.66,1.42,d.y)*mix(.6,1.08,st),nr*.8); col = mix(col,vec3(.30,.28,.25),step(.93,d.y)*st*nr*.55); bump += slope*2.2*nr; rough += (.5-d.y)*.16*nr;')}`,
+// Driven smooth: little is left of the stones, and where it was laid anew or oil has dripped it is darker, with soft edges.
+col = mix(vec3(.083,.079,.071), g, .3)*vec3(1.38,1.52,1.72)*(1.+(we.r-.5)*.06+big*.2); col *= 1.-.14*smoothstep(.5,.72,texture2D(tWear,q*.071+.4).r); rough = -.1*smoothstep(.6,.8,we.r);
+bump = (n1.xy-.5)*.75;
+${NEAR(105, 'float st = smoothstep(.62,.2,d.x); col *= mix(1.,mix(.80,1.22,d.y)*mix(.78,1.05,st),nr*.8); col = mix(col,vec3(.30,.28,.25),step(.95,d.y)*st*nr*.35); bump += slope*1.3*nr; rough += (.5-d.y)*.16*nr;')}`,
   mark: /* glsl */ `
-float worn = smoothstep(.62,.8,texture2D(tWear,q*.9).r+(we.r-.5)*.5); 
+float worn = smoothstep(.36,.66,texture2D(tWear,q*.9).r+(we.r-.5)*.5+big*.5);
 // Rubber and court floors carry a mark in the fourth value: fine grain and dust instead of worn paint.
-col = above > 2. ? col*(1.+(rnd(floor(vPlace.xz*90.))-.5)*.3*(1.-smoothstep(.004,.02,px)))*(1.+(we.r-.5)*.22+big*.2) : mix(col*(1.+(we.r-.5)*.3), vec3(.09), worn*.65);`,
+col = above > 2. ? col*(1.+(rnd(floor(vPlace.xz*90.))-.5)*.3*(1.-smoothstep(.004,.02,px)))*(1.+(we.r-.5)*.22+big*.2) : mix(col*(.93+(we.r-.5)*.3), vec3(.135,.135,.133), .08+worn*.6);`,
   path: /* glsl */ `
 vec2 p = q/.4, c = floor(p), f = fract(p); float h = rnd(c), e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); vec3 a = texture2D(tPlaster,q*1.6+h).rgb;
 col *= mix(vec3(.50,.45,.37),vec3(.40,.37,.32),h)*(1.+(a.b-.5)*.5+(we.r-.5)*.3); col *= mix(.55,1.,smoothstep(.008,.02+px*2.,e)); bump = (a.rg-.5)*.6;`,
@@ -141,10 +155,10 @@ vec2 lo = p-o, id = o+sz*.37; float seam = -1.;
 // Flat stones of any shape: the nearest of the points strewn over a grid owns the place, and the joint runs halfway to the next one.
 if(st==${CRAZY}){ vec2 g = p/4.3, c = floor(g), a = vec2(0.), b; float da = 9., db = 9.; for(int j=-1;j<2;j++) for(int i=-1;i<2;i++){ vec2 n = c+vec2(float(i),float(j)), q2 = n+vec2(rnd(n),rnd(n+31.7))*.8+.1; float l = length(q2-g); if(l<da){ db = da; b = a; da = l; a = q2; id = n; } else if(l<db){ db = l; b = q2; } } seam = dot(g-(a+b)*.5,normalize(a-b))*4.3; }
  float h = rnd(id), h2 = rnd(id+17.3);
-vec3 avg = texelFetch(tPalette, ivec2(8,st), 0).rgb, c0 = mix(avg, texelFetch(tPalette, ivec2(1+int(h*6.99),st), 0).rgb, .62)*(.93+.14*h2);
+vec3 avg = texelFetch(tPalette, ivec2(8,st), 0).rgb, c0 = mix(avg, texelFetch(tPalette, ivec2(1+int(h*6.99),st), 0).rgb, .44)*(.93+.14*h2);
 vec2 e2 = min(lo,sz-lo); float e = st==${CRAZY} ? seam : min(e2.x,e2.y), jn = 1.-smoothstep(.02,.02+max(pw,.02)*1.4,e); vec3 fc = texture2D(tBrick,(h2>.5?p.yx:p)*.1667+vec2(h,h2)*3.).rgb;
-c0 *= 1.+(fc.b-.5)*1.1; c0 = mix(c0, jo.rgb*.42, jn*.8);
-col = mix(avg*.95, c0, near)*1.22*(1.+(we.r-.5)*.36+big*.5);
+c0 *= 1.+(fc.b-.5)*1.1; c0 = mix(c0, jo.rgb*.5, jn*.62);
+col = mix(avg*.95, c0, near)*.82*(1.+(we.r-.5)*.36+big*.5); col = mix(col, vec3(.19,.17,.145), .26+.3*smoothstep(.42,.7,texture2D(tWear,q*.31+.2).r));
 if(tp < .5) col = vec3(.42,.39,.35)*(1.+(we.r-.5)*.4);
 bumpA = vec3(d.x,0.,-d.y); bumpB = vec3(-d.y,0.,-d.x); vec2 b2 = st==${CRAZY} ? vec2(0.) : smoothstep(.16,.0,lo)-smoothstep(.16,.0,sz-lo); bump = (-b2*.5+(fc.rg-.5)*.9)*near*tp;
 ${NEAR(260, 'col *= 1.+(d.y-.5)*.30*nr; bump += slope*1.3*nr*tp;')}`,
@@ -206,7 +220,7 @@ export class Surfaces {
     for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, fine, { ...shared, ...more[name] });
     for (const k of ['mark', 'path', 'paving'] as const) { const m = this.material[k]; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
     // Its picture comes after the start.
-    this.material.crack = new THREE.MeshStandardMaterial({ roughness: 0.92, transparent: true, depthWrite: false, visible: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    this.material.crack = new THREE.MeshStandardMaterial({ roughness: 0.92, transparent: true, opacity: 0.45, depthWrite: false, visible: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.material.glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.25, envMapIntensity: 1.25 });
     inside(this.material.glass, 'glass', 'totalEmissiveRadiance += homes(vColor.a);', true);
     this.material.shop = new THREE.MeshStandardMaterial({ map: t.rooms, emissiveMap: t.rooms, emissive: 0xffffff, roughness: 0.08, envMapIntensity: 0.8 }); shopLight(this.material.shop);

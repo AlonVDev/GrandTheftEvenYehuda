@@ -15,7 +15,7 @@ import { type Show, Topple } from './topple.ts';
 type Loose = [number, number, number, number, number, 'pole' | 'post' | 'apart' | 'loose'];
 const LAMP: Loose = [0.14, 6, 110, 7.5, 0.22, 'pole'], SIGN: Loose = [0.06, 2.3, 14, 3.2, 0.05, 'pole'], BIN: Loose = [0.3, 0.95, 18, 1.5, 0.06, 'loose'], BENCH: Loose = [0.65, 0.8, 55, 2.5, 0.14, 'apart'], POST: Loose = [0.16, 8, 380, 8.5, 0.5, 'post'];
 export const LOOSE_THINGS: Record<string, Loose> = {
-  lamp_green: LAMP, lamp_modern: LAMP, lamp_median: LAMP, traffic_light: [0.1, 3.4, 60, 7, 0.14, 'pole'], sign_pole: SIGN, crossing_pole: SIGN,
+  lamp_green: LAMP, lamp_modern: LAMP, lamp_slim: LAMP, lamp_teal: LAMP, lamp_median: LAMP, traffic_light: [0.1, 3.4, 60, 7, 0.14, 'pole'], sign_pole: SIGN, crossing_pole: SIGN,
   sail_mast: [0.09, 3, 60, 5, 0.16, 'post'], pole_wood: POST, pole_wood_twisted: POST, pole_concrete: POST, pole_concrete_twisted: POST, pole_steel: POST, pole_steel_twisted: POST,
   bin_walk: BIN, park_bin: BIN, bin_240: [0.3, 1, 18, 1, 0.04, 'loose'], trash_bag: [0.3, 0.5, 6, 0.8, 0.01, 'loose'], bench_wood: BENCH, bench_green: BENCH, hydrant: [0.15, 0.7, 40, 4, 0.14, 'loose'], hoop_rail: [0.4, 0.9, 20, 3, 0.09, 'apart'],
 };

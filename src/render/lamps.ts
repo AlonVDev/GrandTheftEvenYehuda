@@ -7,7 +7,7 @@ import type { PropField } from './propfield.ts';
 import type { Quality } from './quality.ts';
 
 /** Where the bulbs are in a lamp's own frame: across, up, forward; metres. */
-const BULBS: Record<string, readonly (readonly [number, number, number])[]> = { lamp_green: [[0, 5.75, 1.2]], lamp_modern: [[0, 5.85, 1.35]], lamp_median: [[-1.8, 8.9, 0], [1.8, 8.9, 0]] };
+const BULBS: Record<string, readonly (readonly [number, number, number])[]> = { lamp_green: [[0, 5.75, 1.2]], lamp_modern: [[0, 5.85, 1.35]], lamp_slim: [[0, 7.36, 1.53]], lamp_teal: [[0, 4.42, 0.62]], lamp_median: [[-1.8, 8.9, 0], [1.8, 8.9, 0]] };
 /** Metres to which a street lamp and a headlamp shine; the headlamps stand this much too high in the sums, or the road would only be grazed. */
 const REACH = 24, BEAM = 34, LIFT = 1.9;
 /** Metres to which a window and the back of a car shine. */

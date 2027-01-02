@@ -18,7 +18,9 @@ import { hedgeLevels } from './hedge.ts';
 import { Furniture } from './furniture.ts';
 import { TONE } from './glow.ts';
 import { loadExtras } from './extras.ts';
+import { FENCE_PANELS } from './fencepanels.ts';
 import { Flags } from './flags.ts';
+import { LAMPPOSTS } from './lampposts.ts';
 import { plates, signs, streetNames } from './signs.ts';
 import { stopPictures } from './busstop.ts';
 import { Surfaces, shopLight } from './surfaces.ts';
@@ -81,6 +83,9 @@ export class Town {
     const trunk = new THREE.MeshStandardMaterial({ map: this.assets.tex.bark_c, color: 0xd9c8ae, vertexColors: true, roughness: 0.95 });
     const own: Record<string, THREE.Material> = { palm_crown: palm, palm_trunk: trunk, ey_cypress: bush, ey_cypress2: bush };
     for (const [scene, base] of [[walls.scene, paint], [street.scene, metal]] as const) this.define(scene, base, own);
+    // Made in code, nothing to download: two kinds of lamp, and mats and pickets for garden walls.
+    const made = (list: Record<string, [THREE.BufferGeometry, THREE.BufferGeometry]>, material: THREE.Material, reach: number, shadow: boolean) => { for (const [name, [near, far]] of Object.entries(list)) this.field.define(name, [{ geometry: near, material, to: reach * (this.q.joined ? 0.3 : 0.25), shadow }, { geometry: far, material, to: reach, shadow }].slice(this.q.phone ? 1 : 0).map((l) => [l])); };
+    made(LAMPPOSTS, metal, this.q.props, true); made(FENCE_PANELS, paint, this.q.kits * 1.3, !this.q.phone);
     this.year = trees.year; trees.year.dress(day);
     for (const [kind, levels] of trees.levels) this.field.define('tree_' + kind, levels);
     this.field.define('hedge_leaves', hedgeLevels(trees.leaf, this.q, HEDGE_BAY));

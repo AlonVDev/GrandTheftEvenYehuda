@@ -8,6 +8,7 @@ const DEEP: Partial<Record<Surface, { most: number; body: string }>> = {
   plaster: { most: 0.007, body: 'return (1.-textureGrad(tPlaster,q*.8,gx*.8,gy*.8).b)*.0042+(1.-textureGrad(tPlaster,q.yx*.21+.37,gx.yx*.21,gy.yx*.21).b)*.0028;' },
   // Joints a centimetre deep between stones whose faces are rough, some more than others.
   stone: { most: 0.02, body: `
+if(fieldWall > .5){ float e = fieldStone(q).x; return .019*(1.-smoothstep(.0,.034,e)); }
 const float RH = .25; float row = floor(q.y/RH), fy = q.y-row*RH, x = q.x+rnd(vec2(row,3.))*9., i = floor(x/.46);
 if(x<joint(i,row)) i -= 1.; else if(x>joint(i+1.,row)) i += 1.;
 float l = joint(i,row), r = joint(i+1.,row), h1 = rnd(vec2(i,row)+.5), h2 = rnd(vec2(row,i)+7.7), e = min(min(x-l,r-x),min(fy,RH-fy));

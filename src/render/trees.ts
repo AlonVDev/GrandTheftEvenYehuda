@@ -15,9 +15,9 @@ import { FAR, MID, NEAR, type Soup, grow, leaves, wood } from './treegrow.ts';
 import { kindOf } from './treekinds.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
-const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#6a7046', autumn: '#6c7440', stonepine: '#59613f', carob: '#4f5a3a', mulberry: '#656b42', poinciana: '#656d42', lemon: '#646745', pomegranate: '#676a42' };
+const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#6a7046', autumn: '#6c7440', stonepine: '#59613f', carob: '#4f5a3a', mulberry: '#656b42', poinciana: '#656d42', cassia: '#6a7244', lemon: '#646745', pomegranate: '#676a42' };
 /** The same kinds when their leaves have turned, and their blossom. */
-const TURNED: Record<string, string> = { plum: '#7a3a30', jacaranda: '#8c8038', bare: '#8a6a2c', autumn: '#96702a', mulberry: '#94862e', poinciana: '#8c8038', pomegranate: '#a5852c' }, BLOSSOM: Record<string, string> = { plum: '#c9a3ad', jacaranda: '#7a68b4', poinciana: '#b8391c' }, TWIG = '#d2ccc6';
+const TURNED: Record<string, string> = { plum: '#7a3a30', jacaranda: '#8c8038', bare: '#8a6a2c', autumn: '#96702a', mulberry: '#94862e', poinciana: '#8c8038', cassia: '#8f8538', pomegranate: '#a5852c' }, BLOSSOM: Record<string, string> = { plum: '#c9a3ad', jacaranda: '#7a68b4', poinciana: '#b8391c', cassia: '#c9a51e' }, TWIG = '#d2ccc6';
 /** What hangs in the crown: its colour, and how much longer than wide it is. */
 const FRUIT: Record<string, { color: string; long: number }> = { citrus: { color: '#f08a1c', long: 1 }, lemon: { color: '#ecd02e', long: 1.35 } };
 const LEAF_GAIN = 8.7, BARK_GAIN = 1;
@@ -30,7 +30,7 @@ export interface TreeCards { material: THREE.ShaderMaterial; /** Per kind: half 
 /** Sunlight that comes through a leaf from behind. */
 export const THROUGH_LEAVES = `#include <lights_fragment_end>
         #if NUM_DIR_LIGHTS > 0
-        { float back = max(dot(-normal, directionalLights[0].direction), 0.); reflectedLight.directDiffuse += back*.32*directionalLights[0].color*diffuseColor.rgb*vec3(1.1,1.15,.55)*RECIPROCAL_PI; }
+        { float back = max(dot(-normal, directionalLights[0].direction), 0.); reflectedLight.directDiffuse += back*.32*directionalLights[0].color*diffuseColor.rgb*vec3(1.06,1.15,.72)*RECIPROCAL_PI; }
         #endif`;
 
 /** Crowns lean and their leaves shake; the shadow does the same. */
@@ -55,10 +55,10 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
     s.fragmentShader = 'varying vec3 vSprig;\n' + s.fragmentShader
       // Mute the scanned green, then let the tree's own colour decide.
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.88,1.04,.62), .66)*1.42;
+        { float l = dot(diffuseColor.rgb, vec3(.3,.6,.1)); diffuseColor.rgb = mix(diffuseColor.rgb, l*vec3(.79,1.04,1.06), .8)*1.5;
           // No two sprigs are the same green: young yellow ones, old dark ones, and here and there a dry one.
           vec3 k = vSprig*1.7; float a = sin(k.x+1.3*sin(k.y*1.3+k.z))*sin(k.y*1.1+1.7*sin(k.z*.9))*sin(k.z*1.2+k.x*.7), b = sin(vSprig.x*7.1+vSprig.z*3.3)*sin(vSprig.y*6.3+vSprig.x*2.1);
-          diffuseColor.rgb *= mix(vec3(.74,.84,.86),vec3(1.24,1.12,.80),clamp(.5+.62*a+.34*b,0.,1.)); }`)
+          diffuseColor.rgb *= mix(vec3(.72,.78,.84),vec3(1.34,1.24,1.2),clamp(.5+.62*a+.34*b,0.,1.)); }`)
       // A leaf is lit the same from both sides, because its normal stands for the whole clump.
       .replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
