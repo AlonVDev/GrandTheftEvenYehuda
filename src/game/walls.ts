@@ -120,13 +120,13 @@ export class Walls {
       const i = this.nearest(t.bays, at, 0.4); if (!i) continue;
       const w = this.stretch(t.bays, i[0]), long = Math.hypot(w.bx - w.ax, w.bz - w.az) || 1, foot = w.ya + (w.yb - w.ya) * (i[1] / long);
       if (!this.whole(t.key, i[0], i[1])) return null;
-      const g: Gap = { ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, ya: w.ya, yb: w.yb, at: i[1], half: 0, high: w.high, push: 0.008 + 0.022 * much, dx, dz, seed: Math.random() * 100 };
+      const g: Gap = { ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, ya: w.ya, yb: w.yb, at: i[1], half: 0, high: w.high, push: 0.002 + 0.006 * much, dx, dz, seed: Math.random() * 100 };
       if (w.high && at.y < foot + w.high + 0.04) {
         const b = dint(), h = this.record(t, i[0], g, w); if (!b || !h.masonry.length) return 'wall';
         this.broken.remove(t.key, h.masonry); for (const p of h.masonry) p.soup = crater(p.soup, b, false); this.broken.add(t.key, t.group, h.masonry); return 'wall';
       }
       if (w.hedge) return 'hedge';
-      this.hit(t, i[0], g, w, 0.05 + 0.13 * much); return 'fence';
+      this.hit(t, i[0], g, w, 0.015 + 0.03 * much); return 'fence';
     }
     return null;
   }
