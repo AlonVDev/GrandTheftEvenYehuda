@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 
 from cars import CARS, read
+from fair import fair_fleet
 from racing import OUT as CLEAN, RACING
 
 OUT = "out/export/fleet"
@@ -116,6 +117,7 @@ def main():
         json.dump(list_, open(f"{folder}/index.json", "w"))
     for folder, faces, name in ((f"{OUT}/whole", 9000, "fleet_h"), (OUT, 3200, "fleet"), (OUT, 1500, "fleet_s")):
         subprocess.run(["node", "tools/export/fleet.mjs", folder, str(faces), name], check=True)
+        fair_fleet(f"public/cars/{name}.bin")
 
 
 main()

@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 
 from cabin import Room, cabin, panel
+from fair import fair
 from shapes import pieces, read
 from thin import thin
 
@@ -321,6 +322,8 @@ def car(src, ours, theirs, paint, wheels):
     heavy = sum(len(p[5]) for p in joined.values()) > 20000
     big = write(f"public/cars/{ours}.glb", 0.6 if heavy else 1, 0.0015, 1024)
     small = write(f"public/cars/{ours}_s.glb", 0.16 if heavy else 0.9, 0.012 if heavy else 0.004, 512, True)
+    fair(f"public/cars/{ours}.glb")
+    fair(f"public/cars/{ours}_s.glb")
     write(f"{OUT}/{theirs}.glb", 1, 0, 1024, heavy)
     # What shows when a door is open: its own dark lining, a little further in.
     lining = File({})

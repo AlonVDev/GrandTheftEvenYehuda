@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 export const WHEEL = {
   /** Turns of the wheel for a turn of the road wheels, how quickly hands bring it there, and radians a second at most. */
-  ratio: 4, quick: 13, fast: 7.5,
+  ratio: 4, quick: 20, fast: 8.5,
   /** Where hands rest above nine and three o'clock, how far one goes round with the wheel before it takes a new hold, how far ahead it takes that. */
   rest: 0.14, far: 1.35, ahead: 0.85,
   /** Seconds to take a new hold, metres the hand comes off the rim on the way. */

@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import Polygon, box
 
+from fair import fair
 from lift import bowl, lift, tuck
 from racing import RACING
 from thin import thin
@@ -218,6 +219,7 @@ def main():
         lift(f"public/cars/{ours}.glb", ours)
         tuck(f"public/cars/{ours}.glb")
         bowl(f"public/cars/{ours}.glb", ours)
+        fair(f"public/cars/{ours}.glb")
         j, data = keep_simple(*mark_simple(*read(f"{src}/{theirs}_l.glb")))
         if ours in TRUCKS:
             j, data = thinner(j, data, 0.4)
@@ -225,6 +227,7 @@ def main():
         lift(f"public/cars/{ours}_s.glb", ours)
         tuck(f"public/cars/{ours}_s.glb")
         bowl(f"public/cars/{ours}_s.glb", ours)
+        fair(f"public/cars/{ours}_s.glb")
         inner(f"{src}/{theirs.replace('car_', 'cp_') if 'car_' in theirs else 'cp_' + theirs}.glb", f"public/cars/{ours}_in")
         print(f"PASS cars/{ours}_s.glb {len(data) / 1e6:.2f} MB")
 

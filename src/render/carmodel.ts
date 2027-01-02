@@ -8,7 +8,7 @@ import type { Tyre } from '../game/wreck.ts';
 import { Dents } from './dent.ts';
 import { BITS, type Bit, Bits, bitsOf, type Held } from './carbits.ts';
 import { findSeams } from './seams.ts';
-import { ARCH, clearWheels, smooth, wells } from './carfit.ts';
+import { ARCH, clearWheels, wells } from './carfit.ts';
 import { type Extras, PARTS, STEER, WHOLE, partsOf } from './carparts.ts';
 import { backing, mirrors, missing, pressed, seals } from './cardepth.ts';
 import { type Wipers, wipers } from './wipers.ts';
@@ -131,7 +131,6 @@ export class CarModel {
       surf(g, lamp === CHANNEL.bowl ? 0.12 : lamp >= 0 ? 0.22 : cab ? Math.max(0.6, src.roughness) : src.roughness, lamp === CHANNEL.bowl ? 1 : lamp >= 0 ? 0 : cab ? 0.05 : src.metalness, name.startsWith('body_') && !cab);
       if (lamp === 0) reflectors(g);
       const picture = textured && (mat as THREE.MeshStandardMaterial).map; if (!picture && mat !== this.panel) g.deleteAttribute('uv'); if (mat === src || mat === this.panel) g.deleteAttribute('color');
-      if (kind === 'skin') smooth(g);
       if (name.startsWith('body_caliper')) { grips.push(g); return; }
       if (bald && name.startsWith('wheel_')) g.scale(bald, bald, bald);
       if (name.startsWith('wheel_')) { g.computeBoundingBox(); half = Math.max(half, g.boundingBox!.max.x, -g.boundingBox!.min.x); }

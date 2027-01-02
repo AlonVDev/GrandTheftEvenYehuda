@@ -145,6 +145,8 @@ One line each. Replace a line when it changes; git keeps the history.
   you sit in or stand beside show the street behind, drawn small every second frame (src/render/rearview.ts). Metal, plastic and paint have a fine relief in the shader (Amit, 2027-01-01).
 - Doors, bonnet, boot and fuel flap of every car have a real-looking gap round them, and side windows a slot they roll into on computers (src/render/seams.ts, SPLIT in carlook.ts, cardepth.ts; Amit, 2027-01-01).
 - The small cars built on `micra` have deep round lamps that we turned ourselves and a black space behind the grille, for the file had them flat and in body colour (`bowl` in tools/export/lift.py, `backing` in cardepth.ts; Amit, 2027-01-01).
+- The paint of every car reflects evenly: the directions of its points are smoothed over each panel and real creases stay, baked into the files (tools/export/fair.py; Amit, 2027-01-01).
+- Steering answers within 100 ms at any speed, measured by `npm run smoke -- handling` (HANDS in src/game/drive.ts; Amit, 2027-01-01).
   The gaps are found from the parts when a car is loaded, so no car file grows; patches under 0.03 m² get none.
 - The Porsche 911 is made from the file `boxer`, whose body is nearest to it (src/game/carbook.ts; session, 2027-01-01).
 - Small painted things of the streets (packs, fruit, handles: no side over 1 m) are a mesh of their own, drawn as near as other street furniture; lit pavement throws lamp light back at what is turned away (src/world/build/built.ts, src/render/lit.ts; session, 2027-01-01).
