@@ -18,6 +18,9 @@
 #touch .small { position: static; width: 46px; height: 46px; }
 #jump { inset-inline-end: var(--edge); bottom: var(--low); }
 #sink { inset-inline-end: calc(var(--edge) + 82px); bottom: var(--low); }
+#hit { inset-inline-end: calc(var(--edge) + 80px); bottom: var(--low); }
+#touch #duck { inset-inline-end: calc(var(--edge) + 160px); bottom: var(--low); width: 56px; height: 56px; }
+#touch:not([data-mode=walk]) :is(#hit, #duck) { display: none; }
 #corner { position: absolute; left: var(--edge); direction: ltr; top: max(.7rem, env(safe-area-inset-top)); display: flex; gap: .55rem; }
 /* What can be done right here: one clear button that comes when it is of use. */
 #deeds { position: absolute; inset-inline-end: var(--edge); bottom: calc(var(--low) + 84px); display: flex; flex-direction: column; align-items: flex-end; gap: .55rem; pointer-events: none; }
@@ -54,6 +57,9 @@
 @media (orientation: portrait) {
   .touch #turn { display: block; }
   .touch #help { top: calc(10.4rem + env(safe-area-inset-top)); max-width: 88vw; }
+  /* Upright there is no room for three in a row: one of them goes above, and what can be done here above that. */
+  #touch #duck { inset-inline-end: calc(var(--edge) + 46px); bottom: calc(var(--low) + 74px); }
+  #touch[data-mode=walk] #deeds { bottom: calc(var(--low) + 142px); }
   #touch { --low: max(2.2rem, env(safe-area-inset-bottom)); }
   .touch #speed { bottom: auto; top: calc(6.9rem + env(safe-area-inset-top)); left: auto; right: max(1.1rem, env(safe-area-inset-right)); translate: none; }
 }

@@ -29,6 +29,11 @@ test('buttons fire once per press', () => {
   assert.ok(padActions(pad([0, 0, 0, 0], [9]), prev, 0.016).menu);
 });
 
+test('RB hits, LB kicks and B ducks, once per press', () => {
+  const prev: boolean[] = [], a = padActions(pad([0, 0, 0, 0], [5, 4, 1]), prev, 0.016); assert.ok(a.hit && a.kick && a.duck && !a.run);
+  const held = padActions(pad([0, 0, 0, 0], [5, 4, 1]), prev, 0.016); assert.ok(!held.hit && !held.kick && !held.duck);
+});
+
 test('menu navigation from d-pad and stick', () => {
   const prev: boolean[] = [];
   assert.ok(padActions(pad([0, 0, 0, 0], [13]), prev, 0.016).down);

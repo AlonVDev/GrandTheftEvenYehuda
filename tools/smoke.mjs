@@ -152,6 +152,32 @@ const shopping = async () => {
   t.renderer.render = real; return out;
 };
 
+// Somebody is hit until they go down, and ducking, sprinting and getting tired do what they should.
+const fights = async () => {
+  const t = window.__test, L = t.life, m = t.me, real = t.renderer.render, out = {}; t.renderer.render = () => {};
+  const go = (n, a = {}) => { for (let i = 0; i < n; i++) t.frame(1 / 60, a); };
+  L.traffic.most = 0; if (t.ride.driven) t.use(); for (let i = 0; i < 600 && (t.ride.driven || L.boarding.busy); i++) go(1);
+  m.place(815, t.world.ground(815, 200, -281, 300) + 0.1, -281); go(60);
+  const free = () => L.crowd.walkers.find((w) => w.mode === 'walk' && !w.who.acting.now); for (let i = 0; i < 6000 && !free(); i++) { go(1); if (i % 25 === 0) await new Promise((r) => setTimeout(r, 4)); }
+  const f = free(); out.someone = !!f;
+  if (f) {
+    f.mind = { shaken: 0, brave: false, wait: 9, more: 0, falls: 0, seen: null, last: '' }; let blows = 0, hurt = 0, fell = 0, low = 9, up = false;
+    for (let k = 0; k < 24 && !fell; k++) {
+      const s = Math.sin(m.heading), c = Math.cos(m.heading); f.x = m.position.x + s * 1.1; f.z = m.position.z + c * 1.1; f.y = m.position.y; f.h = m.heading + Math.PI; f.mode = 'cower'; f.t = -99; f.who.acting.low = false; t.view.yaw = m.heading + Math.PI;
+      go(1, k % 3 === 2 ? { kick: true } : { hit: true }); if (m.figure.acting.now?.kind === 'hit') blows++;
+      for (let i = 0; i < 55; i++) { f.who.acting.down = 0; go(1); if (f.who.acting.now?.kind === 'react') hurt++; if (f.who.acting.floored) { fell = 1; break; } }
+    }
+    for (let i = 0; i < 500 && f.who.acting.floored; i++) { go(1); low = Math.min(low, f.who.bones[0].position.y); } up = !f.who.acting.floored;
+    Object.assign(out, { blows, hurt, fell, low, up });
+  }
+  L.crowd.walkers.forEach((w) => { w.mode = 'run'; w.t = 0; w.mind = undefined; }); go(90);
+  const top = () => m.tall; go(1, { duck: true }); go(40); out.ducked = [top(), t.camera.position.y - m.position.y]; const p = m.position.clone(); go(60, { moveY: 1 }); out.sneak = m.position.distanceTo(p); go(1, { duck: true }); go(60); out.stood = top();
+  m.place(806, t.world.ground(806, 200, -272.4, 300) + 0.1, -272.4); t.view.yaw = -1.93 + Math.PI; go(30);
+  let best = 0; for (let i = 0; i < 260; i++) { go(1, { moveY: 1, run: true }); best = Math.max(best, m.speed); } out.best = best;
+  const buttons = ['hit', 'duck'].map((id) => document.getElementById(id)); out.signs = buttons.every((b) => b && b.querySelector('svg'));
+  t.renderer.render = real; return out;
+};
+
 const streets = async () => {
   const t = window.__test, L = t.life, real = t.renderer.render, wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {}; t.renderer.render = () => {};
   if (t.ride.driven) t.use();
@@ -375,13 +401,14 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), shop = await page.evaluate(shopping), life = await page.evaluate(streets), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), shop = await page.evaluate(shopping), life = await page.evaluate(streets), fight = await page.evaluate(fights), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
       ['walks 2 s', r.walk > 2.5 && r.walk < 5, r.walk], ['runs 2 s', r.run > 6 && r.run < 13, r.run], ['stands on the ground', r.gap < 0.25, r.gap],
       ['others drive and walk', life.cars > 1 && life.people > 1 && life.went > 25, JSON.stringify(life)], ['a car is stolen, its driver thrown out', life.stolen && life.thrown, JSON.stringify(life)], ['a crash dents the car', life.dents > 0 && life.deep > 0.1 && life.health < 1, JSON.stringify(life)],
       ['dents are where it was hit: front, left, back', life.sides.every(Boolean), JSON.stringify(life.places)], ['a wall opens where a car goes through', life.walls > 0, life.walls], ['stands straight beside the car', life.stands[0] < 0.01 && life.stands[1] < 0.3 && life.stands[2] < 4, life.stands.join(' ')],
+      ['somebody is hit, goes down and gets up', fight.someone && fight.blows > 1 && fight.hurt > 0 && fight.fell === 1 && fight.low < 0.3 && fight.up, JSON.stringify(fight)], ['ducks, sneaks, stands up and sprints', fight.ducked[0] < 1.4 && fight.sneak > 0.5 && fight.sneak < 1.6 && fight.stood > 1.7 && fight.best > 6, JSON.stringify(fight)], ['fist and duck have buttons', fight.signs, fight.signs],
       ["the driver's view", life.eye < 1.8, life.eye], ['a wreck still drives', life.wreck > 4, life.wreck], ['mirrors, panes, bumpers and wheels come off, it still drives and can be mended', hurt.off >= 3 && hurt.burst >= 4 && hurt.wheels >= 1 && hurt.axles && hurt.fire && hurt.broken && hurt.mended, JSON.stringify(hurt)], ['the boot opens from outside', life.lid === 'boot' && life.lifted, `${life.lid} ${life.lifted}`], ['first person on foot', Math.abs(life.eyes - 1.64) < 0.1 && life.body, life.eyes], ['a lamp bends', life.fell > 0, life.fell], ['a tree falls, a thing flies apart and a house gets a crater', life.broke.every((k) => k > 0), life.broke.join(' ')], ['gets out of the stolen car', life.left, life.left], ['climbs into a car without doors', life.open, JSON.stringify(life.how)], ['a racing car has a steering wheel', life.wheel, life.wheel], ['cars are fine nearby and light far away', life.near === life.top && life.far === 0, `${life.near} ${life.far} of ${life.top}`],
       ['gets in the car', r.inside, r.inside], ['drives 4 s without hitting anything', r.drive > 28, r.drive], ['the car stays on the road', r.drop < 5, r.drop], ['gets out', r.out, r.out],
       ['draws', r.calls > 20, r.calls], ['trees never vanish while moving', r.trees > 50 && !r.lost, `${r.lost} of ${r.trees}`], ['drives over kerbs', over.every((d) => d > 7), over.join(' ')], ['a failed tile is fetched again', broken > 1 && edge.loaded, broken], ['the far end of the town loads', edge.loaded && edge.stands, JSON.stringify(edge)], ['tiles left behind are dropped', !edge.kept, edge.kept], ['stops at the border', edge.least > 0.3 && edge.least < 3, edge.least], ['the maps draw the town, in 3D and flat', map.switches === 'true,true,false' && map.mini3d > 20 && map.open && map.near > 200 && map.world > 200 && map.loaded && map.ends[0] > 200 && map.ends[1] < 12 && map.ends[2] > 20 && map.ends[3] < 12 && map.flat > 20 && map.plain && map.miniFlat > 5 && map.closed, JSON.stringify(map)],

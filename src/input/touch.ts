@@ -2,7 +2,7 @@
 // src/ui/style.css and src/ui/hud.ts; this file only turns fingers into numbers.
 import { eased, ramp, TOUCH, tilt } from './feel.ts';
 
-export type Press = 'jump' | 'use' | 'fly' | 'sink' | 'view' | 'open' | 'gas' | 'brake' | 'left' | 'right';
+export type Press = 'jump' | 'hit' | 'duck' | 'use' | 'fly' | 'sink' | 'view' | 'open' | 'gas' | 'brake' | 'left' | 'right';
 export interface TouchParts { root: HTMLElement; stick: HTMLElement; knob: HTMLElement; buttons: Record<Press, HTMLElement> }
 /** What the player chose in the menu. */
 export interface TouchOptions { /** Steer with two arrows instead of the stick. */ arrows: boolean; /** The stick under the right thumb. */ lefty: boolean; /** How fast a finger turns the view. */ look: number; /** A tiny buzz under a button. */ buzz: boolean }
@@ -106,7 +106,7 @@ export class Touch {
     // The view glides after the finger instead of jerking with it.
     const k = 1 - Math.exp(-dt * TOUCH.glide), p = this.pressed, x = this.look[0] * k, y = this.look[1] * k;
     this.look[0] -= x; this.look[1] -= y;
-    const r = { lookX: x * this.options.look, lookY: y * this.options.look, jump: p.has('jump'), held: this.held('jump'), use: p.has('use'), fly: p.has('fly'), view: p.has('view'), open: p.has('open'), sink: this.held('sink'), run: !driving && this.running };
+    const r = { lookX: x * this.options.look, lookY: y * this.options.look, jump: p.has('jump'), held: this.held('jump'), hit: p.has('hit'), duck: p.has('duck'), use: p.has('use'), fly: p.has('fly'), view: p.has('view'), open: p.has('open'), sink: this.held('sink'), run: !driving && this.running };
     p.clear();
     return r;
   }

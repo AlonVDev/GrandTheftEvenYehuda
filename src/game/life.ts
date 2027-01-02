@@ -9,6 +9,7 @@ import type { Tracks } from '../render/tracks.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import type { RoadGraph } from '../world/roadgraph.ts';
+import { Brawl } from './brawl.ts';
 import { Boarding } from './boarding.ts';
 import type { Car } from './car.ts';
 import { Crowd } from './crowd.ts';
@@ -41,6 +42,7 @@ const JET = 45;
 export class Life {
   readonly boarding: Boarding;
   readonly crowd: Crowd;
+  readonly brawl: Brawl;
   readonly debris: Debris;
   traffic: Traffic | null = null;
   readonly street: Street;
@@ -71,6 +73,7 @@ export class Life {
     this.trails = new Trails(scene, world, p.tracks, this.puffs, p.grains);
     town.onDrop = (k) => { broken.drop(k); this.street.drop(k); this.walls.drop(k); this.smash.drop(k); };
     this.crowd = new Crowd(scene, world, p.crowd, p.shadows, p.there, (x, y, z, dx, dz, far) => { this.dir.x = dx; this.dir.z = dz; return physics.ray(this.tmp.set(x, y, z), this.dir, far, me.rigid) !== null; });
+    this.brawl = new Brawl(me, physics, this.puffs); this.brawl.foes = this.crowd.walkers; this.crowd.brawl = this.brawl;
     this.boarding = new Boarding(me, world, physics, p.seated, p.free, (who, at, heading, from) => this.crowd.fallen(who, at, heading, from));
     garage.crew = { board: (c) => { c.driver ??= this.crowd.hire(); }, empty: (c) => { if (c.driver) this.crowd.dismiss(c.driver); c.driver = null; } };
     garage.onReal = (c) => this.know(c);

@@ -6,14 +6,14 @@ import type { XY } from '../world/geom.ts';
 import type { World } from '../world/query.ts';
 import type { RoadGraph } from '../world/roadgraph.ts';
 import type { Car } from './car.ts';
-import { CROWD } from './config.ts';
+import { type Brawl, type Foe, fresh } from './brawl.ts';
+import { BRAWL, CROWD } from './config.ts';
 import { Umbrellas, outfitOf } from '../render/clothes.ts';
 import { Figure } from './figure.ts';
-import { lie } from './moves.ts';
 import { lane } from './traffic.ts';
 
-interface Walker { who: Figure; /** Metres to the player. */ seen: number; /** Has an umbrella; the others run for shelter. */ brolly: boolean; way: XY[]; next: number; x: number; y: number; z: number; h: number; pace: number; speed: number; mode: 'walk' | 'run' | 'down'; t: number; fromX: number; fromZ: number; vx: number; vz: number }
-const DOWN = 3.2, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+interface Walker extends Foe { /** Metres to the player. */ seen: number; /** Has an umbrella; the others run for shelter. */ brolly: boolean; way: XY[]; next: number; pace: number; speed: number; vx: number; vz: number }
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Crowd {
   readonly walkers: Walker[] = [];
@@ -25,6 +25,7 @@ export class Crowd {
   private readonly spare: Figure[] = [];
   /** How hard it rains, 0 to 1. */
   rain = 0;
+  brawl: Brawl | null = null;
   private umbrellas: Umbrellas | null = null;
   private readonly hand = new THREE.Vector3();
   private readonly eye = new THREE.Vector3();
@@ -55,10 +56,11 @@ export class Crowd {
     this.scene.add(f.model);
     return f;
   }
-  dismiss(f: Figure) { f.model.visible = false; this.spare.unshift(f); }
+  dismiss(f: Figure) { f.acting.stop(); f.model.visible = false; this.spare.unshift(f); }
 
   /** Somebody was thrown out of a car: lies there, gets up and runs away. */
   fallen(who: Figure, at: THREE.Vector3, heading: number, from: THREE.Vector3) {
+    who.hold(null); who.acting.fall(Math.random() < 0.5, 0.9, true);
     this.walkers.push({ who, seen: 99, brolly: false, way: [], next: 0, x: at.x, y: at.y, z: at.z, h: heading, pace: 1.3, speed: 0, mode: 'down', t: 0, fromX: from.x, fromZ: from.z, vx: Math.sin(heading) * 2, vz: Math.cos(heading) * 2 });
   }
 
@@ -87,33 +89,41 @@ export class Crowd {
   private live(w: Walker, dt: number, cars: readonly Car[]) {
     const m = w.who.model, life = w.who.life; w.t += dt;
     // Who comes near is looked at; fear and pain show in the face.
-    life.target = w.mode === 'walk' && w.seen < 7 && w.t % 9 < 4.5 ? this.eye : null; life.mood = w.mode === 'down' ? 'hurt' : w.mode === 'run' ? 'scared' : w.seen < 4 && w.brolly ? 'glad' : 'calm';
+    life.target = w.mode === 'walk' && w.seen < 7 && w.t % 9 < 4.5 ? this.eye : null; life.mood = w.who.acting.now?.kind === 'react' || w.who.acting.floored ? 'hurt' : w.mode === 'run' || w.mode === 'cower' ? 'scared' : w.seen < 4 && w.brolly ? 'glad' : 'calm';
     life.sweat = THREE.MathUtils.smoothstep(this.warm, 27, 36) * 0.8; life.dry = this.rain > 0.12 && w.brolly ? 1 : 0;
-    if (w.mode !== 'down') for (const c of cars) {
+    const act = w.who.acting, off = this.brawl?.apart(w); if (off) this.step(w, off.x, off.z);
+    if (!act.floored) for (const c of cars) {
       const v = c.velocity, fast = Math.hypot(v.x, v.z), dx = w.x - c.position.x, dz = w.z - c.position.z;
       if (fast < 2 || Math.abs(dx) > 14 || Math.abs(dz) > 14) continue;
       const ahead = (dx * v.x + dz * v.z) / fast, off = (dx * v.z - dz * v.x) / fast, bb = c.shape.bb;
-      if (ahead > -bb[5] && ahead < bb[5] + 0.3 && Math.abs(off) < bb[3] + 0.25) { w.mode = 'down'; w.t = 0; w.vx = v.x * 0.6 + Math.sign(off) * (v.z / fast) * 2; w.vz = v.z * 0.6 - Math.sign(off) * (v.x / fast) * 2; w.fromX = c.position.x; w.fromZ = c.position.z; w.h = Math.atan2(-v.x, -v.z); break; }
-      if (ahead > 0 && ahead < Math.max(CROWD.scare, fast * 0.9) && Math.abs(off) < bb[3] + 1.3 && fast > 5) { w.mode = 'run'; w.t = 0; const s = Math.sign(off) || 1; w.fromX = w.x - (s * v.z * 3) / fast; w.fromZ = w.z + (s * v.x * 3) / fast; }
+      if (ahead > -bb[5] && ahead < bb[5] + 0.3 && Math.abs(off) < bb[3] + 0.25) { w.mode = 'down'; w.t = 0; act.fall(v.x * Math.sin(w.h) + v.z * Math.cos(w.h) > 0, 0.6 + Math.random()); w.vx = v.x * 0.6 + Math.sign(off) * (v.z / fast) * 2; w.vz = v.z * 0.6 - Math.sign(off) * (v.x / fast) * 2; w.fromX = c.position.x; w.fromZ = c.position.z; break; }
+      if (ahead > 0 && ahead < Math.max(CROWD.scare, fast * 0.9) && Math.abs(off) < bb[3] + 1.3 && fast > 5 && !act.now) { w.mode = 'run'; w.t = 0; const s = Math.sign(off) || 1; w.fromX = w.x - (s * v.z * 3) / fast; w.fromZ = w.z + (s * v.x * 3) / fast; }
     }
-    if (w.mode === 'down') {
-      const slow = Math.exp(-dt * 3.5); this.step(w, w.vx * dt, w.vz * dt); w.vx *= slow; w.vz *= slow;
-      const up = THREE.MathUtils.smoothstep(w.t, DOWN - 0.9, DOWN), flat = THREE.MathUtils.smoothstep(w.t, 0, 0.35) * (1 - up);
-      life.sit(dt); w.who.still(); lie(w.who.bones, up); m.position.set(w.x, w.y + 0.14 * flat, w.z); m.rotation.set((-Math.PI / 2) * flat, w.h, 0, 'YXZ');
-      if (w.t > DOWN) { w.mode = 'run'; w.t = 0; m.rotation.order = 'XYZ'; w.who.stand(w.h); }
+    if (act.now) {
+      // A blow, a knock or a fall carries the body; somebody hit by a car slides on for a bit.
+      const g = act.gone, slow = Math.exp(-dt * 3.5); w.who.walk(dt, 0);
+      const s = Math.sin(w.h), c = Math.cos(w.h); this.step(w, g.x * c + g.z * s + w.vx * dt, g.z * c - g.x * s + w.vz * dt); w.vx *= slow; w.vz *= slow; w.h += g.turn; w.speed = 0;
+      m.position.set(w.x, w.y, w.z); m.rotation.set(0, w.h, 0, 'XYZ');
+      if (!act.now && w.mode === 'down') { w.mode = 'run'; w.t = 0; }
       return;
     }
-    let to: number;
-    if (w.mode === 'run') { to = Math.atan2(w.x - w.fromX, w.z - w.fromZ); if (w.t > (w.way.length ? 1.6 : 8)) { w.mode = 'walk'; if (!w.way.length) this.join(w); } }
+    let to: number, pace = w.mode === 'run' ? BRAWL.flee[w.who.woman ? 1 : 0] : this.rain > 0.3 && !w.brolly ? 2.6 + w.pace : w.pace, back = false;
+    act.low = w.mode === 'cower'; if (w.mode === 'cower') act.guard = 0.5;
+    const does = w.mode === 'fight' ? this.brawl?.think(w, dt) ?? null : null;
+    if (w.mode === 'fight' && !does) { w.mode = 'walk'; w.mind = fresh(); this.join(w); }
+    if (does) { to = does.to; pace = does.speed; back = does.back; }
+    else if (w.mode === 'cower') { to = Math.atan2(w.fromX - w.x, w.fromZ - w.z); pace = 0; if (w.t > 4) { w.mode = 'run'; w.t = 0; } }
+    else if (w.mode === 'down') { to = w.h; w.mode = 'run'; w.t = 0; }
+    else if (w.mode === 'run') { to = Math.atan2(w.x - w.fromX, w.z - w.fromZ); if (w.t > (w.way.length && !w.mind ? 1.6 : 7)) { w.mode = 'walk'; if (!w.way.length) this.join(w); } }
     else {
       const [nx, nz] = w.way[w.next] ?? [w.x, w.z]; to = Math.atan2(nx - w.x, nz - w.z);
       if (Math.hypot(nx - w.x, nz - w.z) < 1.2 && ++w.next >= w.way.length) { w.way = [...w.way].reverse(); w.next = 1; this.join(w); }
     }
-    w.h += wrap(to - w.h) * Math.min(1, dt * 6); w.speed += ((w.mode === 'run' ? 4.6 : this.rain > 0.3 && !w.brolly ? 2.6 + w.pace : w.pace) - w.speed) * Math.min(1, dt * 4);
+    w.h += wrap(to - w.h) * Math.min(1, dt * 6); w.speed += ((back ? -pace : pace) - w.speed) * Math.min(1, dt * (w.mode === 'run' ? 1.6 : 4));
     const s = Math.sin(w.h), c = Math.cos(w.h);
     // Something in the way: turn back. Checked a few times a second.
-    if (Math.floor(w.t * 3) !== Math.floor((w.t - dt) * 3) && this.blocked(w.x, w.y + 0.9, w.z, s, c, 0.9)) { if (w.mode === 'run') { w.fromX = w.x + s; w.fromZ = w.z + c; } else { w.way = [...w.way].reverse(); w.next = Math.max(1, w.way.length - w.next); } }
-    this.step(w, s * w.speed * dt, c * w.speed * dt); w.who.walk(dt, w.speed); m.position.set(w.x, w.y, w.z); m.rotation.set(0, w.h, 0, 'XYZ');
+    if (Math.floor(w.t * 3) !== Math.floor((w.t - dt) * 3) && this.blocked(w.x, w.y + 0.9, w.z, s, c, 0.9)) { if (w.mode === 'fight') w.speed = 0; else if (w.mode === 'run') { w.fromX = w.x + s; w.fromZ = w.z + c; } else { w.way = [...w.way].reverse(); w.next = Math.max(1, w.way.length - w.next); } }
+    this.step(w, s * w.speed * dt, c * w.speed * dt); w.who.walk(dt, Math.abs(w.speed), w.speed < 0); const lean = w.who.lean; lean.update(dt, Math.abs(w.speed), w.h); m.position.set(w.x, w.y, w.z); m.rotation.set(lean.x, w.h, -lean.z, 'YXZ');
     if (this.rain > 0.12 && w.brolly && w.mode === 'walk' && this.umbrellas) {
       // The right hand holds it in front of the shoulder.
       const b = w.who.bones; b[7].rotation.set(-0.62, 0, -0.12); b[8].rotation.set(-1.72, 0, 0.1); m.updateMatrixWorld(true); this.umbrellas.held(this.hand.setFromMatrixPosition(b[9].matrixWorld), w.h, 0.1);

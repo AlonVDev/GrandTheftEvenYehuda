@@ -19,7 +19,7 @@ function pack(): Plugin {
   return {
     name: 'pack-models', apply: 'build', configResolved: (c) => { to = c.build.outDir; },
     async closeBundle() {
-      const files = (await readdir(to, { recursive: true })).filter((f) => /\.glb$|cars[/\\]fleet\w*\.bin$/.test(f));
+      const files = (await readdir(to, { recursive: true })).filter((f) => /\.glb$|(cars[/\\]fleet\w*|people[/\\]moves)\.bin$/.test(f));
       for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map(async (f) => { const b = new Uint8Array(await readFile(`${to}/${f}`)); await writeFile(`${to}/${f}.z`, await deflate(f.endsWith('.glb') ? sorted(b) : b, { level: 9 })); }));
       await marks(to);
     },

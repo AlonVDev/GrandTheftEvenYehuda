@@ -21,7 +21,7 @@ export class Hud {
   readonly text = new Text();
   readonly touch: TouchParts = {
     root: el('touch'), stick: el('stick'), knob: el('knob'),
-    buttons: { jump: el('jump'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat'), open: el('part'), gas: el('gas'), brake: el('brake'), left: el('left'), right: el('right') },
+    buttons: { jump: el('jump'), hit: el('hit'), duck: el('duck'), use: el('use'), fly: el('fly'), sink: el('sink'), view: el('seat'), open: el('part'), gas: el('gas'), brake: el('brake'), left: el('left'), right: el('right') },
   };
   readonly settings = new Settings();
   /** The two maps; their pictures come once the town is standing. */
@@ -92,6 +92,7 @@ export class Hud {
     el('help').textContent = t.get(`${this.flying ? 'fly' : debug ? 'debug' : this.driving ? 'drive' : 'help'}_${this.device}`);
     const sign = (id: string, name: Icon, words: TextKey | null, label = false) => { const b = el(id); b.innerHTML = icon(name); if (words) { b.ariaLabel = t.get(words); if (label) b.append(Object.assign(document.createElement('span'), { textContent: t.get(words) })); } };
     const act = this.flying ? 'up' : this.driving ? 'handbrake' : 'jump'; sign('jump', act, act);
+    sign('hit', 'fist', 'hit'); sign('duck', 'duck', 'duck');
     el('touch').dataset.mode = this.flying ? 'fly' : this.driving ? 'drive' : 'walk'; el('stick').hidden = this.driving && this.settings.choice('steer') === 'arrows';
     el('fly').hidden = !debug; sign('fly', this.flying ? 'down' : 'fly', this.flying ? 'land' : 'fly'); el('sink').hidden = !this.flying;
     el('seat').hidden = this.flying;

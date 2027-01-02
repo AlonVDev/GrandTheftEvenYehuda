@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import playArea from '../data/in/gey/playarea.json';
 import { Car } from './game/car.ts';
 import { ChaseCamera } from './game/camera.ts';
+import { openMoves } from './game/clips.ts';
 import { BOOK } from './game/carbook.ts';
 import { SPECS } from './game/carspecs.ts';
 import { CAR, VIEW } from './game/config.ts';
@@ -87,7 +88,7 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(VIEW.foot.fov, 1, VIEW.near, VIEW.far), assets = new Assets(q, BASE);
   assets.onProgress = (s) => hud.progress(s);
   const index = await assets.json<WorldIndex>('world/index.json');
-  const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.joined ? '_m' : q.suffix}.glb`), assets.model(`cars/leon${q.suffix}.glb`), assets.textures()]);
+  const [physics, person, car] = await Promise.all([Physics.create(), assets.model(`people/player${q.joined ? '_m' : q.suffix}.glb`), assets.model(`cars/leon${q.suffix}.glb`), assets.textures(), assets.file('people/moves.bin').then(openMoves)]);
   const sky = new Sky(renderer, scene, q), weather = new Weather();
   // The browser tests need the same weather every time: a clear summer's day, or what the address asks for.
   if (TEST) weather.pick((ASKED.get('weather') ?? 'clear') as WeatherChoice, (ASKED.get('season') ?? 'summer') as SeasonChoice, LIGHT.start); else weather.pick(hud.settings.choice('weather'), hud.settings.choice('season'), LIGHT.start);
@@ -127,6 +128,7 @@ async function start() {
   const shades = q.shading ? new LampShades(scene, q.tier === 'desktop' ? 2048 : 1024, sky.sun) : null;
   const behind = q.behind && new RearView(renderer, scene, q.behind.size, q.behind.reach);
   const mirror = q.mirror ? new Mirror(renderer, scene, q.mirror, 60) : null;
+  life.brawl.onSound = (much, far) => outdoors.sounds.blow(much, far); life.brawl.onJolt = (much) => { view.jolt = Math.min(1.2, view.jolt + much); };
   const travel = new Travel(physics, world, tiles, land, me, () => ride);
 
   let playing = false, left = 0, last = performance.now(), jump = false, near = false, tick = 0, part: { car: Car; name: CarPart } | null = null;
@@ -225,6 +227,7 @@ async function start() {
     const buying = hud.till.open; hud.till.update(!!shops.till, asked.moveY, asked.jump); const a: Actions = buying ? { ...NO_ACTIONS, open: asked.open, map: asked.map } : asked;
     if (a.open && buying) { hud.till.close(); input.lock(); a.open = false; } else if (a.open && shops.till && !part) { hud.till.show(shops.till); a.open = false; }
     jump ||= a.jump;
+    if (!ride.driven && !me.busy) { if (a.hit || a.kick) life.brawl.press(a.kick); if (a.duck && !me.flying) me.duck(); }
     if (a.use) swap();
     else if (ride.stopping && Math.abs(ride.speed) < CAR.leave * 0.4) { ride.stopping = false; if (ride.driven) swap(); }
     if (a.view && !me.flying && !life.boarding.busy) { view.inside = !view.inside; if (ride.driven) ride.sitInside(view.inside); view.jump(); }
@@ -251,7 +254,7 @@ async function start() {
     }
     const alpha = left / STEP;
     me.facing = view.inside && !me.flying ? view.yaw + Math.PI : null;
-    if (!ride.driven) me.draw(dt, alpha);
+    if (!ride.driven) { life.brawl.update(dt, !view.inside && Math.hypot(a.moveX, a.moveY) > 0.3 ? view.yaw + Math.PI + Math.atan2(-a.moveX, a.moveY) : view.yaw + Math.PI); me.draw(dt, alpha); }
     for (const c of garage.live) c.draw(alpha, dt);
     life.update(dt, ride.driven ? ride.position : me.position, view.look, ride.driven ? ride : null, weather.wet, indoors());
     if (keyed && (keyed !== ride || !ride.driven)) { keyed.off(); keyed = null; }
@@ -262,7 +265,7 @@ async function start() {
     near = beside !== null; part = name && { car: beside ?? ride, name };
     if (!ride.driven && !me.busy) me.model.visible = true;
     EYES.value = view.inside && !me.flying ? 1 : 0; view.fell = me.landed();
-    view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy);
+    view.pace = me.speed; view.update(dt, a, at, ride.driven ? ride.rigid : me.rigid, ride.driven ? ride : null, me.flying, !me.busy && !me.figure.acting.floored);
     if (++tick % 20 === 0) { const to = travel.at ?? at; tiles.around(to.x, -to.z); }
     tiles.step(travel.busy ? 20 : 0);
     clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, indoors(), (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; life.crowd.warm = weather.warm(clock.hour); me.figure.life.sweat = Math.max(0, Math.min(0.8, (life.crowd.warm - 27) / 11)); me.figure.life.dry = indoors() || ride.driven ? 1 : 0; sky.set(clock.hour); air.update(dt, at, sky.height);

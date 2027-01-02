@@ -36,6 +36,10 @@ export class ChaseCamera {
   body: Figure | null = null;
   fell = 0;
   readonly nods = new Head();
+  /** How hard the view was just shaken, by a blow. */
+  jolt = 0;
+  /** How far down one is ducked, eased. */
+  private low = 0;
   /** 0 open to 1 shut: a hard knock makes one blink. */
   lids = 0;
   /** What one did last, seen from inside; what is left of the way from there to the new place of the eyes, and for how long. */
@@ -61,6 +65,7 @@ export class ChaseCamera {
   behind(heading: number) { this.yaw = heading + Math.PI; this.fresh = true; }
 
   update(dt: number, a: Actions, target: THREE.Vector3, skip: Rapier.RigidBody, car: Chased | null, through = false, walking = false) {
+    this.jolt *= Math.exp(-dt * 9); const ducked = car || !this.body ? 0 : this.body.acting.down; this.low += (ducked - this.low) * Math.min(1, dt * 12);
     if (this.inside && !through) {
       const now = car ? 'seat' : walking ? 'foot' : 'door', c = this.camera, was = this.doing, f = eyeFov(VIEW.seat.fov, c.aspect);
       if (c.near !== VIEW.seat.near || Math.abs(c.fov - f) > 0.01) { c.near = VIEW.seat.near; c.fov = f; c.updateProjectionMatrix(); this.fresh = true; }
@@ -84,15 +89,15 @@ export class ChaseCamera {
     if (this.fresh) { this.smooth.copy(target); this.fresh = false; this.shown = (v.distance + (car ? car.size.long * 0.76 : 0)) * this.zoom; }
     this.smooth.x = target.x; this.smooth.z = target.z; this.smooth.y += (target.y - this.smooth.y) * Math.min(1, dt * (car ? 9 : VIEW.pull));
     this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
-    this.head.copy(this.smooth); this.head.y += v.height + (car ? car.size.high * 0.28 : 0); this.head.x += Math.cos(this.yaw) * v.side; this.head.z -= Math.sin(this.yaw) * v.side;
+    this.head.copy(this.smooth); this.head.y += v.height - this.low * WALK.dip * 0.8 + (car ? car.size.high * 0.28 : 0); this.head.x += Math.cos(this.yaw) * v.side; this.head.z -= Math.sin(this.yaw) * v.side;
     if (car) { this.head.x += this.lead.x * 0.6; this.head.z += this.lead.y * 0.6; }
     const wish = (v.distance + (car ? car.size.long * 0.76 : 0)) * this.zoom + (car ? this.back : 0), hit = through ? null : this.physics.ray(this.head, this.dir, wish + 0.25, skip), want = hit === null ? wish : Math.max(0.5, hit - 0.25);
     this.shown = want < this.shown ? want : this.shown + (want - this.shown) * Math.min(1, dt * VIEW.ease);
     this.camera.position.copy(this.head).addScaledVector(this.dir, this.shown);
     this.camera.lookAt(this.head);
-    if (car) this.camera.rotateZ(this.lean);
+    if (car) this.camera.rotateZ(this.lean); else if (this.jolt > 0.02) { const j = this.jolt * 0.028 * this.nods.much; this.camera.rotateX(j * Math.sin(this.jolt * 31)); this.camera.rotateZ(j * 0.7); }
     this.camera.getWorldDirection(this.look);
-    const fov = v.fov + (car ? Math.min(6, Math.abs(car.speed) * 0.16) : 0);
+    const fov = v.fov + (car ? Math.min(6, Math.abs(car.speed) * 0.16) : THREE.MathUtils.smoothstep(this.pace, 4, 7.4) * 7);
     if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 7); this.camera.updateProjectionMatrix(); }
   }
 
@@ -105,10 +110,10 @@ export class ChaseCamera {
     // The clip knows how a head goes with the steps: sideways, up and down. How far forward it leans is `bent`.
     if (this.body) { this.body.head(this.at); this.at.set(-this.at.x, this.at.y, 0); h.walk(dt, this.at, this.fell); }
     this.fell = 0; this.lids = 0;
-    this.bent += (VIEW.ahead[0] + VIEW.ahead[1] * Math.min(1, this.pace / WALK.run) - this.bent) * Math.min(1, dt * 6);
-    const s = Math.sin(this.yaw), k = Math.cos(this.yaw);
-    c.position.set(this.smooth.x - s * this.bent + k * h.off.x, this.smooth.y + VIEW.eyes + h.off.y, this.smooth.z - k * this.bent - s * h.off.x);
-    c.quaternion.setFromEuler(this.nod.set(-this.pitch + h.pitch, this.yaw + h.yaw, h.roll));
+    this.bent += (VIEW.ahead[0] + VIEW.ahead[1] * Math.min(1, this.pace / WALK.sprint) - this.bent) * Math.min(1, dt * 6);
+    const s = Math.sin(this.yaw), k = Math.cos(this.yaw), ahead = this.bent + this.low * WALK.peer, j = this.jolt * 0.05 * h.much;
+    c.position.set(this.smooth.x - s * ahead + k * h.off.x, this.smooth.y + VIEW.eyes - this.low * WALK.dip + h.off.y, this.smooth.z - k * ahead - s * h.off.x);
+    c.quaternion.setFromEuler(this.nod.set(-this.pitch + h.pitch + j * Math.sin(this.jolt * 31), this.yaw + h.yaw, h.roll + j * 0.7));
   }
 
   /** Getting in and out: the eyes are where the body's head is, and look where it goes. */

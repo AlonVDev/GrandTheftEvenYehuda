@@ -2,7 +2,7 @@
 export interface PadLike { axes: readonly number[]; buttons: readonly { pressed: boolean; value: number }[] }
 
 export interface PadActions {
-  moveX: number; moveY: number; lookX: number; lookY: number; run: boolean;
+  moveX: number; moveY: number; lookX: number; lookY: number; run: boolean; /** RB, LB and B. */ hit: boolean; kick: boolean; duck: boolean;
   jump: boolean; jumpHeld: boolean; use: boolean; /** Triggers: right minus left, -1..1. */ gas: number; menu: boolean; map: boolean; /** D-pad up, and B held. */ fly: boolean; sink: boolean; /** X. */ open: boolean; /** D-pad left. */ later: boolean; /** Right stick pressed. */ view: boolean; up: boolean; down: boolean; accept: boolean; back: boolean;
 }
 
@@ -27,7 +27,7 @@ export function padActions(p: PadLike, prev: boolean[], dt: number): PadActions 
   const stickUp = (p.axes[1] ?? 0) < -0.5, stickDown = (p.axes[1] ?? 0) > 0.5;
   const a: PadActions = {
     moveX: mx, moveY: -my, lookX: lx * LOOK_SPEED * dt, lookY: ly * LOOK_SPEED * 0.8 * dt,
-    run: (p.buttons[7]?.value ?? 0) > 0.3 || down(10) || down(5),
+    run: (p.buttons[7]?.value ?? 0) > 0.3 || down(10), hit: edge(5), kick: edge(4), duck: edge(1),
     jump: edge(0), jumpHeld: down(0), use: edge(3), gas: (p.buttons[7]?.value ?? 0) - (p.buttons[6]?.value ?? 0), menu: edge(9), map: edge(8), fly: edge(12), sink: down(1), view: edge(11), open: edge(2), later: edge(14),
     up: edge(12) || (stickUp && !prev[100]), down: edge(13) || (stickDown && !prev[101]), accept: edge(0), back: edge(1),
   };

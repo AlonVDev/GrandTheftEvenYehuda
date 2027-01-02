@@ -1,10 +1,17 @@
 // The numbers that decide how moving feels. One object per system.
 export const WALK = {
-  height: 1.76, eye: 1.64, radius: 0.32, walk: 1.6, run: 5.4, jump: 3.1, gravity: 9.81,
+  height: 1.76, eye: 1.64, radius: 0.32, walk: 1.6, /** Full sprint of an ordinary young man and woman, and what is left of it when out of breath; a guess from sprint tests of people who don't race. */ sprint: 7.4, sprintHer: 6.4, tired: 5.2, jump: 3.1, gravity: 9.81,
   slope: 50, step: 0.45, snap: 0.4,
   /** How fast speed and heading follow the stick, per second. */
   grip: 7, turn: 9,
+  /** Seconds in which most of the full speed is there, seconds of head start so that the first step is quick, seconds one can sprint and needs to get one's breath back. */
+  push: 1.1, start: 0.45, breath: 14, rest: 9,
+  /** Ducked: how tall one is, how fast one sneaks, and metres the eyes come down and forward. */
+  low: 1.28, sneak: 1.15, dip: 0.5, peer: 0.2,
 };
+/** Fights: seconds the fists stay up; metres from which others see it, and at which whoever hits back gives up; share of people who hit back; metres a second of somebody who runs away, man and woman. */
+export const BRAWL = { guard: 3, /** Metres between two who fight, middle to middle. */ apart: 0.85, seen: 13, leave: 15, brave: 0.35, flee: [6.2, 5.4] };
+
 
 /** Debug mode. Flying in m/s; feet stay between the land and `ceiling` metres over it. */
 export const FLY = { slow: 14, fast: 60, grip: 6, ceiling: 400 };

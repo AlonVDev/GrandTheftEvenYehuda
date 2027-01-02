@@ -18,10 +18,13 @@ const OUTFITS: Outfit[] = [
 export const MINE: Outfit = { jacket: '#2b3a4d', quilted: true, cold: 16 };
 
 // Places in the skeleton, the same in every file of tools/export: spine 1, chest 2, upper arms 4 and 7, lower arms 5 and 8.
-export const JACKET_POINT_HEAD = /* glsl */ `varying vec2 vWorn; uniform float uAir; uniform float uWhen;
-float worn(vec4 j, vec4 w){ float s = 0.; for(int i = 0; i < 4; i++){ int b = int(j[i]+.5); if(b == 1 || b == 2 || b == 4 || b == 5 || b == 7 || b == 8) s += w[i]; } return s; }`;
+export const JACKET_POINT_HEAD = /* glsl */ `varying vec2 vWorn; uniform float uAir; uniform float uWhen, uCuff;
+float worn(vec4 j, vec4 w){ float s = 0.; for(int i = 0; i < 4; i++){ int b = int(j[i]+.5); if(b == 1 || b == 2 || b == 4 || b == 5 || b == 7 || b == 8) s += w[i]; } return s; }
+float armed(vec4 j, vec4 w){ float s = 0.; for(int i = 0; i < 4; i++){ int b = int(j[i]+.5); if(b >= 4 && b <= 9) s += w[i]; } return s; }`;
 /** Moves the point `p`, in metres: a jacket is thicker than a shirt. */
 export const JACKET_POINT = /* glsl */ `vWorn = vec2(0.); float k = worn(skinIndex,skinWeight)/max(.01,dot(skinWeight,vec4(1.))); float cold = step(uAir,uWhen);
+// A sleeve ends in a straight line above the wrist, not where the bones happen to take over from each other.
+if(armed(skinIndex,skinWeight) > .5*dot(skinWeight,vec4(1.)) && p.y < uCuff+.12) k = clamp(.55+(p.y-uCuff)/.08,0.,1.);
 #ifdef USE_MAP
 float part = (mapTransform*vec3(uv,1.)).x;
 // All of a shirt down to the hips is under the jacket, not only what hangs on the spine.
@@ -36,7 +39,7 @@ if(coat > .5){
   vec3 c = uJacket*fold*mix(1.,(.84+.2*sqrt(1.-seam*seam))*(.6+.4*smoothstep(0.,.09,1.-seam)),uQuilt); if(vAt.z > 0. && abs(vAt.x) < .004) c *= .45;
   diffuseColor.rgb = c*(vWorn.y > .5 ? 1.-.3*smoothstep(.022,.016,vAt.y-uMouth.x+.80) : 1.-.35*smoothstep(.66,.58,vWorn.x)); }`;
 /** The values one person's jacket needs. */
-export const jacket = (o: Outfit) => ({ uAir: air, uWhen: { value: o.cold }, uJacket: { value: new THREE.Color(o.jacket) }, uQuilt: { value: o.quilted ? 1 : 0 } });
+export const jacket = (o: Outfit, woman: boolean) => ({ uCuff: { value: woman ? 0.905 : 0.89 }, uAir: air, uWhen: { value: o.cold }, uJacket: { value: new THREE.Color(o.jacket) }, uQuilt: { value: o.quilted ? 1 : 0 } });
 export const outfitOf = (who: number) => OUTFITS[who % OUTFITS.length];
 
 /** Umbrellas of everybody in the street, in one draw call. */

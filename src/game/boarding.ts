@@ -98,7 +98,7 @@ export class Boarding {
     const x = at(S, 'x', t), side = x <= 1 ? m.seatX + (m.wide - m.seatX) * x : m.wide + x - 1, e = at(S, 'e', t);
     this.out(c, m.side * side + over, 0, m.seatZ + at(S, 'z', t), P);
     const g = this.ground(c, P.x, P.z);
-    who.still(); who.hold(false);
+    who.still(); who.hold(null);
     who.model.position.set(P.x, lerp(P.y + m.feet, g, e) + at(S, 'u', t), P.z);
     who.model.rotation.set(0, c.heading + m.side * at(S, 'a', t), 0);
     pose(who.bones, S, t, m.side); who.model.updateMatrixWorld(true);
@@ -151,7 +151,7 @@ export class Boarding {
   sitting(who: Figure, c: Car, door = 0) {
     const m = this.measures(c, 1), w = c.hands, own = who === this.me.figure && c.seen, b = who.bones, rim = c.dressed.full?.rim;
     if (!c.hinge(1)) door = 0; // nothing to pull shut
-    who.still(); who.hold(!!rim); this.out(c, m.seatX, m.feet, m.seatZ + 0.3 * w.reach, who.model.position); who.model.quaternion.copy(c.turn);
+    who.still(); who.hold(rim ? 'rod' : null); this.out(c, m.seatX, m.feet, m.seatZ + 0.3 * w.reach, who.model.position); who.model.quaternion.copy(c.turn);
     // Out of one's own eyes the camera looks round, not the shoulders.
     const seat = { look: THREE.MathUtils.clamp(w.angle * 0.2, -0.45, 0.45), behind: own ? 0 : w.behind, lean: w.reach + w.bow, sway: w.sway };
     sit(b, seat); who.model.updateMatrixWorld(true);
