@@ -63,6 +63,8 @@ Updated 2027-01-01.
   junctions, roundabouts, car parks and medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The
   Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 3,105
   houses and went through every redrawn or added one again. New photos arrive daily until early January.
+  218 swimming pools stand where the photos show them (data/facts/pools.json); their rims and depth are a guess. Pools in deep
+  shade or under trees are still missing.
   Hadassim goes first: all its photos are done, with the new flats south of it (17 blocks, 4 floors is a
   guess) and the sports ground north of it (data/fixes/built.json, "again"). Still open there:
   the shed over the path from Amit's walk video (map 489, 2117), whose steps stand under its roof.

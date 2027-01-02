@@ -175,3 +175,4 @@ One line each. Replace a line when it changes; git keeps the history.
   neighbours, unless a photo shows it (data/build/treekinds.py, data/fixes/trees.json; Amit asked for kinds and roots, 2027-01-02).
 - Soft ground (lawn, wild grass, sand, earth) is known half a metre fine from the ground mesh and the cover map (src/world/soft.ts). Prints are one small picture round the player
   (src/render/tracks.ts) that ground, grass and stones read; flying grains are a fixed number, oldest first. Nobody else's far-away prints are kept (Amit, 2027-01-02).
+- Swimming pools come from the aerial only, each sorted by eye. The water's colour is the photo's; rim, depth and height over the lawn are a guess. A pool that our house or street covers by more than 40 % is left out until that is settled.

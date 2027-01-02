@@ -12,6 +12,7 @@ import far
 import numpy as np
 import islands
 import plan
+import pools
 import treekinds
 from built import FLOOR, Built, cover_with
 from common import Cells, border, path, pieces, poly, read, step_in, union, write
@@ -77,7 +78,7 @@ class Town:
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
         self.campus = Campus(self.T, self.buildings, asphalt)
-        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), self.buildings, self.campus)
+        self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), self.buildings, self.campus, [(poly([r]), c) for r, c in st["pools"]])
         sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)]).difference(self.campus.floor.shape)
         garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape, self.campus.area.shape]))
         self.asphalt, self.sidewalk, self.garden = Cells(asphalt), Cells(sidewalk), Cells(garden)
@@ -93,7 +94,7 @@ class Town:
         self.edging = Cells(self.islands.shape.buffer(-0.15).difference(self.beds.shape))
         self.rise = islands.rise([i["dome"] for i in lay["islands"] if "dome" in i])
         self.bodies = Cells(union([poly([b["ring"]]) for b in self.buildings] + [poly([self.karaso["ring"]])]).buffer(0.5))
-        for shape, cls in ((union([poly(p) for p in d["wc"]["dirt"]]), SOIL), (self.built.all.shape, PAVING), (union([poly([r]) for r in read("data/fixes/streets.json")["sand"]]), COVERS["sand"]), *((s, COVERS[k]) for k, s in self.built.covers)):
+        for shape, cls in ((union([poly(p) for p in d["wc"]["dirt"]]), SOIL), (self.built.all.shape, PAVING), (union([p.buffer(0.6) for p in self.built.pools]), PAVING), (union([poly([r]) for r in read("data/fixes/streets.json")["sand"]]), COVERS["sand"]), *((s, COVERS[k]) for k, s in self.built.covers)):
             cover_with(self.cover[1:-1, 1:-1], shape.buffer(g["coverStep"] / 4), a["x0"], a["y0"], g["coverStep"], cls)
         # the pavement round the centre is one design, whatever street it touches
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
@@ -103,7 +104,8 @@ class Town:
         self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
         self.trees = [t for t in self.trees if not self.campus.area.has(*t[:2])] + self.campus.trees
         street = [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])]
-        parts = HouseParts([b for b in self.buildings if b["id"] not in self.built.replaced], d["wc"]["buildings"], self.T, Cells(union([asphalt, sidewalk])), street, doorstep, self.trees)
+        basins = [p.buffer(pools.RIM) for p in self.built.pools]
+        parts = HouseParts([b for b in self.buildings if b["id"] not in self.built.replaced], d["wc"]["buildings"], self.T, Cells(union([asphalt, sidewalk, *basins])), street, doorstep, self.trees)
         plates = addresses.Signs([b for b in self.buildings if b["id"] not in self.built.replaced], roads).out
         for b in self.buildings:
             b.pop("numbers", None)
@@ -111,7 +113,7 @@ class Town:
             self.places[k] = self.places.get(k, []) + v
         self.house_parts, patios = parts, Cells(union(parts.slabs).buffer(0.25))
         self.places.update(parts.places)
-        self.trees = self.with_room([*parts.slabs, *(s.buffer(0.3) for s in self.built.sails), *(w.buffer(0.4) for w in self.built.noises)], lay["poles"])
+        self.trees = self.with_room([*basins, *parts.slabs, *(s.buffer(0.3) for s in self.built.sails), *(w.buffer(0.4) for w in self.built.noises)], lay["poles"])
         self.tree_kinds = [*d["wc"]["treeKinds"], *treekinds.MORE]
         known = [*self.campus.trees, *read("data/fixes/trees.json")["add"], *read("data/facts/meyasdim.json")["trees"]]
         print("  kinds of trees given by size and shape:", dict(treekinds.finer(self.trees, self.tree_kinds, known)))

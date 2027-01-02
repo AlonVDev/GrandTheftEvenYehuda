@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import shapely
+import pools
 from common import BED, Cells, pieces, poly, read, union
 from shapely import affinity, contains_xy, prepare
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
@@ -66,7 +67,7 @@ def cover_with(cover, shape, x0, y0, step, cls):
 
 
 class Built:
-    def __init__(self, T, keep_out, asphalt, buildings, campus):
+    def __init__(self, T, keep_out, asphalt, buildings, campus, basins):
         self.T, src = T, [read(f"data/in/wc/{n}.json") for n in SOURCES]
         houses, self.replaced = Cells(union([poly([b["ring"]]) for b in buildings])), {k for d in src for k in d.get("replaces", [])}
         # a wall drawn before a house was corrected must not run through its rooms
@@ -116,6 +117,10 @@ class Built:
         self.rest(campus.kit.boxes)
         for surface, color, tris in campus.kit.shapes:
             self.shells.setdefault((*self.tile(*tris[0, 0, :2]), surface), []).append((tris, rgb(color)))
+        self.pools = [p for p, _ in basins if not any(q.intersects(p) for q, _ in self.pond)]
+        for p, water in basins:
+            for surface, color, tris in pools.build(p, T) if p in self.pools else []:
+                self.shells.setdefault((*self.tile(p.centroid.x, p.centroid.y), surface), []).append((np.array(tris, float), rgb(color or water)))
 
     def shift(self, d, x, y, r, dx, dy):
         """Move the shells and boards of one place, and keep their height over the ground."""
@@ -276,15 +281,18 @@ class Built:
     def pack(self, ix, iy, x0, y0):
         out = {}
         for (a, b, surface), list_ in sorted(self.shells.items()):
-            if (a, b) == (ix, iy):
+            if (a, b) == (ix, iy) and surface != "water":
                 out[surface] = pack(list_, x0, y0, EDGES.get(surface, CREASE))
+        water = list(self.shells.get((ix, iy, "water"), []))
         for shape, z in self.pond:
             c = shape.centroid
             if self.tile(c.x, c.y) == (ix, iy):
                 t = np.array([[(*p, z) for p in list(q.exterior.coords)[:3]] for q in shapely.constrained_delaunay_triangles(shape).geoms])
                 turn = (t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0]) < 0
                 t[turn] = t[turn][:, ::-1]
-                out["water"] = pack([(t, rgb("#2c3b26"))], x0, y0, CREASE)
+                water.append((t, rgb("#2c3b26")))
+        if water:
+            out["water"] = pack(water, x0, y0, CREASE)
         return out
 
 
