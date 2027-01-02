@@ -281,20 +281,22 @@ def main():
     sidewalk = sidewalk.difference(body.buffer(0.05, join_style=2))
     shapes, homes = [poly([b["ring"]]) for b in out], []
     tree = STRtree(shapes)
-    wholes = [poly([p["ring"]] + (p.get("holes") or [])) for p in d["gey"]["plots"]]
+    redone = read("data/fixes/plots.json")
+    plots = [p for p in d["gey"]["plots"] if p["id"] not in redone["ring"]] + [{"id": k, "ring": r} for k, r in redone["ring"].items()]
+    wholes = [poly([p["ring"]] + (p.get("holes") or [])) for p in plots]
     near_plots, road = STRtree(wholes), Cells(union([asphalt, sidewalk, isles]).buffer(GAP, join_style=2))
-    for i, p in enumerate(d["gey"]["plots"]):
+    for i, p in enumerate(plots):
         whole = wholes[i]
         inside = [k for k in tree.query(whole) if shapes[k].intersection(whole).area > 0.5 * shapes[k].area and "annexOf" not in out[k]]
         # a strip left between the plot and the pavement belongs to the plot, so its wall stands along the pavement
         others = union([wholes[k] for k in near_plots.query(whole.buffer(2 * GAP)) if k != i])
         corners = whole.buffer(GAP, join_style=2).difference(others.buffer(GAP + 0.2))
         strip = union([straight_out(whole), corners]).intersection(road.near(whole, GAP)).difference(others.buffer(0.02))
-        whole = whole.union(strip).difference(paving.near(whole, GAP)).buffer(-0.5, join_style=2).buffer(0.5, join_style=2)
+        whole = (whole if p["id"] in redone["ring"] else whole.union(strip)).difference(paving.near(whole, GAP)).buffer(-0.5, join_style=2).buffer(0.5, join_style=2)
         for part in pieces(whole, 40):
             own = [out[k]["id"] for k in inside if shapes[k].intersects(part)]
             kinds = {out[k]["kind"] for k in inside if shapes[k].intersects(part)}
-            homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": bool(kinds) and kinds <= HOME})
+            homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": p["id"] in redone["home"] or bool(kinds) and kinds <= HOME})
     more = d["wc"]["details"]
     for m in redraw["poles"]:
         k = min(range(len(more["poles"])), key=lambda i: math.dist(more["poles"][i][:2], m["at"]))

@@ -8,6 +8,7 @@ import tidy
 from common import DRIVE, Cells, lines, pieces, poly, read, rings, step_in, step_out, union
 from drape import Terrain
 from frontdoor import Fronts
+from gardens import Gardens
 from walls import WallTypes, fences
 from scipy.spatial import cKDTree
 from shapely import line_merge, prepare
@@ -171,7 +172,8 @@ def main():
     bumps = paint.fit_bumps(items["bumps"], asphalt, used, shapes)
     painted, unpainted = paint.lay(paint.redrawn(items["paint"], read("data/fixes/streets.json")["streets"]), asphalt, shapes, lying, bumps)
     sidewalk = sidewalk.union(union([i["shape"] for i in shapes]))
-    paving, types, tar, walks = asphalt.union(sidewalk), WallTypes(read("data/in/wc/walls.json")), Cells(asphalt), Cells(sidewalk)
+    gardens = Gardens()
+    paving, types, tar, walks = asphalt.union(sidewalk), WallTypes(read("data/in/wc/walls.json"), gardens), Cells(asphalt), Cells(sidewalk)
     deep = Cells(sidewalk.buffer(-0.3))
     # ways without asphalt stay free for a car
     ways = [LineString(r["pts"]).buffer(1.2) for r in d["wc"]["roads"] if r["class"] in DRIVE or r["class"] == "service"]
@@ -186,6 +188,7 @@ def main():
         gates += [{**g, "at": [*g["at"], round(T.at(*g["at"]), 2)]} for g in q.get("gates", [])]
     water = pools.basins(Cells(union([poly([b["ring"]]) for b in B])), Cells(paving))
     F, on_road, double = tidy.walls(F, tar, deep, [*B, *({"ring": list(p.exterior.coords)} for p, _ in water)])
+    paths += [p.difference(union([poly([b["ring"]]) for b in B if poly([b["ring"]]).intersects(p)])) for p in gardens.paved()]
     paths = [p.difference(union([q.buffer(pools.RIM) for q, _ in water])) for p in paths]
     last, stairs = tidy.doors(B, F, tar, walks, lay["poles"], ways, T, fronts, settled=True)
     changed.update(last)
@@ -193,7 +196,7 @@ def main():
     walk = union(paths).difference(asphalt.union(sidewalk)) if paths else box(0, 0, 0, 0)
     solid = [walk, *stairs, *(p.buffer(pools.RIM) for p, _ in water)] + [LineString([p[:2] for p in f["pts"]]).buffer(0.2) for f in F] + [Point(g["at"][:2]).buffer(0.9) for g in gates]
     taken = Cells(solid, 12)
-    plants, cut = details.with_room(lay["plants"], taken)
+    plants, cut = details.with_room(lay["plants"] + gardens.plants(), taken)
     plants, aside, none_left = details.behind_walls(plants, F, [poly([b["ring"]]) for b in B])
     plants, again = details.with_room(plants, taken)
     step_out("5_street", {"pools": [[[[round(x, 2), round(y, 2)] for x, y in p.exterior.coords[:-1]], c] for p, c in water], "paint": painted, "bumps": [[*b, round(T.at(b[0], b[1]), 2)] for b in bumps], "crossings": [[round(x, 2), round(y, 2)] for x, y in used], "stripes": [rings(q) for s in stripes for q in pieces(s)], "kerbs": K, "fences": F, "gates": gates,

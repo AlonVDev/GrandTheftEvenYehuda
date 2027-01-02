@@ -123,6 +123,7 @@ FILES = [
     ("fix_buildings", "fix", "data/fixes/buildings.json", "area", corrected_houses),
     ("fix_streets", "fix", "data/fixes/streets.json", "area", patches),
     ("fix_crossings", "fix", "data/fixes/crossings.json", "dot", lambda d: d["seen"]),
+    ("fix_plots", "fix", "data/fixes/plots.json", "area", lambda d: [[r] for r in d["ring"].values()]),
     ("fix_trees", "fix", "data/fixes/trees.json", "dot", lambda d: d["remove"] + d["add"]),
     ("fix_built", "fix", "data/fixes/built.json", "dot", lambda d: [s["at"] for s in d["shift"]]),
     ("fix_shops", "fix", "data/fixes/shops.json", None, lambda d: d["shops"]),
@@ -133,6 +134,7 @@ FILES = [
     ("karaso", "fix", "data/facts/karaso.json", "area", lambda d: [[d["ring"], d["pit"]]]),
     ("addresses", "fix", "data/facts/addresses.json", "dot", lambda d: [q[1:] for rows in d["numbers"].values() for q in rows]),
     ("land", "fix", "data/facts/land.json", "dot", lambda d: d["points"]),
+    ("gardens", "fix", "data/facts/gardens.json", "area", lambda d: [[r] for g in d["plots"].values() for r in g["paved"]]),
     ("pools", "fix", "data/facts/pools.json", "area", lambda d: [[q["ring"]] for q in d["pools"]]),
     ("plants", "fix", "data/facts/plants.json", None, lambda d: d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))),
 ]
