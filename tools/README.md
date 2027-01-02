@@ -49,7 +49,10 @@ Tests: `.venv/bin/pytest tools`.
   rest and the picture sheets are in out/photo_check/ (not in git: they show the photo).
 - Run it again after a new batch of tiles. Decisions made by eye are in
   data/report/photo_seen.json and win over the script.
-- `apply` puts the proposal into data/fixes/buildings.json. Look at every house first and list the wrong
+- `apply` puts the proposal into data/fixes/buildings.json: "move", "shape" (GEY's outline), "gone", and "trace" (id -> corners drawn by eye,
+  written into photo_check.json by hand). A house with its own outline, or traced on the photo, gets its corners shifted.
+  Two outlines must not overlap: end the smaller one at the other's wall.
+  Look at every house first and list the wrong
   ones under "look" in photo_seen.json. Then run the map build and `run` again.
 - Checked by eye in samples of 25: "ok" 25 right, "shape" about 23, "move" about 22. Houses
   marked "look" are not decided. Not to be trusted yet: roads (parked cars and brick

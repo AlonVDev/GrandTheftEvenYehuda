@@ -65,9 +65,18 @@ def test_a_decision_by_eye_wins_and_unknown_houses_fail(tmp_path, monkeypatch):
 def test_apply_counts_a_move_from_the_first_place():
     fixes = {"move": {"7": [1, 1]}, "outline": {}, "remove": [3], "replace": {}}
     found = {"move": {"5": [1, 0]}, "shape": {"7": "w1"}, "gone": [9]}
-    out = pc.fixed(fixes, found, {5: [10, 10]}, {5: [12, 10.5]})
+    out = pc.fixed(fixes, found, {5: [[10, 10]]}, {5: [[12, 10.5]]})
     assert out["move"] == {"5": [3, 0.5]} and out["outline"] == {"7": "w1"} and out["remove"] == [3, 9]
     assert pc.json.loads(pc.lines(out)) == out
+
+
+def test_apply_moves_the_corners_of_a_house_with_its_own_outline():
+    fixes = {"move": {"4": [1, 1]}, "outline": {"2": "w1"}, "remove": [], "replace": {}, "add": {"210001": {"ring": [[0, 0], [4, 0], [4, 4]]}},
+             "roof": {"2": [5, None, [[1, 1, 6, 4, 0, 0, 0.4]]]}}
+    found = {"move": {"2": [1, 2], "210001": [-1, 0]}, "shape": {}, "trace": {"4": [[0, 0], [5, 0], [5, 5]]}, "gone": []}
+    out = pc.fixed(fixes, found, {}, {2: [[0, 0], [3, 0], [3, 3]]})
+    assert out["outline"] == {"2": [[1, 2], [4, 2], [4, 5]], "4": [[0, 0], [5, 0], [5, 5]]} and out["move"] == {}
+    assert out["add"]["210001"]["ring"][0] == [-1, 0] and out["roof"]["2"][2] == [[2, 3, 6, 4, 0, 0, 0.4]]
 
 
 def test_two_houses_never_share_an_outline():

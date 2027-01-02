@@ -71,7 +71,7 @@ const STRONG: Quality = {
 };
 const PHONE: Quality = {
   tier: 'phone', phone: true, joined: false, suffix: '_s', maxPixelRatio: 1.5, minPixelRatio: 1, shadow: { size: 1536, radius: 32, far: 1024, reach: 220 }, town: { reach: 65, block: 6, land: 32, windows: 300, walls: 220 }, map: { world: 160, every: 3 },
-  kits: 60, props: 70, plants: { coat: 18, dense: 18, models: 45 }, furniture: 60, cars: 0, fine: { files: ['fleet_s', 'fleet'], reach: 60, most: 8 }, mirror: 0, behind: { size: 128, reach: 45 }, night: { wide: 90, points: 96, seen: 160 }, clouds: { size: 1024, steps: 32, near: 44, lights: 4 }, leaves: 40, flocks: 1, rays: 0, crowd: 4, traffic: 4, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 192, anisotropy: 4, shading: 0, grass: { reach: 8, tufts: 40, dense: { reach: 3.5, tufts: 130 } }, earth: { stones: 34, reach: 4.5, fly: 110, tracks: [16, 512, 600] }, ground: [72, 512],
+  kits: 58, props: 70, plants: { coat: 18, dense: 18, models: 45 }, furniture: 60, cars: 0, fine: { files: ['fleet_s', 'fleet'], reach: 60, most: 8 }, mirror: 0, behind: { size: 128, reach: 45 }, night: { wide: 90, points: 96, seen: 160 }, clouds: { size: 1024, steps: 32, near: 44, lights: 4 }, leaves: 40, flocks: 1, rays: 0, crowd: 4, traffic: 4, treeNear: 0, treeMid: 0, treeFar: 20, treePicture: 192, anisotropy: 4, shading: 0, grass: { reach: 8, tufts: 40, dense: { reach: 3.5, tufts: 130 } }, earth: { stones: 34, reach: 4.5, fly: 110, tracks: [16, 512, 600] }, ground: [72, 512],
 };
 const ALL: Record<Tier, Quality> = { desktop: DESKTOP, strong: STRONG, phone: PHONE };
 

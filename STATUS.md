@@ -63,6 +63,8 @@ Updated 2027-01-01.
   junctions, roundabouts, car parks and medians (data/fixes/streets.json); crossings (data/fixes/crossings.json). The
   Karaso centre is at its real size (tools/export/karaso_size.py). A second look measured 3,105
   houses and went through every redrawn or added one again. New photos arrive daily until early January.
+  All 980 houses tools/photo_check.py doubted were looked at by eye (2027-01-02): 323 moved, 159 redrawn, 1 removed, about
+  500 right as they were. Still off: 1104 (modelled by hand), 200489, 2339 and 2704 (our road is in their way), 3302 (its wing fits only the old place). Trees or rubble hide ten more.
   218 swimming pools stand where the photos show them (data/facts/pools.json); their rims and depth are a guess. Pools in deep
   shade or under trees are still missing.
   Hadassim goes first: all its photos are done, with the new flats south of it (17 blocks, 4 floors is a
@@ -78,6 +80,7 @@ Updated 2027-01-01.
   and sets steering (stick or arrows), the stick's side, look speed, sound, vibration, screen and graphics (src/input/touch.ts, feel.ts, src/ui/menu.ts, phone.css).
 - The game is an app: it can be put on the home screen (public/app.webmanifest), opens over the whole screen, and keeps what it loaded (public/sw.js, files.json from the build),
   so that it starts without a network where one has been before. Not tried on a real phone yet.
+- Wrong light: near lit shops, gardens under trees are up to four times as bright at 20:30 as at 9:30; the boards shine 24 m through houses and walls (src/render/lamps.ts).
 - Known gaps: which kind a tree is can't be seen in the aerial, so most kinds are a guess by size and shape (data/build/treekinds.py); awnings. The strong
   version was not run on a real phone or graphics card here.
 - Waiting: a Google key from Alon (repository secret GOOGLE_EMBED_KEY), to show Street View inside the /map page.
