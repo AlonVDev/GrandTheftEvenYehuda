@@ -7,7 +7,7 @@ import { Paint, type Soaked } from './paint.ts';
 import { ceilingLamp } from './pieces.ts';
 import { S } from './stuff.ts';
 import { REAL } from './real/index.ts';
-import { dress, realPlan } from './real/spec.ts';
+import { dress, lampsOf, realPlan } from './real/spec.ts';
 import type { MallParts } from '../mall/mall.ts';
 import { shopReal } from '../shop/room.ts';
 import { HOME, type Home, type Plan, plan, within } from './plan.ts';
@@ -39,7 +39,7 @@ export interface BuiltHome {
 
 export function buildHome(h: Home, fine: boolean, shades = fine): BuiltHome {
   const real = h.shop ? shopReal(h.shop) : REAL[h.id], p = real ? realPlan(h, real) : plan(h), st = real ? { ...styleOf(h.seed), ...real.style } : styleOf(h.seed), high = p.storey - HOME.slab, lamps: { room: number; u: number; v: number; z: number; kind: number }[] = [];
-  p.rooms.forEach((r, i) => {
+  if (real?.lamps) lamps.push(...lampsOf(p, real, high)); else p.rooms.forEach((r, i) => {
     if (r.k >= p.floors || r.use === 'void' || (r.use === 'stairs' && r.k < p.floors - 1)) return;
     // Long rooms and halls have more than one lamp.
     const w = r.u1 - r.u0, d = r.v1 - r.v0, nu = Math.max(1, Math.round(w / 4.8)), nv = Math.max(1, Math.round(d / 4.8));
@@ -53,7 +53,7 @@ export function buildHome(h: Home, fine: boolean, shades = fine): BuiltHome {
   if (real) dress(p, real, q, kit, body, shadows); else furnish(p, h.seed, st, q, body, shadows);
   paint.throwing = false;
   const bulbs = lamps.flatMap((l) => { const r = p.rooms[l.room], [x, y, z] = body.at([l.u, l.v, l.z]); return [x, z, -y, r.zone % 255, r.k]; });
-  for (const l of lamps) { paint.room = l.room; q.stand({ u: l.u, v: l.v, nu: 0, nv: 1 }, p.rooms[l.room].k * p.storey); if (h.shop) panel(q, high); else ceilingLamp(q, kit, high, l.kind); }
+  for (const l of lamps) if (l.kind >= 0) { paint.room = l.room; q.stand({ u: l.u, v: l.v, nu: 0, nv: 1 }, p.rooms[l.room].k * p.storey); if (h.shop) panel(q, high); else ceilingLamp(q, kit, high, l.kind); }
   const suns: number[] = [], soft: number[] = [];
   for (const f of p.faces) if (f.outer && f.k < p.floors) for (const o of f.holes) if (o.kind === 'window' && o.shut < 0.9) {
     const top = o.z1 - (o.z1 - o.z0) * o.shut, [x, y, z] = body.at([f.u + f.du * o.t, f.v + f.dv * o.t, f.k * p.storey + (o.z0 + top) / 2]);

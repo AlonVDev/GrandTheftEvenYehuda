@@ -34,7 +34,7 @@ One line each. Replace a line when it changes; git keeps the history.
 - Game stack: TypeScript, Three.js with WebGLRenderer, Rapier, Vite (Alon, 2026-12-26,
   with the plan).
 - White City is copied only at v191, commit 491586d, its last update, and GEY only at acd86b3
-  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 8 (building 2799, White City v194) and HaHadarim 149 (1220 and its wing 211220, v165) have
+  (Alon, 2026-12-27). Two houses are newer: Irus HaArgaman 8 (building 2799, White City v194, measured anew since) and HaHadarim 149 (1220 and its wing 211220, v165) have
   their doors, windows and rooms from there, within the aerial's outline. v193 had taken the corner house, 2796, for number 4 (Amit, 2026-12-31).
 - White City's tone curve is used on every device, with less brightening of shade and less added
   colour. The light, sky and clouds are our own since 2026-12-28: morning sun, darker shade, muted greens (session, 2026-12-28).
@@ -107,6 +107,7 @@ One line each. Replace a line when it changes; git keeps the history.
   at its own part of the house (data/build/addresses.py); a house the council has no number for has no sign. A street takes the council's name where the middle of the council's
   street lies on ours or the houses along it have that address; streets outside the council's list keep theirs (Alon, 2027-01-01).
 - Irus HaArgaman 8 is the west half of house 2799, and 6 the east half; the rooms and the front door belong to 8 (doorNumber in data/fixes/buildings.json) (Alon, 2027-01-01).
+  The outline is traced on the aerial, 13.0 x 14.8 m; number 8 inside is at true size with its real furniture and colours from a video, without people, names, screens or papers. Number 6 mirrors its windows: a guess (Amit, 2027-01-02).
 - A front door is on the wall towards the street its plot opens to (on a corner, the street of its address), clear of corners, windows, garden walls, trees and neighbours, with its gate in front
   (data/build/frontdoor.py). It is a rule, and a guess: only doors known from a photo or a video are real, and those stay (Alon asked for better doors, 2026-12-31).
 - Small models of which few of a kind are in view (window frames, signs, garden plants) are drawn together in one

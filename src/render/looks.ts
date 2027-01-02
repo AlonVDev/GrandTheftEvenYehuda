@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LOOKS } from '../world/home/paint.ts';
 import { numbers } from './drawn.ts';
+import { art, cement, corduroy, mosaic, rugs } from './patterns.ts';
 
 type Draw = (c: CanvasRenderingContext2D, w: number, r: () => number) => void;
 const grey = (v: number) => `rgb(${v | 0},${v | 0},${v | 0})`;
@@ -57,6 +58,7 @@ const DRAW: Record<(typeof LOOKS)[number], Draw> = {
     for (let i = 8; i < 11; i++) at(i, () => { c.fillStyle = '#2a211a'; c.fillRect(0, 0, s, s); for (let x = 2; x < s - 4; ) { const b = 6 + r() * 9, h = s * (0.68 + r() * 0.28); c.fillStyle = ['#8c3f34', '#2f4a5c', '#d8cbb0', '#5d6b4a', '#b98a45', '#3a3a3f', '#a7a39a', '#6d4a63'][Math.floor(r() * 8)]; c.fillRect(x, s - h, b, h); c.fillStyle = 'rgba(255,240,210,.55)'; c.fillRect(x + b * 0.25, s - h * 0.85, b * 0.5, 3); c.fillRect(x + b * 0.25, s - h * 0.3, b * 0.5, 2); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x + b - 1, s - h, 1, h); x += b + 0.6; } });
     at(11, () => { c.fillStyle = '#1e2a38'; c.fillRect(0, 0, s, s); for (let y = 0; y < 14; y++) { c.fillStyle = ['#7fb7d8', '#d8a36b', '#9ac28a', '#8d97a5'][Math.floor(r() * 4)]; c.fillRect(8 + (y % 4) * 6, 10 + y * 8, 20 + r() * 60, 3); } });
   },
+  cement, corduroy, rugs, mosaic, art,
 };
 
 export function looks(phone: boolean): THREE.DataArrayTexture {
