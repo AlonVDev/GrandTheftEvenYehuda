@@ -204,7 +204,7 @@ async function start() {
 
   /** Draws the game's world as the camera stands, for a map only up to the border. `at` is where the action is. */
   const show = (at: THREE.Vector3, dt: number, ends = false) => {
-    const shut = mall.deep && !ends, reach = shut ? 48 : VIEW.far; if (camera.far !== reach) { camera.far = reach; camera.updateProjectionMatrix(); grass.squares.show(!shut); grains.squares.show(!shut); }
+    const shut = !ends && mall.deep(camera.position, view.look), peep = !ends && mall.within, reach = shut ? 48 : peep ? 130 : VIEW.far; if (camera.far !== reach) { camera.far = reach; camera.updateProjectionMatrix(); grass.squares.show(!shut && !peep); grains.squares.show(!shut && !peep); }
     camera.updateMatrixWorld();
     sky.follow(camera, view.look); sky.update(dt, camera.position);
     lamps.update(dt, camera.position, view.look, garage.live, sky.dark); shades?.update(dt, sky.dark, at, lamps.bulbs, garage.live, ride.driven ? ride : null, lamps.shine);
