@@ -15,6 +15,7 @@ export const KINDS: Record<string, { he: string; en: string }> = {
   fashion: { he: 'חנות בגדים', en: 'Fashion' },
   bar: { he: 'בר', en: 'Bar' },
   grill: { he: 'גריל', en: 'Grill' },
+  chabad: { he: 'בית חב״ד', en: 'Chabad house' },
   florist: { he: 'חנות פרחים', en: 'Florist' },
   bank: { he: 'בנק', en: 'Bank' },
   pizza: { he: 'פיצה', en: 'Pizza' },

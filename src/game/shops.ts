@@ -58,7 +58,7 @@ export class Shops {
     if (inside) { LIT.uHouse.value.copy(v.house); LIT.uHouseSize.value.copy(v.size); }
     if ((this.looked -= dt) < 0) { this.looked = 1; sunny(this.physics, view); }
     this.rooms.update(view, eye, inside ? at : null);
-    const [px, py] = placed(s, ...v.plan.pay); if (inside && Math.hypot(at.x - px, at.z + py) < SHOP.pay) this.till = s;
+    const [px, py] = placed(s, ...v.plan.pay); if (inside && s.kind !== 'chabad' && Math.hypot(at.x - px, at.z + py) < SHOP.pay) this.till = s;
     this.serve(v, dt, at, inside);
   }
 
