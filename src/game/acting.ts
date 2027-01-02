@@ -1,6 +1,7 @@
 // What somebody does on top of standing and walking: hits, gives way, ducks, falls and gets up. Recorded movements, laid over the
 // steps of the mixer; the way a movement goes over the ground is handed to whoever moves the body, so that feet don't slide.
 import * as THREE from 'three';
+import { Loose } from './loose.ts';
 import { type Clip, POSE, clip, mix, sample } from './clips.ts';
 
 export type Doing = 'hit' | 'react' | 'dodge' | 'fall' | 'rise';
@@ -25,7 +26,12 @@ export class Acting {
   readonly gone = { x: 0, z: 0, turn: 0 };
   /** Where the blow should land, for the last centimetres. */
   aim: THREE.Vector3 | null = null;
+  /** Left and right changed over, for somebody who leads with the other hand. */
+  other = false;
+  readonly loose = new Loose();
   private weight = 0;
+  /** How fast one straightens up when it is over. */
+  private ends = 7;
   private since = 1;
   private ease = 0.09;
   private step = 0;
@@ -55,20 +61,21 @@ export class Acting {
   get coming() { return this.now?.kind === 'hit' && this.now.t < this.now.c.c!; }
 
   play(name: string, kind: Doing, o: { pace?: number; loop?: boolean; wait?: number; then?: string; far?: number; /** Begins at its end: lies there already. */ over?: boolean } = {}) {
-    const c = clip(name), pace = (o.pace ?? 1) * (kind === 'hit' ? FAST[this.woman ? 'woman' : 'man'] : 1);
+    if (kind === 'hit') this.other = name.endsWith('~');
+    const c = clip(name), pace = (o.pace ?? 1) * (0.95 + Math.random() * 0.1) * (kind === 'hit' ? FAST[this.woman ? 'woman' : 'man'] : 1);
     this.now = { c, kind, t: 0, before: pace, after: kind === 'hit' ? Math.max(1, pace) : pace, x: 0, z: 0, loop: !!o.loop, far: o.far ?? 0, wait: o.wait ?? 0, then: o.then ?? null };
     this.from.set(this.last); this.since = 0; if (o.over) { const p = c.p, i = (c.n - 1) * 4; Object.assign(this.now, { t: c.T, x: p[i], z: p[i + 3] }); this.bones.forEach((b, j) => b.quaternion.toArray(this.from, j * 4)); this.from[65] = this.bones[0].position.y - this.rest.y; this.weight = 1; }
     this.ease = o.over ? 0.3 : kind === 'react' ? 0.06 : kind === 'rise' ? 0.45 : 0.09; this.aim = null;
   }
   /** Down on the back or on the face, `lie` seconds there, and up again. */
-  fall(front: boolean, lie: number, over = false) { this.play(front ? 'dnF' : 'fallB', 'fall', { pace: 1.25, over, wait: lie, then: front ? 'getupF' : 'getupB' }); this.low = false; this.guard = 0; }
+  fall(front: boolean, lie: number, over = false) { const s = Math.random() < 0.5 ? '~' : ''; this.play((front ? 'dnF' : 'fallB') + s, 'fall', { pace: 1.25, over, wait: lie, then: (front ? 'getupF' : 'getupB') + s }); this.low = false; this.guard = 0; }
   /** A knock from a way in the body's own frame. */
-  knock(x: number, z: number) { this.shock.vx += x; this.shock.vz += z; }
+  knock(x: number, z: number) { this.shock.vx += x; this.shock.vz += z; this.loose.drop(Math.hypot(x, z) * 0.22); }
   /** Everything over at once, for somebody who gets into a car. */
-  stop() { this.now = null; this.guard = this.down = this.weight = this.gone.x = this.gone.z = this.gone.turn = 0; this.low = false; this.aim = null; Object.assign(this.shock, { x: 0, z: 0, vx: 0, vz: 0 }); }
+  stop() { this.now = null; this.loose.reset(); this.guard = this.down = this.weight = this.gone.x = this.gone.z = this.gone.turn = 0; this.low = false; this.aim = null; Object.assign(this.shock, { x: 0, z: 0, vx: 0, vz: 0 }); }
 
   /** After the mixer has set the bones for this frame, for somebody who goes `speed` metres per second. */
-  update(dt: number, speed: number) {
+  update(dt: number, speed: number, root: THREE.Quaternion) {
     const g = this.gone, B = this.bones, hips = B[0].position; g.x = g.z = g.turn = 0;
     this.guard = Math.max(0, this.guard - dt);
     const want = this.low && !this.now ? 1 : 0; this.down += (want - this.down) * (1 - Math.exp(-dt * 9)); if (Math.abs(want - this.down) < 0.004) this.down = want;
@@ -83,13 +90,15 @@ export class Acting {
     const n = this.now;
     if (n) this.play_(n, dt);
     const on = this.now ?? (this.guard > 0 ? 'guard' : null);
-    this.weight += ((on ? 1 : 0) - this.weight) * (1 - Math.exp(-dt * (this.now ? 24 : on ? 10 : 7)));
+    this.weight += ((on ? 1 : 0) - this.weight) * (1 - Math.exp(-dt * (this.now ? 24 : on ? 10 : this.ends)));
     if (this.weight < 0.01) { this.weight = 0; for (let j = 0; j < 16; j++) B[j].quaternion.toArray(this.last, j * 4); this.last[65] = hips.y - this.rest.y; }
     else {
       const P = this.pose; this.bounce += dt * 0.62;
-      if (this.now) sample(this.now.c, this.now.t, this.woman, P); else sample(clip('guard'), this.bounce, this.woman, P);
+      if (this.now) sample(this.now.c, this.now.t, this.woman, P); else if (on) sample(clip(this.other ? 'guard~' : 'guard'), this.bounce, this.woman, P);
+      // Over: straight back to standing from the last pose, and not by way of the bent stance of somebody who fights.
+      else P.set(this.last);
       this.since += dt; const k = smooth(this.since, 0, this.ease);
-      if (k < 1) { for (let j = 0; j < 16; j++) if (this.from[j * 4 + 3] || this.from[j * 4]) mix(P, j * 4, this.from, j * 4, P, j * 4, k); P[65] = this.from[65] * (1 - k) + P[65] * k; }
+      if (k < 1 && on) { for (let j = 0; j < 16; j++) if (this.from[j * 4 + 3] || this.from[j * 4]) mix(P, j * 4, this.from, j * 4, P, j * 4, k); P[65] = this.from[65] * (1 - k) + P[65] * k; }
       this.last.set(P);
       // With the fists up one still walks with the legs of a walk, or stays ducked.
       const free = this.now ? 0 : Math.max(smooth(speed, 0.15, 0.9), this.down), legs = this.weight * (1 - free), arms = this.weight * (1 - 0.3 * free);
@@ -100,7 +109,8 @@ export class Acting {
       // Whoever hits keeps the eyes on the other one: the head stays nearly upright over a bent back.
       if (!this.now || this.now.kind === 'hit') B[3].quaternion.slerp(this.q.copy(B[0].quaternion).multiply(B[1].quaternion).multiply(B[2].quaternion).invert(), 0.65 * arms);
     }
-    this.spring(dt); if (this.aim && this.now?.kind === 'hit') this.reach(this.now);
+    this.spring(dt); if (!this.floored) { this.loose.update(dt, B, root, this.fists); this.loose.give(dt, B); } else this.loose.reset();
+    if (this.aim && this.now?.kind === 'hit') this.reach(this.now);
   }
 
   private play_(n: Now, dt: number) {
@@ -115,7 +125,7 @@ export class Acting {
       this.play(n.then, 'rise', { pace: 1.5 }); const turn = (g.turn = this.now!.c.yaw ?? 0);
       // The body turns under the lying person, who stays where they are.
       this.q.setFromAxisAngle(Y, -turn).multiply(this.r.fromArray(this.from, 0)).toArray(this.from, 0);
-    } else if ((n.wait -= dt) <= 0) { this.now = null; this.from.set(this.last); this.since = 0; this.ease = 0.2; }
+    } else if ((n.wait -= dt) <= 0) { this.ends = n.kind === 'rise' ? 3.6 : 6; this.now = null; this.from.set(this.last); this.since = 0; this.ease = 0.2; }
   }
 
   /** Women's knees and elbows, a little closer together. */
@@ -138,7 +148,7 @@ export class Acting {
   /** Around the contact, the arm or leg turns towards the real place of what it hits. */
   private reach(n: Now) {
     const c = n.c, at = c.c!, w = smooth(n.t, at - 0.13, at - 0.01) * (1 - smooth(n.t, at + 0.03, at + 0.17)), l = c.limb; if (w < 0.02 || !l) return;
-    const side = l[1] === 'R' ? 3 : 0, top = this.bones[(l[0] === 'h' ? 4 : 10) + side], end = this.bones[(l[0] === 'h' ? 6 : l[0] === 'o' ? 12 : 11) + side];
+    const side = l[1] === 'R' ? 3 : 0, top = this.bones[(l[0] === 'h' || l[0] === 'f' ? 4 : 10) + side], end = this.bones[(l[0] === 'h' ? 6 : l[0] === 'f' ? 5 : l[0] === 'o' ? 12 : 11) + side];
     top.updateWorldMatrix(true, true); end.getWorldPosition(this.a); top.worldToLocal(this.a).normalize(); top.worldToLocal(this.b.copy(this.aim!)).normalize();
     const off = this.a.angleTo(this.b); if (off > 0.7) return;
     top.quaternion.multiply(this.q.setFromUnitVectors(this.a, this.b).slerp(this.r.identity(), 1 - w));

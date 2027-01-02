@@ -45,6 +45,7 @@ Movement is recorded from real people (CMU, through White City), then fitted to 
 | Blow | goes from the legs through hips and trunk to the arm ([1](https://www.frontiersin.org/articles/10.3389/fspor.2024.1441470/full), [2](https://clok.uclan.ac.uk/3757/1/piorkowski-et-al-2011-punch-kinematics.pdf)); men's rear hook 26 % faster ([3](https://ideas.repec.org/a/taf/rpanxx/v24y2024i1p44-57.html)) | heavy blows of women take 1.26 times as long; strength 0.8 is a guess |
 | Sprint | men 2.25 m a step and 4.71 steps a second, women 2.08 m and 4.62 ([4](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8315524/)), measured on runners | ordinary people: 7.4 and 6.4 m/s (guesses), steps as long as the legs really go |
 | Legs | women's thighs turn in more when running ([5](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8255915/), [6](https://pubmed.ncbi.nlm.nih.gov/34107513/)) | 3.5 degrees closer, elbows 7 degrees closer (guesses) |
+| Joints | (our own springs, no study) | spine, head, arms and hands follow the recorded movement a moment later, knees give under a landing or a blow: src/game/loose.ts; stiffness is a guess |
 | Ducking | nothing found on men and women | the same crouch, on each one's own legs |
 
 ## After the upgrade (2027-01-01)

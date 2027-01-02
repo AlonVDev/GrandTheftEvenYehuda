@@ -51,7 +51,7 @@ Updated 2027-01-01.
   folds and seams. They breathe, blink, look at you, shift their weight, sweat in the heat, get wet in the rain, smile and talk in shops and look frightened or hurt. Computers have 18 different
   ones in three levels of detail, strong phones 8 and light phones 4 in two; the same person a second time wears other colours. Not on light phones: pores, threads, the second shine.
 - People hit, kick, dodge, flinch, fall and get up with recorded movement, men and women each in their own way (src/game/brawl.ts, acting.ts): left click or J hits, right click or K kicks, C ducks;
-  RB, LB and B on a gamepad; buttons on a phone. Shift sprints: full speed takes a few seconds and lasts about 14. Not yet: weapons, police.
+  RB, LB and B on a gamepad; buttons on a phone. 35 blows, each with either hand or foot; joints swing after the body (src/game/loose.ts). Walls crack and lose plaster, cars dent, fences give, trees drop leaves (Life.struck); inside houses and shops walls don't show it yet. Shift sprints: full speed takes a few seconds and lasts about 14. Not yet: weapons, police.
 - Trees are grown in code (src/render/treegrow.ts): twelve kinds, each with its own trunk, bark, boughs, leaves, fruit and roots that run into the ground. Lawns and wild grass are
   blades on every device; bare earth and sand have clods, grains and loose stones. Feet and tyres leave prints, press grass flat until it stands up again, and throw grains that fly,
   bounce and lie; dry earth gives dust. Cars have less grip and roll out sooner on soft ground (src/world/soft.ts, src/game/trails.ts; grip is an estimate).

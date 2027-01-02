@@ -64,7 +64,10 @@ export class Person {
   /** Down, or up again once there is room for it. */
   duck() { this.ducks = !this.ducks; }
   private stature() {
-    const act = this.figure.acting, low = this.ducks && !act.now, t = this.body.translation(), feet = t.y - this.tall / 2;
+    const act = this.figure.acting;
+    // Whoever hits out of a crouch, is hit or falls stands upright afterwards.
+    if (act.now && act.now.kind !== 'dodge') this.ducks = false;
+    const low = this.ducks && !act.now, t = this.body.translation(), feet = t.y - this.tall / 2;
     const roof = !low && this.tall < WALK.height && this.ray({ x: t.x, y: feet + WALK.low - 0.1, z: t.z }, WALK.height - WALK.low + 0.12) !== null, tall = low || roof ? WALK.low : WALK.height;
     act.low = tall === WALK.low;
     if (tall === this.tall) return;
@@ -120,7 +123,7 @@ export class Person {
     this.control.computeColliderMovement(this.collider, { x: mx, y: this.v.y * dt, z: -my });
     const m = this.control.computedMovement();
     const air = !this.grounded; this.grounded = this.control.computedGrounded();
-    if (air && this.grounded) this.fell = Math.max(0, -this.v.y);
+    if (air && this.grounded) { this.fell = Math.max(0, -this.v.y); if (this.fell > 1.5) this.figure.acting.loose.drop(this.fell * 0.3); }
     this.body.setNextKinematicTranslation({ x: t.x + m.x, y: t.y + m.y, z: t.z + m.z });
     this.speed = Math.hypot(m.x, m.z) / dt;
     this.from.copy(this.to);

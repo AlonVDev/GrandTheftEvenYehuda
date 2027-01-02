@@ -29,7 +29,16 @@ export function openMoves(data: ArrayBuffer) {
     all.set(h.name, { ...h, q, p });
   }
 }
-export const clip = (name: string): Clip => { const c = all.get(name); if (!c) throw new Error(`no such move: ${name}`); return c; };
+/** Left and right changed over: every movement can be done by the other hand or foot, which is its name with a ~. */
+function mirrored(c: Clip): Clip {
+  const q = new Float32Array(c.q.length), p = c.p.slice(), swap = (j: number) => { const b = BONES[j], o = b.endsWith('L') ? `${b[0]}R` : b.endsWith('R') ? `${b[0]}L` : b; return BONES.indexOf(o as (typeof BONES)[number]); };
+  for (let i = 0; i < c.n; i++) {
+    for (let j = 0; j < 16; j++) { const a = (i * 16 + j) * 4, o = (i * 16 + swap(j)) * 4; q[o] = c.q[a]; q[o + 1] = -c.q[a + 1]; q[o + 2] = -c.q[a + 2]; q[o + 3] = c.q[a + 3]; }
+    p[i * 4] = -p[i * 4];
+  }
+  return { ...c, name: `${c.name}~`, q, p, ...(c.limb ? { limb: c.limb[0] + (c.limb[1] === 'L' ? 'R' : 'L') } : {}), ...(c.at ? { at: [-c.at[0], c.at[1], c.at[2]] as [number, number, number] } : {}), ...(c.yaw ? { yaw: -c.yaw } : {}) };
+}
+export const clip = (name: string): Clip => { let c = all.get(name); if (!c && name.endsWith('~') && all.has(name.slice(0, -1))) all.set(name, (c = mirrored(all.get(name.slice(0, -1))!))); if (!c) throw new Error(`no such move: ${name}`); return c; };
 
 /** The part of the way from one turn to another, the short way round; `to`, `a` and `b` are places in the lists. */
 export function mix(out: Float32Array, to: number, A: Float32Array, a: number, B: Float32Array, b: number, k: number) {

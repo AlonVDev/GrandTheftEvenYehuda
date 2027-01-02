@@ -4,6 +4,7 @@ import type * as Rapier from '@dimforge/rapier3d';
 import * as THREE from 'three';
 import { Broken, type Piece, loosen, press, pull } from '../render/broken.ts';
 import { type Gap, buckle, crumble, split } from '../render/crumple.ts';
+import { type Blast, crater } from '../render/shatter.ts';
 import type { Town } from '../render/town.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
@@ -66,14 +67,8 @@ export class Walls {
   /** A car hit something and stopped: if it was a wall or a fence, that is pushed out of line there. Says whether it was one. */
   bump(c: Car, at: THREE.Vector3, lost: number): boolean {
     for (const t of this.town.stretches()) {
-      const l = t.bays; let best = -1, least = 0.5, where = 0;
-      for (let i = 0; i < l.length; i += BAY) {
-        const dx = l[i + 3] - l[i], dz = l[i + 5] - l[i + 2], long = Math.hypot(dx, dz) || 1, s = ((at.x - l[i]) * dx + (at.z - l[i + 2]) * dz) / long;
-        if (s < -0.1 || s > long + 0.1 || Math.abs(at.y - l[i + 1]) > 2.2) continue;
-        const d = Math.abs((at.x - l[i]) * dz - (at.z - l[i + 2]) * dx) / long;
-        if (d < least) { least = d; best = i; where = s; }
-      }
-      if (best < 0) continue;
+      const near = this.nearest(t.bays, at, 0.5); if (!near) continue;
+      const [best, where] = near, l = t.bays;
       const w = this.stretch(l, best), long = Math.hypot(w.bx - w.ax, w.bz - w.az) || 1, nx = -(w.bz - w.az) / long, nz = (w.bx - w.ax) / long, k = (w.ax - c.position.x) * nx + (w.az - c.position.z) * nz > 0 ? 1 : -1;
       if (lost >= 2.2 && (w.high || !w.hedge)) this.hit(t, best, { ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, ya: w.ya, yb: w.yb, at: where, half: 0, high: w.high, push: Math.min(0.2, 0.02 + (lost - 1.5) * 0.024), dx: nx * k, dz: nz * k, seed: Math.random() * 100 }, w, Math.min(0.95, 0.08 + lost * (w.high > 0.8 ? 0.04 : 0.1)));
       return true;
@@ -101,10 +96,7 @@ export class Walls {
   }
 
   private hit(t: { key: string; group: THREE.Group }, i: number, g: Gap, w: Stretch, angle: number) {
-    let tile = this.hurt.get(t.key); if (!tile) this.hurt.set(t.key, (tile = new Map()));
-    let h = tile.get(i);
-    if (!h) tile.set(i, (h = { masonry: w.high ? pull(t.group, g, w.full) : [], panels: this.panels(g), rubble: [], holes: [], blocks: null }));
-    else this.broken.remove(t.key, [...h.masonry, ...h.panels]);
+    const known = this.hurt.get(t.key)?.has(i), h = this.record(t, i, g, w); if (known) this.broken.remove(t.key, [...h.masonry, ...h.panels]);
     const x = g.ax + ((g.bx - g.ax) * g.at) / this.long(g), z = g.az + ((g.bz - g.az) * g.at) / this.long(g), y = g.ya + ((g.yb - g.ya) * g.at) / this.long(g), near = g.half + WALL.reach;
     const close = (a: number, _: number, b: number) => (a - x) ** 2 + (b - z) ** 2 < near * near, grain = WALL.grain * (this.phone ? 1.6 : 1);
     for (const p of h.masonry) p.soup = crumble(split(p.soup, p.coping ? grain * 1.6 : grain, close), g, p.coping);
@@ -120,6 +112,40 @@ export class Walls {
       h.rubble.push(...rubble(t, { x, y, z, dx: g.dx, dz: g.dz, half: g.half, high: g.high, tone }, this.town.masonry, this.world, this.broken, this.debris, this.phone));
     }
     this.dust(x, y + w.high * 0.5, z, g.half);
+  }
+
+  /** A fist or a foot against a garden wall, a fence or a hedge. `dint` says what it does to masonry. Returns what was there, or null. */
+  punch(at: THREE.Vector3, dx: number, dz: number, much: number, dint: () => Blast | null): 'wall' | 'fence' | 'hedge' | null {
+    for (const t of this.town.stretches()) {
+      const i = this.nearest(t.bays, at, 0.4); if (!i) continue;
+      const w = this.stretch(t.bays, i[0]), long = Math.hypot(w.bx - w.ax, w.bz - w.az) || 1, foot = w.ya + (w.yb - w.ya) * (i[1] / long);
+      if (!this.whole(t.key, i[0], i[1])) return null;
+      const g: Gap = { ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, ya: w.ya, yb: w.yb, at: i[1], half: 0, high: w.high, push: 0.008 + 0.022 * much, dx, dz, seed: Math.random() * 100 };
+      if (w.high && at.y < foot + w.high + 0.04) {
+        const b = dint(), h = this.record(t, i[0], g, w); if (!b || !h.masonry.length) return 'wall';
+        this.broken.remove(t.key, h.masonry); for (const p of h.masonry) p.soup = crater(p.soup, b, false); this.broken.add(t.key, t.group, h.masonry); return 'wall';
+      }
+      if (w.hedge) return 'hedge';
+      this.hit(t, i[0], g, w, 0.05 + 0.13 * much); return 'fence';
+    }
+    return null;
+  }
+
+  private record(t: { key: string; group: THREE.Group }, i: number, g: Gap, w: Stretch): Hurt {
+    let tile = this.hurt.get(t.key); if (!tile) this.hurt.set(t.key, (tile = new Map()));
+    let h = tile.get(i); if (!h) tile.set(i, (h = { masonry: w.high ? pull(t.group, g, w.full) : [], panels: this.panels(g), rubble: [], holes: [], blocks: null }));
+    return h;
+  }
+
+  /** The stretch of a tile that runs by a place, and how many metres along it. */
+  private nearest(l: Float32Array, at: THREE.Vector3, least: number): [number, number] | null {
+    let best: [number, number] | null = null;
+    for (let i = 0; i < l.length; i += BAY) {
+      const dx = l[i + 3] - l[i], dz = l[i + 5] - l[i + 2], long = Math.hypot(dx, dz) || 1, s = ((at.x - l[i]) * dx + (at.z - l[i + 2]) * dz) / long;
+      if (s < -0.1 || s > long + 0.1 || Math.abs(at.y - l[i + 1]) > 2.2) continue;
+      const d = Math.abs((at.x - l[i]) * dz - (at.z - l[i + 2]) * dx) / long; if (d < least) { least = d; best = [i, s]; }
+    }
+    return best;
   }
 
   private long(g: Gap) { return Math.hypot(g.bx - g.ax, g.bz - g.az) || 1; }

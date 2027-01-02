@@ -83,6 +83,11 @@ def read(wc, name, light):
     gone = under_cloth(pos, nrm[:, :3] / 127, parts["head"], np.concatenate([shirt, trousers]), chin, arm, trunk)
     gone |= under_cloth(pos, nrm[:, :3] / 127, parts["head"][~arm[parts["head"]].any(1)], shirt, chin, arm, trunk, 0.016, 0.04)
     gone |= under_cloth(pos, nrm[:, :3] / 127, trousers, shirt, chin, arm, trunk, 0.018, 0.04, 0.05)
+    if len(trousers):
+        # Nothing of hips and legs is ever seen between the belt and the hem, and it would come through the cloth when a knee goes up.
+        hem, belt = pos[trousers][:, :, 1].min(), np.percentile(pos[trousers][:, :, 1], 99)
+        leg = (weight * np.isin(skin, (0, 10, 11, 13, 14))).sum(1) > 127
+        gone[np.unique(parts["head"])] |= (leg & ~arm & (pos[:, 1] > max(hem, 0) + 0.04) & (pos[:, 1] < belt - 0.01))[np.unique(parts["head"])]
     for some in (parts, simple):
         for k in ("head", "body"):
             some[k] = some[k][~gone[some[k]].all(1)]

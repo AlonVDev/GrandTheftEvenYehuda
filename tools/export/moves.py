@@ -14,6 +14,7 @@ PARENT = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14]
 TURNED = [j for j in range(16) if j not in (6, 9)]
 # Blows, what they do to the one they meet, and what one does against them.
 FIGHT = ("guard jab1 jab2 jab3 cross1 cross2 cross3 hookL hookR hookL2 upR upL over bodyR bodyL bodyL2 teep frontL roundM roundL lowR lowL side kneeR flyk "
+         "upR2 bodyR2 elbR elbL frontH roundH sideL back kneeL push sweep kstep parry "
          "slipL slipR duck hopB block blockhit hHead hHeadL hHeadR hUp hBody hRib hLeg hBack hFwd daze dnF").split()
 GROUND = ("fallB", "getupB", "getupF")
 # The middle of three paces; walk and full sprint are in each person's own file. Recordings of different people: see docs/people.md.
