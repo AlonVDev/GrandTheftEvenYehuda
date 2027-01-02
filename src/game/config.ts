@@ -10,7 +10,7 @@ export const WALK = {
   low: 1.28, sneak: 1.15, dip: 0.5, peer: 0.2,
 };
 /** Fights: seconds the fists stay up; metres from which others see it, and at which whoever hits back gives up; share of people who hit back; metres a second of somebody who runs away, man and woman. */
-export const BRAWL = { guard: 3, /** Metres between two who fight, middle to middle. */ apart: 0.85, seen: 13, leave: 15, brave: 0.35, flee: [6.2, 5.4] };
+export const BRAWL = { /** Seconds the fists stay up after a blow: against somebody, and against a wall or the air. */ guard: 2.5, idle: 0.2, /** Metres between two who fight, middle to middle. */ apart: 0.85, seen: 13, leave: 15, brave: 0.35, flee: [6.2, 5.4] };
 
 
 /** Debug mode. Flying in m/s; feet stay between the land and `ceiling` metres over it. */
