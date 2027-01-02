@@ -38,7 +38,7 @@ function half(p: Poly, axis: 0 | 1, at: number, above: boolean): Poly {
   p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (ok(a)) out.push(a); if (ok(a) !== ok(b)) { const k = (at - a[axis]) / (b[axis] - a[axis]); const q: XY = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; q[axis] = at; out.push(q); } });
   return out;
 }
-function pieces(p: Poly, r: { u0: number; v0: number; u1: number; v1: number }, step: number, found: (p: Poly) => void) {
+export function pieces(p: Poly, r: { u0: number; v0: number; u1: number; v1: number }, step: number, found: (p: Poly) => void) {
   const c = half(half(half(half(p, 0, r.u0, true), 0, r.u1, false), 1, r.v0, true), 1, r.v1, false); if (c.length < 3) return;
   const nu = Math.max(1, Math.ceil((r.u1 - r.u0) / step)), nv = Math.max(1, Math.ceil((r.v1 - r.v0) / step));
   for (let i = 0; i < nu; i++) {

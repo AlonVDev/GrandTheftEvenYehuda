@@ -119,7 +119,9 @@ export class Homes {
 export function sunny(physics: Physics, view: RoomView) {
   const w = view.suns, d = LIGHT.toSun, from = { x: 0, y: 0, z: 0 };
   for (let i = 0; i < w.length / 9; i++) {
-    const o = i * 9; if (w[o + 3] * d.x + w[o + 4] * d.z > -0.03) { view.open[i] = 0; continue; }
+    const o = i * 9;
+    if (!w[o + 3] && !w[o + 4]) { from.x = w[o]; from.y = w[o + 1] + 4.5; from.z = w[o + 2]; view.open[i] = d.y > 0.05 && physics.ray(from, d, 60) === null ? 1 : 0; continue; }
+    if (w[o + 3] * d.x + w[o + 4] * d.z > -0.03) { view.open[i] = 0; continue; }
     from.x = w[o] - w[o + 3] * 0.6; from.y = w[o + 1]; from.z = w[o + 2] - w[o + 4] * 0.6;
     view.open[i] = physics.ray(from, d, 60) === null ? 1 : 0;
   }

@@ -2,12 +2,12 @@
 // the colour of the hour, the sun falls through the windows, and smooth floors mirror them.
 import * as THREE from 'three';
 import type { BuiltHome } from '../world/home/home.ts';
-import { FEEL, LOOKS } from '../world/home/paint.ts';
+import { FEEL, LOOKS, type Soaked } from '../world/home/paint.ts';
 import { INDOOR, LIGHT } from './light.ts';
 import { roomLight } from './lit.ts';
 import { looks } from './looks.ts';
 
-const LOOK = { day: 2.2, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8', sun: 0.42, glow: 2.6, /** The patch of sun on the floor as a lamp, and dust in its beams. */ bounce: 0.22, dust: 0.075 };
+const LOOK = { day: 2.2, warm: [1.03, 1, 0.94], lamp: 1.05, lampColor: '#ffe0b8', /** Shops of the mall have whiter lamps than homes. */ lampWhite: '#fff3e6', sun: 0.42, glow: 2.6, /** The patch of sun on the floor as a lamp, and dust in its beams. */ bounce: 0.22, dust: 0.075 };
 
 const VERTEX = /* glsl */ `
 attribute vec4 aCol, aLight; attribute vec3 aMap; varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
@@ -35,7 +35,7 @@ float seen(vec3 at, vec3 n, vec3 d, float far, float wide){
 /** Takes from the light of a place, which was summed up without furniture, what the furniture hides of each window and lamp. The sums are those of world/home/light.ts. */
 const HIDDEN = /* glsl */ `  {
     float day = vLight.x*2., lamp = vLight.y*2., d0 = day, l0 = lamp;
-    for(int i = 0; i < uCount; i++){ if(abs(uPane[i].w-vLight.z*255.) > .5) continue; vec3 to = uWin[i].xyz-vAt; float d2 = dot(to,to)+.02, d1 = sqrt(d2), area = 4.*uWin[i].w*uPane[i].z, b = -(to.x*uPane[i].x+to.z*uPane[i].y)/d1;
+    for(int i = 0; i < uCount; i++){ if(abs(uPane[i].w-vLight.z*255.) > .5 || (uPane[i].x == 0. && uPane[i].y == 0.)) continue; vec3 to = uWin[i].xyz-vAt; float d2 = dot(to,to)+.02, d1 = sqrt(d2), area = 4.*uWin[i].w*uPane[i].z, b = -(to.x*uPane[i].x+to.z*uPane[i].y)/d1;
       if(b <= 0. || abs(to.y) > 3.) continue; float part = 1.15*area*b*max(0.,dot(to,flat_)/d1*.85+.15)/(3.14159*(d2+area)); if(part > .02) day -= part*(1.-seen(vAt,flat_,to/d1,d1,.2)); }
     if(uOn > .01) for(int i = 0; i < uBulbs; i++){ if(abs(uBulb[i].w-vLight.z*255.) > .5) continue; vec3 to = uBulb[i].xyz-vAt; float d2 = dot(to,to)+.15, d1 = sqrt(d2), part = 1.5*max(0.,dot(to,flat_)/d1*.9+.1)/(d2+1.); if(part > .02) lamp -= part*(1.-seen(vAt,flat_,normalize(to),d1,.09)); }
     // Some light always finds its way round.
@@ -57,19 +57,22 @@ const SUNK = /* glsl */ `  if(k == ${DEEPEST[0]} || k == ${DEEPEST[1]}){
 `;
 /** Dust in the air shows where the sun comes in. */
 const BEAMS = /* glsl */ `  { vec3 way = vAt-cameraPosition; float len = length(way), upto = min(len,9.), start = fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum = 0.; way /= len;
-    for(int i = 0; i < uCount; i++){ if(uOpen[i] <= 0. || abs(uPane[i].w-vLight.z*255.) > .5) continue; for(int j = 0; j < 10; j++) sum += through(i,cameraPosition+way*upto*(float(j)+start)/10.,uToSun,.03)*uOpen[i]; }
+    for(int i = 0; i < uCount; i++){ if(uOpen[i] <= 0. || abs(uPane[i].w-vLight.z*255.) > .5) continue; for(int j = 0; j < 10; j++) sum += through(i,cameraPosition+way*upto*(float(j)+start)/10.,uToSun,uPane[i].x == 0. && uPane[i].y == 0. ? .25 : .03)*uOpen[i]*(uPane[i].x == 0. && uPane[i].y == 0. ? .3 : 1.); }
     float to = max(dot(way,uToSun),0.); col += uSun*(sum*upto/10.*${LOOK.dust}*(.6+1.6*to*to*to)); }
 `;
+const WHITE = new THREE.Color(1, 1, 1);
 const FRAGMENT = (most: number, fine: boolean) => /* glsl */ `
 precision highp sampler2DArray; precision highp sampler3D;
 uniform sampler2DArray tLook; uniform vec3 uDay, uLamp, uSun, uToSun; uniform float uOn, uFloor; uniform vec4 uWin[${most}], uPane[${most}]; uniform float uOpen[${most}]; uniform int uCount;
 varying vec4 vCol, vLight; varying vec3 vMap, vAt, vN;
 /** Where a ray from a point meets the window: 1 in the middle of the glass, 0 beside it. */
 float through(int i, vec3 at, vec3 d, float soft){
-  vec4 w = uWin[i], p = uPane[i]; float n = d.x*p.x+d.z*p.y; if(n > -.02) return 0.;
-  vec3 to = w.xyz-at; float t = (to.x*p.x+to.z*p.y)/n; if(t < 0.) return 0.;
-  vec3 h = d*t-to; float a = abs(-h.x*p.y+h.z*p.x), b = abs(h.y), s = .012+soft*t;
-  float bar = w.w > .5 ? smoothstep(.02,.03+s,a) : 1.;
+  // A pane without a direction is a glass roof: it lies flat.
+  vec4 w = uWin[i], p = uPane[i]; bool flat1 = p.x == 0. && p.y == 0.; vec3 f = flat1 ? vec3(0.,-1.,0.) : vec3(p.x,0.,p.y); float n = dot(d,f); if(n > -.02) return 0.;
+  vec3 to = w.xyz-at; float t = dot(to,f)/n; if(t < 0.) return 0.;
+  vec3 h = d*t-to; float a = flat1 ? abs(h.x) : abs(-h.x*p.y+h.z*p.x), b = flat1 ? abs(h.z) : abs(h.y), s = .012+soft*t;
+  vec2 g = (.5-abs(fract(h.xz/1.1)-.5))*1.1, v = vec2(abs(h.x-h.z),abs(h.x+h.z))*.7071;
+  float bar = flat1 ? (.55+.45*smoothstep(.01,.03+s,g.x)*smoothstep(.01,.03+s,g.y))*(.4+.6*smoothstep(.03,.06+s,min(v.x,v.y))) : w.w > .5 ? smoothstep(.02,.03+s,a) : 1.;
   return (1.-smoothstep(w.w-s,w.w+s,a))*(1.-smoothstep(p.z-s,p.z+s,b))*bar;
 }
 ${fine ? SHADES : ''}void main(){
@@ -96,6 +99,7 @@ ${fine ? HIDDEN : ''}  float up = dot(n,uToSun), gloss = vCol.a; vec3 back = ref
     if(up > 0. && uOpen[i] > 0.) { float s = through(i,vAt,uToSun,.02)*uOpen[i]*up; ${fine ? 'if(s > .004) s *= seen(vAt,flat_,uToSun,6.,.03);' : ''} sun += s; }
     if(gloss > .1) sky += through(i,vAt,back,.05);
     // The patch of sun on the floor lights up the room round it.
+    if(uPane[i].x == 0. && uPane[i].y == 0.){ if(uOpen[i] > 0.){ vec3 to = uWin[i].xyz-uToSun*((uWin[i].y-uFloor)/max(uToSun.y,.25))-vAt; light += uSun*vec3(1.,.9,.76)*(uToSun.y*2.2*(.35+.65*max(dot(n,to)/length(to),0.))/(1.+dot(to,to)*.02)); } continue; }
     float low = -(uToSun.x*uPane[i].x+uToSun.z*uPane[i].y);
     if(uOpen[i] > 0. && low > .02){ float high = clamp((uWin[i].y-uFloor)/max(uToSun.y,.12),.3,4.5); vec3 to = uWin[i].xyz-uToSun*high-vAt; float far = dot(to,to)+.6; light += uSun*vec3(1.,.9,.76)*(uWin[i].w*uPane[i].z*4.*low*uOpen[i]*${LOOK.bounce}*(.35+.65*max(dot(n,to)/sqrt(far),0.))/far); }
   }
@@ -136,16 +140,29 @@ export class Rooms {
 
   add(b: BuiltHome): RoomView {
     this.prepare();
-    const g = new THREE.BufferGeometry(), s = b.inside, put = (k: string, a: Float32Array | Int8Array | Uint8Array, n: number, norm: boolean) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
-    put('position', s.pos, 3, false); put('normal', s.nrm, 4, true); put('aCol', s.col, 4, true); put('aMap', s.map, 3, false); put('aLight', s.light, 4, true); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
-    const f = new THREE.BufferGeometry(), n = b.shadows.length / 5, pos = new Float32Array(n * 3), at = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) { pos.set(b.shadows.subarray(i * 5, i * 5 + 3), i * 3); at.set(b.shadows.subarray(i * 5 + 3, i * 5 + 5), i * 2); }
-    f.setAttribute('position', new THREE.BufferAttribute(pos, 3)); f.setAttribute('aAt', new THREE.BufferAttribute(at, 2)); f.computeBoundingSphere();
+    const { g, f } = this.shapes(b.inside, b.shadows);
     const group = new THREE.Group(), room = new THREE.Mesh(g, this.material), soft = new THREE.Mesh(f, this.soft); room.name = 'rooms'; soft.name = 'room shadows';
     for (const m of [room, soft]) { m.matrixAutoUpdate = false; group.add(m); }
-    group.visible = false; this.scene.add(group);
-    let cubes: THREE.Data3DTexture | null = null; if (b.blocks) { const t = (cubes = new THREE.Data3DTexture(b.blocks.data as Uint8Array<ArrayBuffer>, ...b.blocks.size)); t.format = THREE.RedFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; }
+    group.visible = false; this.scene.add(group); const cubes = this.cubes(b.blocks);
     return { cubes, built: b, group, inside: g, storeys: b.storeys, base: b.base, storey: b.storey, suns: b.suns, open: new Float32Array(b.suns.length / 9).fill(1), dispose: () => { this.scene.remove(group); g.dispose(); f.dispose(); cubes?.dispose(); } };
+  }
+
+  /** One more piece of the same inside, drawn with it: a shop of the mall. */
+  part(v: RoomView, inside: Soaked, shadows: Float32Array): { meshes: THREE.Mesh[]; dispose(): void } {
+    const { g, f } = this.shapes(inside, shadows), meshes = [new THREE.Mesh(g, this.material), new THREE.Mesh(f, this.soft)]; for (const m of meshes) { m.name = 'rooms'; m.matrixAutoUpdate = false; v.group.add(m); }
+    return { meshes, dispose: () => { g.dispose(); f.dispose(); } };
+  }
+
+  private shapes(s: Soaked, shadows: Float32Array) {
+    const g = new THREE.BufferGeometry(), put = (k: string, a: Float32Array | Int8Array | Uint8Array, n: number, norm: boolean) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
+    put('position', s.pos, 3, false); put('normal', s.nrm, 4, true); put('aCol', s.col, 4, true); put('aMap', s.map, 3, false); put('aLight', s.light, 4, true); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
+    const f = new THREE.BufferGeometry(), n = shadows.length / 5, pos = new Float32Array(n * 3), at = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { pos.set(shadows.subarray(i * 5, i * 5 + 3), i * 3); at.set(shadows.subarray(i * 5 + 3, i * 5 + 5), i * 2); }
+    f.setAttribute('position', new THREE.BufferAttribute(pos, 3)); f.setAttribute('aAt', new THREE.BufferAttribute(at, 2)); f.computeBoundingSphere();
+    return { g, f };
+  }
+  cubes(b: BuiltHome['blocks']): THREE.Data3DTexture | null {
+    if (!b) return null; const t = new THREE.Data3DTexture(b.data as Uint8Array<ArrayBuffer>, ...b.size); t.format = THREE.RedFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t;
   }
 
   /** Before a picture in which a house can be seen into: the hour, and the windows near the eye. */
@@ -154,8 +171,9 @@ export class Rooms {
     // Furniture of a storey the eye is not on is left out; half way up the stairs both are there.
     const on = (k: number) => Math.abs(eye.y - v.base - k * v.storey - EYE) < v.storey * 0.7, ends = v.storeys; let last = 1; for (let k = 1; k < ends.length - 1; k++) if (on(k)) last = k + 1;
     const from = on(0) || eye.y < v.base ? 0 : ends[0]; v.inside.setDrawRange(from, ends[last] - from);
+    (this.material.uniforms.uLamp.value as THREE.Color).set(v.built.mall ? LOOK.lampWhite : LOOK.lampColor).multiplyScalar(LOOK.lamp);
     const u = this.material.uniforms, w = v.suns, order = this.order, away = (i: number) => Math.hypot(w[i * 9] - eye.x, (w[i * 9 + 1] - eye.y) * 3, w[i * 9 + 2] - eye.z);
-    (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day).multiply(this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = v.built.lit ? Math.max(0.55, INDOOR.lamps) : INDOOR.lamps; roomLight.copy(u.uLamp.value as THREE.Color).multiplyScalar(u.uOn.value * 2.4); u.uFloor.value = v.base + v.storey * Math.max(0, Math.round((eye.y - v.base - EYE) / v.storey));
+    (u.uDay.value as THREE.Color).copy(INDOOR.day).multiplyScalar(LOOK.day * (v.built.mall ? 0.85 : 1)).multiply(v.built.mall ? WHITE : this.warm); (u.uSun.value as THREE.Color).copy(INDOOR.sun).multiplyScalar(LOOK.sun); u.uOn.value = v.built.lit ? Math.max(0.55, INDOOR.lamps) : INDOOR.lamps; roomLight.copy(u.uLamp.value as THREE.Color).multiplyScalar(u.uOn.value * 2.4); u.uFloor.value = v.base + v.storey * Math.max(0, Math.round((eye.y - v.base - EYE) / v.storey));
     const k3 = v.built.blocks; (u.uCubes.value as THREE.Vector3).setScalar(0); u.tBlocks.value = v.cubes;
     if (k3) { (u.uCubes.value as THREE.Vector3).fromArray(k3.size).multiplyScalar(k3.cell); (u.uFrame.value as THREE.Vector4).fromArray(k3.frame); (u.uFrom.value as THREE.Vector4).set(...k3.from, k3.cell); }
     (u.uBody.value as THREE.Vector4).set(body?.x ?? 0, body?.y ?? 0, body?.z ?? 0, body ? 1 : 0);

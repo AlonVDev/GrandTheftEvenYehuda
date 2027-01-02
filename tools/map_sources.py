@@ -128,6 +128,7 @@ FILES = [
     ("fix_shops", "fix", "data/fixes/shops.json", None, lambda d: d["shops"]),
     ("hadassim", "fix", "data/facts/hadassim.json", "area", lambda d: [[f["ring"]] for f in d["floors"] if "ring" in f]),
     ("mall", "fix", "data/facts/mall.json", "area", lambda d: [[f["ring"]] for f in d["floors"]] + [[r] for r in d["cut"]]),
+    ("mall_inside", "fix", "data/facts/mall_inside.json", "dot", lambda d: [[s["x"], s["y"]] for s in d["shops"]]),
     ("meyasdim", "fix", "data/facts/meyasdim.json", "area", lambda d: [[f["ring"]] for f in d["floors"]]),
     ("karaso", "fix", "data/facts/karaso.json", "area", lambda d: [[d["ring"], d["pit"]]]),
     ("addresses", "fix", "data/facts/addresses.json", "dot", lambda d: [q[1:] for rows in d["numbers"].values() for q in rows]),

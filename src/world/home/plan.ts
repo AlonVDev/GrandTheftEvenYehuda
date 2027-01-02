@@ -19,6 +19,8 @@ export interface Home {
   leaf: string;
   /** Not a house but a shop. */
   shop?: ShopRoom;
+  /** The mall: built by world/mall. */
+  mall?: true;
 }
 
 export type Use = 'living' | 'kitchen' | 'hall' | 'stairs' | 'bath' | 'master' | 'bedroom' | 'kids' | 'study' | 'laundry' | 'studio' | 'void';

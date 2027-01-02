@@ -8,6 +8,7 @@ import { ceilingLamp } from './pieces.ts';
 import { S } from './stuff.ts';
 import { REAL } from './real/index.ts';
 import { dress, realPlan } from './real/spec.ts';
+import type { MallParts } from '../mall/mall.ts';
 import { shopReal } from '../shop/room.ts';
 import { HOME, type Home, type Plan, plan, within } from './plan.ts';
 import { Body, clad, shell, styleOf } from './shell.ts';
@@ -28,6 +29,8 @@ export interface BuiltHome {
   bulbs: Float32Array;
   /** Furniture as cubes, for its shadows; not on simple phones. */
   blocks: Blocks | null;
+  /** Only the mall: its shops and its glass. */
+  mall?: MallParts;
   /** A shop has its lamps on all day. */
   lit: boolean;
   /** The way in, for tests: a point in each room that can be reached. */
