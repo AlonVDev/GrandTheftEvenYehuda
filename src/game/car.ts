@@ -125,6 +125,7 @@ export class Car {
 
   step(dt: number, a: Actions | null) {
     if (this.held) return;
+    const sure = !!a;
     if (this.wait) a = null; else if (!a && this.pilot) a = this.pilot(dt);
     if (this.stopping && a) { BRAKES.moveX = a.moveX; a = BRAKES; }
     this.locate();
@@ -135,7 +136,7 @@ export class Car {
     // What a knock added to the turning of the car fades by itself.
     const spin = THREE.MathUtils.clamp(this.w.dot(this.face) - m.yaw, -2.2, 2.2) * Math.exp(-CAR.calm * dt);
     m.ahead = was; m.aside = slip;
-    drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road);
+    drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road, sure);
     const does = this.does; does.gas = gas; does.hand = !!a && !this.stopping && hand; does.brake = !!a && (this.stopping || gas * was < -0.4 || (hand && Math.abs(was) < 0.3)); does.back = !!a && (was < -0.4 || (gas < 0 && was < 0.4) || (does.back && was < 0.4 && gas <= 0)); does.aside = m.yaw * m.ahead; does.ahead += ((m.ahead - was) / dt - does.ahead) * Math.min(1, dt * 10);
     this.braking = !!a && (hand || gas * was < -0.4);
     this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5); this.look.setTurn(this.signal.step(dt, a ? a.moveX : 0, was));
