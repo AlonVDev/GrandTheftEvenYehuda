@@ -144,6 +144,7 @@
         "data/fixes/streets.json"
       ],
       "copy": null
-    }
+    },
+    {"id": "mall-inside", "from": "amit", "page": null, "title": "HaHadarim mall from inside, by day, on foot", "author": "Amit", "licence": "own video, kept out of git", "taken": "2026-12", "found": "2027-01-02", "at": [997, 131], "heading": 112, "sure": "near", "how": "The glass pyramid over the hall, the corridor round it, the gym's long front and the way in under the canopy lie as on the GovMap aerial and in the entrance video. Measures come from tiles, doors and steps in the picture, so they are estimates.", "buildings": [1267], "used": ["data/facts/mall_inside.json"], "copy": null}
   ]
 }

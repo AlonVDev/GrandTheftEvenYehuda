@@ -13,6 +13,7 @@ import { type SeasonChoice, Weather, type WeatherChoice } from './game/weather.t
 import { Travel } from './game/travel.ts';
 import { Homes } from './game/homes.ts';
 import type { Crowd } from './game/crowd.ts';
+import { Mall } from './game/mall.ts';
 import { Shops } from './game/shops.ts';
 import { Life } from './game/life.ts';
 import { Dash } from './render/dash.ts';
@@ -96,9 +97,9 @@ async function start() {
   for (const k of ['glass', 'shop'] as const) town.surfaces.material[k].envMap = sky.street;
   const map = new GroundMap(index.landmarks[0].street, q.ground[0], q.ground[1], q.phone), tracks = new Tracks(...q.earth.tracks);
   const rooms = new Rooms(scene, q.phone), build = (h: Home) => tiles.inside(h, q.tier === 'desktop', !q.phone);
-  const homes = new Homes(physics, town, rooms, scene, build), shops = new Shops(physics, town, rooms, scene, () => crowd, sky.street, !q.phone, build); let crowd: Crowd | null = null;
+  const homes = new Homes(physics, town, rooms, scene, build), shops = new Shops(physics, town, rooms, scene, () => crowd, sky.street, !q.phone, build), mall = new Mall(physics, town, rooms, scene, () => crowd, sky.street, q.phone, build); let crowd: Crowd | null = null;
   tiles.onTile = (t) => [() => { town.add(t); world.soft.add(t.key, t.soft); map.stale = true; }, ...physics.addTile(t), () => homes.add(t.key, t.homes)];
-  tiles.onDrop = (k) => { homes.drop(k); shops.drop(k); town.drop(k); world.soft.drop(k); physics.dropTile(k); };
+  tiles.onDrop = (k) => { homes.drop(k); shops.drop(k); mall.drop(k); town.drop(k); world.soft.drop(k); physics.dropTile(k); };
   tiles.onError = () => hud.fail('failed');
   tiles.around(index.spawn[0], index.spawn[1]);
   const distant = tiles.far(q.town.block, q.town.land), [, solid, picture] = await Promise.all([town.models(renderer, weather.day), town.landmark(), assets.land()]);
@@ -176,9 +177,9 @@ async function start() {
   const dash = new Dash(q.phone); let keyed: Car | null = null;
   // Rooms are too small to look over somebody's shoulder: inside, one sees with one's own eyes, and outside again as before.
   let before = false;
-  homes.onStep = shops.onStep = (inside) => { if (inside) before = view.inside; view.inside = inside || before; view.jump(); };
-  shops.onGuest = (s) => hud.till.welcome(s.name);
-  const indoors = () => !!(homes.within || shops.within);
+  homes.onStep = shops.onStep = mall.onStep = (inside) => { if (inside) before = view.inside; view.inside = inside || before; view.jump(); };
+  shops.onGuest = mall.onGuest = (s) => hud.till.welcome(s.name);
+  const indoors = () => !!(homes.within || shops.within || mall.within);
   const swap = () => {
     if (life.boarding.busy) return;
     if (ride.driven) {
@@ -203,6 +204,7 @@ async function start() {
 
   /** Draws the game's world as the camera stands, for a map only up to the border. `at` is where the action is. */
   const show = (at: THREE.Vector3, dt: number, ends = false) => {
+    const shut = mall.deep && !ends, reach = shut ? 48 : VIEW.far; if (camera.far !== reach) { camera.far = reach; camera.updateProjectionMatrix(); grass.squares.show(!shut); grains.squares.show(!shut); }
     camera.updateMatrixWorld();
     sky.follow(camera, view.look); sky.update(dt, camera.position);
     lamps.update(dt, camera.position, view.look, garage.live, sky.dark); shades?.update(dt, sky.dark, at, lamps.bulbs, garage.live, ride.driven ? ride : null, lamps.shine);
@@ -224,8 +226,8 @@ async function start() {
   const frame = (dt: number, forced?: Partial<Actions>) => {
     const read = input.read(dt, ride.driven), asked: Actions = forced ? { ...NO_ACTIONS, ...forced } : playing ? read : NO_ACTIONS;
     // While one buys, the keys choose from the list.
-    const buying = hud.till.open; hud.till.update(!!shops.till, asked.moveY, asked.jump); const a: Actions = buying ? { ...NO_ACTIONS, open: asked.open, map: asked.map } : asked;
-    if (a.open && buying) { hud.till.close(); input.lock(); a.open = false; } else if (a.open && shops.till && !part) { hud.till.show(shops.till); a.open = false; }
+    const buying = hud.till.open; const sells = shops.till ?? mall.till; hud.till.update(!!sells, asked.moveY, asked.jump); const a: Actions = buying ? { ...NO_ACTIONS, open: asked.open, map: asked.map } : asked;
+    if (a.open && buying) { hud.till.close(); input.lock(); a.open = false; } else if (a.open && sells && !part) { hud.till.show(sells); a.open = false; }
     jump ||= a.jump;
     if (!ride.driven && !me.busy) { if (a.hit || a.kick) life.brawl.press(a.kick); if (a.duck && !me.flying) me.duck(); }
     if (a.use) swap();
@@ -270,19 +272,20 @@ async function start() {
     tiles.step(travel.busy ? 20 : 0);
     clock.tick(dt); outdoors.update(dt, clock.hour, camera, ride.driven && view.inside, indoors(), (p, up, far) => physics.ray(p, up, far, ride.driven ? ride.rigid : me.rigid)); life.crowd.rain = weather.now.rain; life.crowd.warm = weather.warm(clock.hour); me.figure.life.sweat = Math.max(0, Math.min(0.8, (life.crowd.warm - 27) / 11)); me.figure.life.dry = indoors() || ride.driven ? 1 : 0; sky.set(clock.hour); air.update(dt, at, sky.height);
     homes.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying);
-    shops.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying, !!homes.within || homes.state.turn > 0);
+    shops.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying, !!homes.within || homes.state.turn > 0 || mall.ready);
+    mall.update(dt, at, camera.position, !ride.driven && !me.busy && !me.flying, !!homes.within || homes.state.turn > 0);
     test.pose?.(camera, view.look);
     show(at, dt);
     hud.where(where());
     model.showMini();
     const drawn = renderer.info.render.calls;
-    hud.update(ride.driven, me.flying, near, part?.name ?? (hud.till.open ? null : shops.till ? 'buy' : homes.door ? 'home' : null), part ? !!part.car.standsOpen(part.name) : !!homes.door?.open, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
+    hud.update(ride.driven, me.flying, near, part?.name ?? (hud.till.open ? null : shops.till || mall.till ? 'buy' : homes.door ? 'home' : null), part ? !!part.car.standsOpen(part.name) : !!homes.door?.open, ride.speed, world.toEdge(at.x, -at.z) < 1.5);
     // Door mirrors: of the car you look out of, or stand beside.
     if (behind && renderer.info.render.calls === drawn) behind.update(ride.driven ? (view.inside ? ride : null) : garage.live.find((c) => c.dressed.full && c.position.distanceToSquared(camera.position) < 12) ?? null);
     // The mirror waits while the small map is drawn: together they are too much for one frame.
     if (mirror && renderer.info.render.calls === drawn) { const full = garage.live.filter((c) => c.dressed.full); mirror.update(dt, sky.hour, full.reduce<Car | null>((a, c) => (!a || c.position.distanceToSquared(at) < a.position.distanceToSquared(at) ? c : a), null), full); }
   };
-  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, shops, mirror, clock, sky, outdoors, frame, play: () => hud.onPlay() });
+  const test = installTest({ renderer, scene, camera, me, ride, garage, view, world, town, tiles, hud, life, homes, shops, mall, mirror, clock, sky, outdoors, frame, play: () => hud.onPlay() });
   renderer.setAnimationLoop((now) => {
     // The first picture's time can lie before `last`, which was taken when loading ended.
     const ms = Math.max(0, now - last); last = now;

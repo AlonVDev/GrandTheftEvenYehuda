@@ -2,6 +2,7 @@
 import { app } from './lib/app.mjs';
 import { handling } from './lib/handling.mjs';
 import { browser, open, serve } from './lib/page.mjs';
+import { malling } from './lib/mall.mjs';
 
 const wanted = (list) => list.filter(([, ok]) => !ok).map(([what, , got]) => `${what}: ${got}`);
 
@@ -409,7 +410,7 @@ async function play(b, url, size) {
     let broken = 0;
     await page.context().route('**/world/t_*.json', (r) => (broken++ ? r.continue() : r.abort()));
     const edge = await page.evaluate(border, [401, 2816, 7, 9]);
-    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), shop = await page.evaluate(shopping), life = await page.evaluate(streets), fight = await page.evaluate(fights), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
+    const map = await page.evaluate(maps), pins = await page.evaluate(debug), lot = await page.evaluate(carPark), home = await page.evaluate(visit), shop = await page.evaluate(shopping), mall = await page.evaluate(malling), life = await page.evaluate(streets), fight = await page.evaluate(fights), sky = await page.evaluate(daylight), own = await page.evaluate(ownEyes), above = size === 'phone' ? await page.evaluate(clouds) : null, hurt = await page.evaluate(wreck), rain = await page.evaluate(storm);
     const hud = await page.evaluate(() => ({ start: document.getElementById('start').hidden, touch: !document.getElementById('touch').hidden }));
     const bad = wanted([
       ['Hebrew is right to left', ui.dir === 'rtl' && /[א-ת]/.test(ui.title), JSON.stringify(ui)], ['English is left to right', en[0] === 'ltr' && /[A-Z]/.test(en[1]), en],
@@ -426,6 +427,7 @@ async function play(b, url, size) {
       ['it is bright by day and dark at night', sky.day > 50 && sky.night > 2 && sky.night < sky.day * 0.6 && sky.again > sky.night * 1.6, JSON.stringify(sky)], ['lamps burn only at night', !sky.off && sky.lamps > 3, JSON.stringify(sky)], ['leaves fall', sky.leaves > 3, sky.leaves], ['T goes on to the next part of the day', Math.abs(sky.hour - 6.25) < 0.1, sky.hour],
       ['a winter storm falls, wets the road and goes away', rain.drops > 0 && rain.road < 0.76 && rain.grass > 0.8 && rain.cold < 18 && !rain.dry && rain.again === 1 && rain.straw < 0.1 && rain.warm > 22, JSON.stringify(rain)],
       ['a shop can be entered, sells, and lets one out', shop.ready && shop.inside && Math.abs(shop.floor) < 0.2 && shop.eyes && shop.hello && shop.till && shop.open && shop.paid === 14 && shop.bought === 1 && shop.closed && shop.left, JSON.stringify(shop)],
+      ['the mall is walked into from the street, its doors open by themselves', mall.ready && mall.shut === 0 && mall.open > 0.9 && mall.within && mall.hall, JSON.stringify(mall)], ['every shop of the mall is reached and sells', !mall.missed.length && !mall.stuck && mall.paid > 0, JSON.stringify(mall)], ['the stairs lead to the cinema', mall.up && Math.abs(mall.high - 3.7) < 0.1 && mall.foyer && mall.eyes, JSON.stringify(mall)],
       ['a house opens its door', home.door === 1 && home.rooms > 0, JSON.stringify(home)], ['one walks in and sees with his own eyes', home.inside && home.eyes && Math.abs(home.floor) < 0.2, JSON.stringify(home)], ['a key opens and shuts the door', String(home.key) === '0,true,1,0', JSON.stringify(home)], ['one walks out and the door shuts', home.left && home.shut === 0, JSON.stringify(home)],
       ['no flying without debug mode', !pins.off, pins.off], ['teleports on foot', pins.foot[0] < 90 && Math.abs(pins.foot[1]) < 0.3, pins.foot], ['a pin links to its tile on the data map', /\/map\/#tile=\d+\/\d+$/.test(pins.link), pins.link], ['a tile sent by the data map is a place to go to', pins.sent[0] < 60 && Math.abs(pins.sent[1]) < 0.3 && !pins.sent[2], pins.sent], ['a place beyond the border is moved inside', pins.beyond > 0, pins.beyond], ['flies', pins.flying && pins.up > 5 && pins.far > 40, JSON.stringify(pins)], ['lands', !pins.landed[0] && Math.abs(pins.landed[1]) < 0.3, pins.landed], ['teleports with the car', pins.car[0] && pins.car[1] < 90 && Math.abs(pins.car[2]) < 0.6, pins.car], ['the car park is full', lot.kinds > 15, lot.kinds], ['another car can be entered and driven', lot.inside && lot.far > 1.5, JSON.stringify(lot)], ['start screen closes', hud.start, hud.start], ['touch buttons only on phones', hud.touch === (size !== 'desktop'), hud.touch], ['no errors on the page', !g.errors.length, g.errors.slice(0, 3).join(' | ')],
     ]);

@@ -13,6 +13,8 @@ export class Squares {
   private readonly look = new THREE.Vector2();
   /** `grows`: whether anything of it can stand in the square metre round a place (x, z); squares without are not drawn. */
   constructor(private readonly scene: THREE.Scene, private readonly name: string, private readonly grows: Grows) {}
+  /** Not drawn where none of it can be seen. */
+  show(on: boolean) { for (const r of this.rings) r.mesh.visible = on; }
   /** Look again, the town has changed. */
   renew() { this.at.x = Infinity; }
 

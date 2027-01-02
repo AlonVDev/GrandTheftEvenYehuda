@@ -79,6 +79,8 @@ One line each. Replace a line when it changes; git keeps the history.
   and HaHadarim 149 have their real rooms, from White City, which has them from Amit's videos: no names, faces, pictures or personal things (Amit, 2026-12-31).
 - Shops can be walked into (Amit, 2026-12-31). Their rooms are a usual shop of their kind, as deep as the building allows, never a copy claimed to be the real one. The wall is opened by cutting the town's triangles
   (src/world/cut.ts) while one is near, so the map build stays as it is. Goods have no brands, prices are estimates, staff are the same made-up people as in the streets (session, 2027-01-01).
+- The inside of the mall is a copy of Amit's video, colours and light measured from it; names seen there are on the signs in our own lettering, the film posters are invented, and an office whose sign can't be read is called משרד.
+  It is one building with its own daylight through the glass roof, one piece for the hall and one for each shop; deep inside, the town is not drawn (Amit, 2027-01-02).
 - Money is only for shops: ₪500 at the start, kept in the browser, and the bank hands out more, so that nobody is ever stuck (session, 2027-01-01).
 - One walking person has a whole face and whole glasses on every device; the rest of the head is simplified (tools/export/person.py; session, 2027-01-01).
 - One wall of about 7 in 10 living rooms and main bedrooms is clad in stone or battens, invented like the furniture; not in the two houses whose rooms are known (session, 2026-12-31).
