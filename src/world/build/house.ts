@@ -3,7 +3,7 @@ import { type XY, hash, signedArea } from '../geom.ts';
 import { HOME, type Home } from '../home/plan.ts';
 import type { Building } from '../schema.gen.ts';
 import { greenhouse } from './greenhouse.ts';
-import { type Items, type Meshes, type RGB, type Solid, type V3, rgb, shade } from './mesh.ts';
+import { type Items, type Meshes, type RGB, type Solid, type V3, rgb, shade, pane as ownOf } from './mesh.ts';
 import { PARAPET, roof } from './roof.ts';
 
 const LOOK = {
@@ -168,6 +168,7 @@ function opening(b: Building, m: Meshes, items: Items, w: Wall, o: Opening, wall
   m.face(s, [at(t0, depth, z1), at(t1, depth, z1), at(t1, 0, z1), at(t0, 0, z1)], lining, [0, 0, -1]);
   m.face('paint', [at(t0, 0, z0), at(t1, 0, z0), at(t1, depth, z0), at(t0, depth, z0)], TRIM, [0, 0, 1]);
   const pane: V3[] = [at(t0, depth, z0), at(t1, depth, z0), at(t1, depth, z1), at(t0, depth, z1)];
+  if (o.y - b.low < 3.6 && o.shut < 0.8) { const p = at(o.t, -1.1, o.y); m.panes.push(p[0], p[2], -p[1], w.nx, -w.ny, o.kit === 'shop' ? 2 : ownOf(pane[0]), Math.min(o.kit === 'shop' ? 1.1 : 2, (o.w * o.h) / 1.7) * (1 - o.shut)); }
   if (o.kit === 'shop') { shopFront(m, w, o, pane, r); return; }
   m.face('glass', pane, CURTAINS[Math.floor(r * CURTAINS.length)], n);
   if (o.shut > 0.03) {

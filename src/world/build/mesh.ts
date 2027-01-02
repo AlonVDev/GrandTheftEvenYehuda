@@ -49,7 +49,7 @@ export function normalOf(a: V3, b: V3, c: V3): V3 {
 }
 
 /** A number for each window pane, 0 to 1: it decides behind which there is light in the evening. */
-const pane = (p: V3) => { const v = Math.sin(p[0] * 12.9898 + p[1] * 78.233 + p[2] * 37.719) * 43758.5453; return 0.002 + 0.996 * (v - Math.floor(v)); };
+export const pane = (p: V3) => { const v = Math.sin(p[0] * 12.9898 + p[1] * 78.233 + p[2] * 37.719) * 43758.5453; return 0.002 + 0.996 * (v - Math.floor(v)); };
 
 export class Part {
   pos: number[] = [];
@@ -76,6 +76,8 @@ export class Part {
 
 export class Meshes {
   readonly parts = new Map<Surface, Part>();
+  /** Windows near the ground, whose light falls on the garden: PANE numbers each (src/render/glow.ts). */
+  readonly panes: number[] = [];
   /** Ground height used for the dirt at the foot of walls. */
   foot = 0;
 
