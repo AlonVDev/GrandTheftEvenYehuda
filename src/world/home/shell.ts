@@ -5,8 +5,8 @@ import type { XY } from '../geom.ts';
 import type { Paint, Stuff, V } from './paint.ts';
 import { type Face, HOME, type Hole, type Partition, type Plan, type Room, type Use, within } from './plan.ts';
 
-export interface Style { walls: RGB[]; accent: RGB; wood: RGB; floor: Stuff; wet: Stuff; kids: RGB }
-const WHITE = rgb('#f4f2ec'), TRIM = rgb('#f1eee6'), STONE = rgb('#d9d2c4'), CEILING = rgb('#f7f6f2'), SHUT = rgb('#d8d4ca');
+export interface Style { walls: RGB[]; accent: RGB; wood: RGB; floor: Stuff; wet: Stuff; kids: RGB; /** Frames round the doors inside, where they are not white. */ trim?: RGB; /** What the steps are made of. */ steps?: Stuff; /** Walls painted without a grain. */ smooth?: true }
+const WHITE = rgb('#f4f2ec'), PALE = rgb('#f1eee6'), TRIM = PALE, STONE = rgb('#d9d2c4'), CEILING = rgb('#f7f6f2'), SHUT = rgb('#d8d4ca'), TILED: Stuff = { c: rgb('#e8ecea'), look: 'small', gloss: 0.35 };
 const WET = new Set<Use>(['bath', 'laundry']);
 /** Metres between the corners that carry the light. */
 const GRID = { fine: 0.75, coarse: 1.7 };
@@ -82,7 +82,7 @@ export function shell(p: Plan, st: Style, paint: Paint, body: Body, fine: boolea
     const z = w.k * p.storey, top = z + (w.high ?? high), cut = [w.from, ...w.doors.filter((d) => d.z0 < 0.3).flatMap((d) => [d.t - d.w / 2, d.t + d.w / 2]).sort((a, b) => a - b), w.to];
     for (let i = 0; i < cut.length; i += 2) if (cut[i + 1] - cut[i] > 0.02) { const m = (cut[i] + cut[i + 1]) / 2, l = (cut[i + 1] - cut[i]) / 2; if (w.along === 'v') body.box(w.at, m, HOME.part / 2, l, 1, 0, z, top); else body.box(m, w.at, l, HOME.part / 2, 1, 0, z, top); }
     if (w.high) rim(w, z + w.high, st, paint);
-    for (const d of w.doors) if (d.kind === 'gap') reveal(w, d, z, Math.min(d.z1, w.high ?? high), high, paint); else casing(w.along === 'v' ? [w.at, d.t] : [d.t, w.at], w.along, d.w, z, paint, p);
+    for (const d of w.doors) if (d.kind === 'gap') reveal(w, d, z, Math.min(d.z1, w.high ?? high), high, paint); else casing(w.along === 'v' ? [w.at, d.t] : [d.t, w.at], w.along, d.w, z, paint, p, st.trim);
   }
   corners(p, st, paint, high);
   if (p.stairs) stairs(p, st, paint, body);
@@ -99,7 +99,7 @@ function corners(p: Plan, st: Style, paint: Paint, high: number) {
     if (p.ring.some((a, i) => { const b = p.ring[(i + 1) % p.ring.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((u - a[0]) * dx + (v - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(a[0] + dx * t - u, a[1] + dy * t - v) < HOME.part; })) continue;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const i = p.rooms.findIndex((r) => r.k === k && u + a * 0.09 + b * 0.02 > r.u0 && u + a * 0.09 + b * 0.02 < r.u1 && v + b * 0.09 + a * 0.02 > r.v0 && v + b * 0.09 + a * 0.02 < r.v1); if (i < 0 || p.rooms[i].use === 'void') continue;
-      const z = k * p.storey, at = (s: number, h: number): V => [u + a * o + b * o * s, v + b * o + a * o * s, z + h]; paint.room = i; paint.face([at(-1, 0), at(1, 0), at(1, top), at(-1, top)], { c: wallOf(st, p.rooms[i], i), look: 'plaster' }, undefined, [a, b, 0]);
+      const z = k * p.storey, at = (s: number, h: number): V => [u + a * o + b * o * s, v + b * o + a * o * s, z + h]; paint.room = i; paint.face([at(-1, 0), at(1, 0), at(1, top), at(-1, top)], { c: wallOf(st, p.rooms[i], i), look: p.rooms[i].smooth ? undefined : 'plaster' }, undefined, [a, b, 0]);
     }
   }
 }
@@ -140,7 +140,7 @@ const flush = (p: Plan, u: number, v: number, nu: number, nv: number) => (within
 
 /** Stairs as they are drawn: treads, risers, a slope to walk on, and the edge of the floor round the opening above. */
 function flights(p: Plan, st: Style, paint: Paint, body: Body, high: number) {
-  const tread: Stuff = { c: STONE, look: 'marble', gloss: 0.35 }, white: Stuff = { c: WHITE, look: 'plaster' }, room = (k: number, u: number, v: number) => p.rooms.findIndex((r) => r.k === k && u > r.u0 && u < r.u1 && v > r.v0 && v < r.v1);
+  const tread: Stuff = st.steps ?? { c: STONE, look: 'marble', gloss: 0.35 }, white: Stuff = { c: WHITE, look: 'plaster' }, riser = st.steps ?? white, room = (k: number, u: number, v: number) => p.rooms.findIndex((r) => r.k === k && u > r.u0 && u < r.u1 && v > r.v0 && v < r.v1);
   for (const f of p.flights!) {
     paint.room = Math.max(0, room(0, (f.u0 + f.u1) / 2, (f.v0 + f.v1) / 2));
     // a goes up the stairs, b across.
@@ -148,7 +148,7 @@ function flights(p: Plan, st: Style, paint: Paint, body: Body, high: number) {
     for (let i = 0; i < n; i++) {
       const a0 = (l * i) / n, a1 = (l * (i + 1)) / n, z = z0 + up * (i + 1), nose = f.treads ? 0.02 : 0;
       paint.face([at(a0 - nose, 0, z), at(a0 - nose, w, z), at(a1, w, z), at(a1, 0, z)], tread, undefined, [0, 0, 1]);
-      paint.face([at(a0, 0, z - f.rise), at(a0, w, z - f.rise), at(a0, w, z - 0.03), at(a0, 0, z - 0.03)], white, undefined, [-f.du, -f.dv, 0]);
+      paint.face([at(a0, 0, z - f.rise), at(a0, w, z - f.rise), at(a0, w, z - 0.03), at(a0, 0, z - 0.03)], riser, undefined, [-f.du, -f.dv, 0]);
       paint.face([at(a0 - nose, 0, z - 0.03), at(a0 - nose, w, z - 0.03), at(a0 - nose, w, z), at(a0 - nose, 0, z)], tread, undefined, [-f.du, -f.dv, 0]);
     }
     const e = z0 + (f.treads ? up * (n + 1) : 0); body.quad(at(0, 0, z0), at(l, 0, e), at(l, w, e), at(0, w, z0));
@@ -164,14 +164,14 @@ function wall(f: Face, p: Plan, r: Room, tone: RGB, paint: Paint, body: Body, st
   const z = f.k * p.storey, at = (t: number, up: number, out = 0): V => [f.u + f.du * t + f.nu * out, f.v + f.dv * t + f.nv * out, z + up], n: V = [f.nu, f.nv, 0], wet = r.use === 'bath';
   paint.room = f.room;
   const holes = f.holes.map((q) => ({ ...q, a: Math.max(0, q.t - q.w / 2), b: Math.min(f.l, q.t + q.w / 2) })).filter((q) => q.b - q.a > 0.01 && q.z0 < high);
-  const ts = [0, f.l, ...holes.flatMap((q) => [q.a, q.b])].sort((a, b) => a - b), levels = [0, high, ...(wet ? [2.1] : []), ...holes.flatMap((q) => [q.z0, Math.min(high, q.z1)])].sort((a, b) => a - b);
+  const ts = [0, f.l, ...holes.flatMap((q) => [q.a, q.b])].sort((a, b) => a - b), levels = [0, high, ...(wet ? [r.tiled ?? 2.1] : []), ...holes.flatMap((q) => [q.z0, Math.min(high, q.z1)])].sort((a, b) => a - b);
   const quad = (a: number, b: number, z0: number, z1: number, m: Stuff, out = 0) => paint.face([at(a, z0, out), at(b, z0, out), at(b, z1, out), at(a, z1, out)], m, undefined, n);
   for (let i = 0; i < ts.length - 1; i++) {
     if (ts[i + 1] - ts[i] < 0.004) continue;
     const nt = Math.max(1, Math.ceil((ts[i + 1] - ts[i]) / step)), m = (ts[i] + ts[i + 1]) / 2;
     for (let j = 0; j < levels.length - 1; j++) {
       const z0 = levels[j], z1 = levels[j + 1]; if (z1 - z0 < 0.004 || holes.some((q) => m > q.a && m < q.b && (z0 + z1) / 2 > q.z0 && (z0 + z1) / 2 < q.z1)) continue;
-      const nz = Math.max(1, Math.ceil((z1 - z0) / step)), stuff: Stuff = wet && z1 <= 2.11 ? { c: rgb('#e8ecea'), look: 'small', gloss: 0.35 } : own ?? { c: tone, look: 'plaster' };
+      const nz = Math.max(1, Math.ceil((z1 - z0) / step)), stuff: Stuff = wet && z1 <= (r.tiled ?? 2.1) + 0.01 ? r.tile ?? TILED : own ?? { c: tone, look: r.smooth ? undefined : 'plaster' };
       for (let a = 0; a < nt; a++) for (let b = 0; b < nz; b++) quad(ts[i] + ((ts[i + 1] - ts[i]) * a) / nt, ts[i] + ((ts[i + 1] - ts[i]) * (a + 1)) / nt, z0 + ((z1 - z0) * b) / nz, z0 + ((z1 - z0) * (b + 1)) / nz, stuff);
     }
     // Skirting, but not across a doorway.
@@ -194,17 +194,17 @@ function wall(f: Face, p: Plan, r: Room, tone: RGB, paint: Paint, body: Body, st
 }
 
 /** The frame round a doorway inside. */
-function casing([u, v]: XY, along: 'u' | 'v', w: number, z: number, paint: Paint, p: Plan) {
+function casing([u, v]: XY, along: 'u' | 'v', w: number, z: number, paint: Paint, p: Plan, TRIM = PALE, look: 'wood' | undefined = TRIM === PALE ? undefined : 'wood') {
   const d = HOME.part / 2 + 0.018, e = 0.07, at = (t: number, out: number, up: number): V => (along === 'v' ? [u + out, v + t, z + up] : [u + t, v + out, z + up]);
   for (const side of [-1, 1]) {
     const eps = side * (HOME.part + 0.1), room = p.rooms.findIndex((r) => { const a = at(0, eps, 0); return r.k === Math.round(z / p.storey) && a[0] >= r.u0 && a[0] <= r.u1 && a[1] >= r.v0 && a[1] <= r.v1; }); if (room >= 0) paint.room = room;
-    const n: V = along === 'v' ? [side, 0, 0] : [0, side, 0], front = (a: number, b: number, z0: number, z1: number) => { const q: V[] = [at(a, d * side, z0), at(b, d * side, z0), at(b, d * side, z1), at(a, d * side, z1)]; paint.face(q, { c: TRIM, gloss: 0.1 }, undefined, n); };
+    const n: V = along === 'v' ? [side, 0, 0] : [0, side, 0], front = (a: number, b: number, z0: number, z1: number) => { const q: V[] = [at(a, d * side, z0), at(b, d * side, z0), at(b, d * side, z1), at(a, d * side, z1)]; paint.face(q, { c: TRIM, look, gloss: 0.12 }, undefined, n); };
     front(-w / 2 - e, -w / 2, 0, HOME.doorHigh + e); front(w / 2, w / 2 + e, 0, HOME.doorHigh + e); front(-w / 2, w / 2, HOME.doorHigh, HOME.doorHigh + e);
     // Outer edges of the frame, so that it doesn't float.
-    for (const s of [-1, 1]) { const x = s * (w / 2 + e), q: V[] = [at(x, 0, 0), at(x, d * side, 0), at(x, d * side, HOME.doorHigh + e), at(x, 0, HOME.doorHigh + e)]; const m: V = along === 'v' ? [0, s, 0] : [s, 0, 0]; paint.face(q, { c: TRIM }, undefined, m); }
+    for (const s of [-1, 1]) { const x = s * (w / 2 + e), q: V[] = [at(x, 0, 0), at(x, d * side, 0), at(x, d * side, HOME.doorHigh + e), at(x, 0, HOME.doorHigh + e)]; const m: V = along === 'v' ? [0, s, 0] : [s, 0, 0]; paint.face(q, { c: TRIM, look }, undefined, m); }
   }
-  for (const s of [-1, 1]) { const x = (s * w) / 2, q: V[] = [at(x, -d, 0), at(x, d, 0), at(x, d, HOME.doorHigh), at(x, -d, HOME.doorHigh)], m: V = along === 'v' ? [0, -s, 0] : [-s, 0, 0]; paint.face(q, { c: TRIM, gloss: 0.1 }, undefined, m); }
-  paint.face([at(-w / 2, -d, HOME.doorHigh), at(w / 2, -d, HOME.doorHigh), at(w / 2, d, HOME.doorHigh), at(-w / 2, d, HOME.doorHigh)], { c: TRIM }, undefined, [0, 0, -1]);
+  for (const s of [-1, 1]) { const x = (s * w) / 2, q: V[] = [at(x, -d, 0), at(x, d, 0), at(x, d, HOME.doorHigh), at(x, -d, HOME.doorHigh)], m: V = along === 'v' ? [0, -s, 0] : [-s, 0, 0]; paint.face(q, { c: TRIM, look, gloss: 0.12 }, undefined, m); }
+  paint.face([at(-w / 2, -d, HOME.doorHigh), at(w / 2, -d, HOME.doorHigh), at(w / 2, d, HOME.doorHigh), at(-w / 2, d, HOME.doorHigh)], { c: TRIM, look }, undefined, [0, 0, -1]);
 }
 
 /** Two flights with a landing half way, a wall between them, and a wall where nothing goes up or down. */
