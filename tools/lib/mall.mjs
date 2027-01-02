@@ -5,7 +5,7 @@ export const malling = async () => {
   t.me.place(x, t.world.ground(x, 48, -y, 20) + 0.05, -y); for (let i = 0; i < 1500 && !M.ready; i++) { t.frame(1 / 60, {}); await wait(8); } out.ready = M.ready;
   // To a place in metres from the middle of the hall; false when something is in the way.
   const to = (u, v, near = 0.35, most = 900) => { const gx = O[0] + u, gz = -(O[1] + v); for (let i = 0; i < most; i++) { if (Math.hypot(gx - p.x, gz - p.z) < near) return true; t.view.behind(Math.atan2(gx - p.x, gz - p.z)); go(1, { moveY: 1 }); } (out.stuck ??= []).push([u, v, +(p.x - O[0]).toFixed(1), +(-p.z - O[1]).toFixed(1), +(p.y - 44.165).toFixed(1)]); return false; };
-  out.shut = M.door; to(-20.3, 19.3); out.open = M.door; to(-19, 16); out.within = M.within; out.floor = p.y; to(-19, 9); to(-8.4, 8.8);
+  out.shut = M.door; to(-20.3, 19.3); out.open = M.door; to(-19, 16); out.within = M.within; out.floor = p.y; to(-12.3, 8.9); to(-8.4, 8.8);
   out.hall = M.within && p.y > 44.1 && p.y < 44.3;
   // Every shop by the corridor round the hall.
   const at = (s, a, b) => [s.x - s.ny * a - s.nx * b - O[0], s.y + s.nx * a - s.ny * b - O[1]], ring = [[-8.4, 8.6], [8.4, 8.6], [8.4, -8.4], [-8.4, -8.4]], list = M.shops.filter((s) => s.kind !== 'cinema').map((s) => ({ s, f: at(s, 0, -1.2) })), turn = (q) => (Math.atan2(q[0], q[1]) + 2 * Math.PI + 0.9) % (2 * Math.PI);

@@ -44,8 +44,12 @@ export class Mall {
 
   constructor(private readonly physics: Physics, private readonly town: Town, private readonly rooms: Rooms, private readonly scene: THREE.Scene, private readonly crowd: () => Crowd | null, private readonly sky: THREE.Texture | null, private readonly phone: boolean, private readonly build: (h: Home) => Promise<BuiltHome | null>) {}
 
-  /** Whether no window or door to the street can be seen: the town outside needs no drawing. */
-  deep = false;
+  /** Whether the street cannot be seen from the eye: then the town outside needs no drawing. From the hall one sees it only between the dialysis centre and the barber's, through the doors. */
+  deep(eye: THREE.Vector3, look: THREE.Vector3) {
+    if (!this.within) return false; const u = eye.x - MALL.middle[0], v = -eye.z - MALL.middle[1], away = look.x * (-19.8 - u) - look.z * (18.3 - v) < -0.35 * Math.hypot(u + 19.8, v - 18.3); if (away) return true;
+    if (u < -11.55 && v > 6.9) return false; const right = (a: number, b: number, c: number, d: number) => (c - a) * (v - b) - (d - b) * (u - a);
+    return eye.y > F + 3 || right(-21.9, 16.95, -11.55, 10.66) > 0.5 || right(-17.7, 19.65, -10.66, 7.1) < -0.5;
+  }
   get ready() { return !!this.live && !this.live.todo.length; }
   /** How far the street doors are open, and where one pays in a shop: for tests. */
   get door() { return this.live?.look?.open ?? 0; }
@@ -60,15 +64,14 @@ export class Mall {
     const v = this.live; if (!v) return; if (v.todo.length) { v.todo.shift()!(); return; }
     const x = at.x, y = -at.z, high = at.y - F, inward = (x - d.x) * -d.nx + (y - d.y) * -d.ny, along = Math.abs((x - d.x) * d.ny - (y - d.y) * d.nx), view = v.view!;
     this.within = walking && high > -0.6 && high < 10 && (ROOMS.some(([a, b, c, e]) => x > a && x < c && y > b && y < e) || (inward > 0 && inward < 3.2 && along < 2.6));
-    this.deep = this.within && (x > MALL.middle[0] - 15 || y < MALL.middle[1] + 6.5);
     const shop = this.within ? this.shops.find((s) => { const u = (x - s.x) * -s.ny + (y - s.y) * s.nx, w = -(x - s.x) * s.nx - (y - s.y) * s.ny, z = high - floorOf(s); return u > s.from && u < s.to && w > 0 && w < s.deep && z > -0.6 && z < 2.6; }) ?? null : null;
     if (shop !== this.shop) { if (!!shop !== !!this.shop) this.onStep(!!shop); this.shop = shop; if (shop) this.onGuest(shop); }
     this.till = null; view.group.visible = v.look!.group.visible = !quiet; v.look!.update(dt, away < NEAR.door && Math.abs(high) < 2); if (quiet) return;
     if (this.within) { LIT.uHouse.value.set(994.2, -129.9, 1, 0); LIT.uHouseSize.value.set(21, 20, F, F + 10.4); this.lit = true; } else if (this.lit) { LIT.uHouseSize.value.x = 0; this.lit = false; }
     if ((this.looked -= dt) < 0) { this.looked = 1; sunny(this.physics, view); }
     // The furniture of the shop one is in, or next to, throws shadows.
-    // From the street no shop can be seen, only the way in; through the glass roof all can.
-    let best = 0, near = Infinity; const seen = this.within || high > 9; this.shops.forEach((s, i) => { const r = Math.hypot(x - s.x, y - s.y) + (s === shop ? -50 : 0) + Math.abs(high - floorOf(s)) * 2; for (const m of v.parts[i].meshes) m.visible = seen; if (r < near) { near = r; best = i; } });
+    // From further off no shop can be seen, only the way in; through the glass roof all can.
+    let best = 0, near = Infinity; const seen = this.within || high > 9 || away < 18; this.shops.forEach((s, i) => { const r = Math.hypot(x - s.x, y - s.y) + (s === shop ? -50 : 0) + Math.abs(high - floorOf(s)) * 2; for (const m of v.parts[i].meshes) m.visible = seen; if (r < near) { near = r; best = i; } });
     view.cubes = v.cubes[best]; view.built = { ...v.built, blocks: v.built.mall!.shops[best].blocks };
     this.rooms.update(view, eye, this.within ? at : null);
     if (shop) { const [px, py] = this.pay(shop); if (Math.hypot(x - px, y - py) < NEAR.pay) this.till = shop; }
@@ -106,6 +109,6 @@ export class Mall {
   private forget() {
     const v = this.live; if (!v) return; this.live = null; if (!v.todo.length) v.carved.open(false, this.scene); for (const f of v.undo) f();
     if (v.walls) this.physics.world.removeCollider(v.walls, false); for (const p of v.parts) p.dispose(); for (const c of v.cubes) c?.dispose(); if (v.view) { v.view.cubes = null; v.view.dispose(); } v.look?.dispose(); for (const p of v.staff) this.crowd()?.dismiss(p.who);
-    if (this.lit) { LIT.uHouseSize.value.x = 0; this.lit = false; } if (this.shop) this.onStep(false); this.shop = this.till = null; this.within = this.deep = false;
+    if (this.lit) { LIT.uHouseSize.value.x = 0; this.lit = false; } if (this.shop) this.onStep(false); this.shop = this.till = null; this.within = false;
   }
 }

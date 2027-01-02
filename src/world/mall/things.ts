@@ -28,7 +28,7 @@ export function things(s: Site) {
   const q = s.stand(-7.1, -4.9, 0.3, 0.95, 1.2, 1, 1); trolley(q, -0.3, 0, true); trolley(q, 0.32, 0.1);
   for (const [u, v, n] of [[-5.2, -5.5, 6], [-4.6, -5.5, 4]]) { const c = s.stand(u, v, 0, 1, 0.55, 0.55, 0.7); for (let i = 0; i < n; i++) { const y = i * 0.07; c.soft(0, 0.4 + y, 0, 0.44, 0.03, 0.42, 0.012, C.pale, 0, 0); c.soft(0, 0.44 + y, -0.2, 0.42, 0.42, 0.03, 0.012, C.pale, -0.12, 0); } c.legs(0.44, 0.44, 0, 0.4, 0.035, C.pale); }
   bin(s, 5.2, 6.9); bin(s, -6.1, 7.6); bin(s, 5.3, -7.1); bin(s, 7.5, 5.3); easel(s, 4.4, -7.2, 0, 1, '#f1ece0'); easel(s, -12.5, -8.25, 0.9, -0.43, '#e39a4c'); easel(s, -7.3, 7.9, -0.5, 0.87, '#2a2e38');
-  plant(s, 11.6, -6, '#e9e7e0'); plant(s, -16.7, 11.4, '#7a6a58'); plant(s, -21.3, 8.1, '#7a6a58');
+  plant(s, 11.6, -6, '#e9e7e0'); plant(s, -21.4, 13.7, '#7a6a58'); plant(s, -15.4, 17.7, '#e9e7e0');
   // A roll-up banner at the edge of the hall.
   const b = s.stand(5.5, 5.6, -0.6, -0.8, 0.6, 0.3, 1.95); b.box(0, 0, 0, 0.62, 0.07, 0.22, WIRE); b.box(0, 0.07, 0, 0.58, 1.86, 0.012, S('#e6e2f0')); b.box(0, 1.93, 0, 0.62, 0.025, 0.03, WIRE);
   booth(s);

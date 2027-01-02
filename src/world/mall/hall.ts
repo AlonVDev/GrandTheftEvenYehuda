@@ -6,8 +6,10 @@ import { S } from '../home/stuff.ts';
 /** Floors of the corridors outside the square of the hall. */
 export const ARMS: XY[][] = [
   [[-17.6, -9.81], [-10.66, -9.81], [-10.66, -7.78], [-17.6, -7.78]],
-  [[-22.3, 7.1], [-10.66, 7.1], [-10.66, 10.66], [-22.3, 10.66]],
-  [[-22.3, 10.66], [-16.1, 10.66], [-16.1, 19.5], [-17.7, 19.65], [-21.9, 16.95]],
+  // The way in: one open space between the street doors and the corner of the hall.
+  [[-11.55, 7.1], [-10.66, 7.1], [-10.66, 10.66], [-11.55, 10.66]],
+  [[-16.1, 7.1], [-11.55, 7.1], [-11.55, 18.2], [-16.1, 18.2]],
+  [[-16.1, 7.1], [-16.1, 18.2], [-16.74, 18.2], [-17.68, 19.63], [-21.9, 16.95], [-21.9, 13.2]],
   [[10.66, -10.66], [12.2, -10.66], [12.2, -5.2], [10.66, -1.6]],
   [[-10.07, -10.32], [-5.5, -11.9], [-5.5, -10.66], [-10.66, -10.66]],
 ];
@@ -48,6 +50,7 @@ export function ceilings(s: Site, lamps: readonly { room: number; u: number; v: 
   const a = 7.2, b = 9.8, z = M.low;
   s.ring(M.open, a, z, C.white, false); s.ring(b, M.wall, z, C.white, false); for (const p of ARMS) s.flat(p, z, C.white, false); s.ring(a, b, z + 0.3, C.dark, false);
   for (let k = 0; k < 4; k++) { s.wall(s.side(k, a, a), s.side(k, a, -a), z, z + 0.3, C.white, false); s.wall(s.side(k, b, -b), s.side(k, b, b), z, z + 0.3, C.white, false); }
+  s.flat([[-15.4, 9.2], [-12.9, 9.2], [-12.9, 15.6], [-15.4, 13.8]], z - 0.004, C.slab, false);
   grid(s, a, b, z + 0.01, s.fine ? 0.13 : 0.26);
   for (const [u0, v0, u1, v1] of [[-22.3, 7.1, 18, 19.7], [-17.6, -9.81, -10.66, -7.78]]) s.body.quad([u0, v0, z], [u1, v0, z], [u1, v1, z], [u0, v1, z]);
   for (let k = 0; k < 4; k++) { const p = [s.side(k, M.open, -M.open), s.side(k, M.wall, -M.wall), s.side(k, M.wall, M.wall), s.side(k, M.open, M.open)] as const; for (const h of [z, M.one]) s.body.quad([...p[0], h], [...p[1], h], [...p[2], h], [...p[3], h]); }
