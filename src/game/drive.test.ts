@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type CarKind, SPECS } from './carspecs.ts';
-import { type Motion, ROAD, drive, topSpeed } from './drive.ts';
+import { type Motion, ROAD, SURE, drive, topSpeed } from './drive.ts';
 
 const DT = 1 / 60, BASE = 2.65;
 /** A car on a flat plate; `way` is how far it went. */
@@ -39,6 +39,16 @@ test('no car slides in a bend on a dry road, and none turns harder than its tyre
 test('a wet road lets the car slide, and the handbrake always does', () => {
   const dry = run('leon', 16).step(90, 0.5, 1), wet = run('leon', 16, ROAD.wet).step(90, 0.5, 1); assert.ok(Math.abs(wet.h) < Math.abs(dry.h) * 0.8 && wet.side < dry.side);
   assert.ok(run('leon', 14).step(50, 0, 1, true).slip > 3);
+});
+
+test("the player's car turns the same at any speed, in rain and while braking, and goes where it points", () => {
+  for (const kind of Object.keys(SPECS) as CarKind[]) for (const v of [8, 14, 28, 45]) for (const road of [ROAD.dry, ROAD.wet]) for (const gas of [0.5, -0.5]) {
+    const m: Motion = { ahead: v, aside: 0, yaw: 0, steer: 0 };
+    for (let i = 0; i < 40; i++) {
+      drive(m, SPECS[kind], BASE, gas, 1, false, true, true, DT, road, true); const a = m.yaw * DT, f = m.ahead, l = m.aside; m.ahead = f * Math.cos(a) + l * Math.sin(a); m.aside = l * Math.cos(a) - f * Math.sin(a);
+      if (i > 8 && m.ahead > 6) { within(-m.yaw, SURE.rate * 0.95, SURE.rate * 1.03, `${kind} ${v}`); assert.ok(Math.abs(m.aside) < m.ahead * 0.08, `${kind} ${v} slides ${m.aside}`); }
+    }
+  }
 });
 
 test('left alone it rolls out and stands', () => { const s = run('leon', 14).step(600, 0, 0); within(s.m.ahead, 2, 8, 'after ten seconds'); assert.ok(run('leon', 3).step(900, 0, 0).m.ahead === 0); });
