@@ -23,14 +23,16 @@ class Gardens:
         self.tree = STRtree([LineString([b[:2], b[2:4]]) for b in self.bays])
 
     def wall(self, a, b, front):
-        """What the photo shows along this stretch: most of the bays beside it decide. None where no garden was read."""
+        """What the photo shows along this stretch: the longest kind beside it decides. None where no garden was read, {} where no wall stands."""
         line = LineString([a[:2], b[:2]])
-        near = [self.bays[i] for i in self.tree.query(line, predicate="dwithin", distance=REACH)]
-        near = [q for q in near if line.distance(Point((q[0] + q[2]) / 2, (q[1] + q[3]) / 2)) < REACH]
-        if not near:
+        long = {}
+        for i in self.tree.query(line, predicate="dwithin", distance=REACH):
+            kind = self.bays[i][4].removeprefix("front").removeprefix("side")
+            long[kind] = long.get(kind, 0) + line.intersection(self.tree.geometries[i].buffer(REACH, cap_style=2)).length
+        if sum(long.values()) < line.length / 2:
             return None
-        hedge = sum(q[4].endswith("hedge") for q in near) * 2 > len(near)
-        return self.walls[("front" if front else "side") + ("hedge" if hedge else "")]
+        kind = max(long, key=long.get)
+        return {} if kind == "none" else self.walls[("front" if front else "side") + kind]
 
     def drives(self):
         """Per driveway: its line from the street inwards, and its width. One without an end only opens the wall."""

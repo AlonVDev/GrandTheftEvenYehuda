@@ -8,13 +8,14 @@ from apart import apart
 from common import DRIVE, NEW_ID, TRACED_ID, Cells, land, pieces, poly, read, rings, step_in, step_out, union
 from scipy.spatial import cKDTree
 from shapely import affinity
-from shapely.geometry import LineString, Point, box
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import nearest_points
 from shapely.strtree import STRtree
 
 MOVE_MAX = 4.0  # a longer move needs a look by eye: the house stays and is listed in the report
 GAP = 3.0  # metres between a plot and the pavement that are only a difference between the two maps
+SLIT = 1.0  # metres: half the width of a gap in a plot that is closed
 SEEN = {"aerial", "photo", "measured"}
 STREETSIDE = {"lamp_green", "lamp_modern", "lamp_led", "lamp_walk", "sign_stop", "sign_yield", "sign_pole", "crossing_pole", "hydrant", "elec_cabinet"}
 IN_ROAD = {"manhole", "manhole_sq", "drain_grate", "lamp_median"}  # they belong on the asphalt
@@ -24,6 +25,7 @@ PAVEMENT = 2.2  # metres of pavement beside a street traced from the photo, at l
 HUT = 36  # square metres; anything smaller has one floor
 LANE = 1.6  # metres a house keeps from the middle of a road with traffic
 HOME = {"house", "apartments", "kindergarten"}
+SHEDS = {"shed"}  # beside a house they belong to its garden
 
 
 def shifts(wc, gey, asphalt, fixes):
@@ -287,16 +289,22 @@ def main():
     near_plots, road = STRtree(wholes), Cells(union([asphalt, sidewalk, isles]).buffer(GAP, join_style=2))
     for i, p in enumerate(plots):
         whole = wholes[i]
-        inside = [k for k in tree.query(whole) if shapes[k].intersection(whole).area > 0.5 * shapes[k].area and "annexOf" not in out[k]]
+        # the source leaves a hole where a house stands, sometimes only for the second half of a pair: it is in this garden all the same
+        full = Polygon(whole.exterior) if whole.geom_type == "Polygon" else whole
+        inside = [k for k in tree.query(full) if shapes[k].intersection(full).area > 0.5 * shapes[k].area and "annexOf" not in out[k]
+                  and not any(j != i and wholes[j].intersection(shapes[k]).area > 0.5 * shapes[k].area for j in near_plots.query(shapes[k]))]
         # a strip left between the plot and the pavement belongs to the plot, so its wall stands along the pavement
         others = union([wholes[k] for k in near_plots.query(whole.buffer(2 * GAP)) if k != i])
         corners = whole.buffer(GAP, join_style=2).difference(others.buffer(GAP + 0.2))
         strip = union([straight_out(whole), corners]).intersection(road.near(whole, GAP)).difference(others.buffer(0.02))
         whole = (whole if p["id"] in redone["ring"] else whole.union(strip)).difference(paving.near(whole, GAP)).buffer(-0.5, join_style=2).buffer(0.5, join_style=2)
+        # a slit in the source's outline is no pair of walls
+        closed = whole.buffer(SLIT, join_style=2).buffer(-SLIT, join_style=2).buffer(0).difference(others.buffer(0.05)).difference(paving.near(whole, GAP))
+        whole = closed.buffer(-0.05, join_style=2).buffer(0.05, join_style=2) if closed.area > whole.area else whole
         for part in pieces(whole, 40):
-            own = [out[k]["id"] for k in inside if shapes[k].intersects(part)]
-            kinds = {out[k]["kind"] for k in inside if shapes[k].intersects(part)}
-            homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": p["id"] in redone["home"] or bool(kinds) and kinds <= HOME})
+            mine = [k for k in inside if shapes[k].distance(part) < 0.6]
+            own, kinds = [out[k]["id"] for k in mine], {out[k]["kind"] for k in mine}
+            homes.append({"id": p["id"], "rings": rings(part.simplify(0.08)), "buildings": sorted(own), "home": bool(kinds - SHEDS) and kinds - SHEDS <= HOME})
     more = d["wc"]["details"]
     for m in redraw["poles"]:
         k = min(range(len(more["poles"])), key=lambda i: math.dist(more["poles"][i][:2], m["at"]))

@@ -78,8 +78,9 @@ Updated 2027-01-01.
   guess) and the sports ground north of it (data/fixes/built.json, "again"). Still open there:
   the shed over the path from Amit's walk video (map 489, 2117), whose steps stand under its roof.
   Only Alon or Amit can tell: houses 596, 1740, 1817 and 2786.
-- Gardens: Ya'ara Street (22 houses) has its walls, hedges, driveways, terraces and bushes from the aerial photo. About 680 houses in town still have no wall at all,
-  because White City built none near them, and 126 plots with a house and a shed are left out by the rule HOME in data/build/2_layout.py. The rest of the town waits for Amit's OK of this street.
+- Gardens: in the whole town, where White City had no walls or hardly any plants, 553 plots have their walls, hedges, terraces and bushes from the aerial photo; 125 plots
+  no source had were found in it (tools/garden_plots.py). Houses with less than a quarter of a wall round them went from 699 to about 120, most of them farm and school
+  buildings. Still open: the estate of terraced houses, 23 buildings on one plot (w805234146); houses that share a plot with a shop; most driveways, as only those the photo shows clearly are cut.
 - Front doors look at their street, but the exact place on the wall is a guess (data/build/frontdoor.py). A corner house takes the
   street of its address. 686 of the council's 4,298 house numbers have no house of ours (data/build/addresses.py counts them): empty
   plots, and houses that may be missing. Two streets share road 665, so only המחתרת is written on it and not יסמין.

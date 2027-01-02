@@ -89,7 +89,8 @@ export class Grass {
       s.fragmentShader = 'varying vec3 vTint;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vTint;').replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;');
     };
     const near = q.grass.dense; this.squares = new Squares(scene, 'grass', grows);
-    this.squares.ring(patch(near.tufts, q.phone ? 0.0085 : 0.0065, q.phone), m, 0, near.reach); this.squares.ring(patch(q.grass.tufts, 0.014, q.phone), m, near.reach, this.reach);
+    this.squares.ring(patch(near.tufts, q.phone ? 0.0085 : 0.0065, q.phone), m, 0, near.reach); // past the feet a blade is a few pixels high: one triangle does
+    this.squares.ring(patch(q.grass.tufts, 0.014, true), m, near.reach, this.reach);
   }
 
   update(dt: number, camera: THREE.Camera, look: THREE.Vector3) { this.time.value += dt; this.squares.update(camera, look); }

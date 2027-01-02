@@ -43,7 +43,7 @@ class WallTypes:
     def look(self, a, b, front):
         """Kind and colours of a stretch of wall: what the aerial photo shows there, or else the nearest wall White City built."""
         seen = self.gardens.wall(a, b, front)
-        q = None if seen else self.at(a, b, front)
+        q = self.at(a, b, front) if seen is None else None
         return seen or (self.fields(q) if q else None)
 
     def at(self, a, b, front):

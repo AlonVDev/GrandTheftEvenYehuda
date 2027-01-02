@@ -58,12 +58,21 @@ Tests: `.venv/bin/pytest tools`.
   marked "look" are not decided. Not to be trusted yet: roads (parked cars and brick
   pavements fool it) and missing trees (weeds and crops); about a quarter of the pools are wrong.
 
+## garden_plots.py: plots no source has
+
+    .venv/bin/python tools/garden_plots.py find         after `npm run map`; proposals and sheets in out/gardens/
+    .venv/bin/python tools/garden_plots.py apply        into data/fixes/plots.json, without its "wrong" ones
+
+Look at every sheet before `apply`. Then `npm run map`, `garden_read.py read all`, and `npm run map` again.
+
 ## garden_read.py: gardens from the aerial photo
 
     .venv/bin/python tools/garden_read.py read יערה     after `npm run map`; under a minute a street
+    .venv/bin/python tools/garden_read.py read all      the whole town, where walls or plants are missing; 2 minutes
     .venv/bin/python tools/garden_read.py look יערה     the photo with what was read on it, in out/gardens/
 
-- Writes data/facts/gardens.json for every house with a number in that street. data/build/gardens.py puts it in the map.
+- `look 24 [seed]`: that many gardens of the town, picked at random.
+- Writes data/facts/gardens.json. data/build/gardens.py puts it in the map.
 - Good: hedges, walls, terraces, bushes. Not good: driveways (parked cars and shadows fool it). Set those by eye under "fixed".
 - A plot that is missing or doesn't follow the walls in the photo is traced in data/fixes/plots.json first.
 
