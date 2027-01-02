@@ -22,6 +22,15 @@ Tests: `.venv/bin/pytest tools`.
   each. The /map page shows the same queue. Run only one download at a time.
 - `picture` writes one JPEG, and a JSON file with its exact position beside it.
 
+## govmap_heights.py: the land against measured heights
+
+    .venv/bin/python tools/govmap_heights.py ask 1690 -914 2
+    .venv/bin/python tools/govmap_heights.py fit
+
+- `ask` looks which 5 m lines of the Survey pass near the points of a grid (25 points, about 4 minutes). GovMap does not
+  give out the lines: use it to check a place that looks wrong, never to copy them for the whole town.
+- To correct a place, add it under "spots" in data/facts/land.json, run `fit` and then `npm run map`. Floors, roads, trees and fences follow.
+
 ## council_addresses.py: house numbers and street names
 
     .venv/bin/python tools/council_addresses.py /mnt/project-files/govmap-shapes/raw/layers/town

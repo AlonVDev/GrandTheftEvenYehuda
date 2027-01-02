@@ -4,7 +4,7 @@ import math
 import addresses
 import frontdoor
 import hadassim
-from common import NEW_ID, Cells, Ground, noise, poly, read, step_in, step_out, union
+from common import NEW_ID, Cells, land, noise, poly, read, step_in, step_out, union
 from shapely.geometry import LineString, Point
 
 # width, height of an opening -> the window kit drawn for it (kits come from White City's own models)
@@ -105,7 +105,7 @@ def at_known(b, p, g):
 
 def main():
     d = step_in("2_layout")
-    g = Ground(read("data/in/wc/ground.json"))
+    g = land()
     shops = step_in("1_import")["shops"]
     fixes = read("data/fixes/buildings.json")
     replaced = {int(k) for k in (*fixes["replace"], *fixes["outline"])}  # their walls are not the ones the pipes and boxes were measured on

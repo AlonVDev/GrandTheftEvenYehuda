@@ -167,3 +167,5 @@ One line each. Replace a line when it changes; git keeps the history.
 - On phones the stick is on the left in both languages, as in other games, and the menu can move it; driving has pedals of its own (Amit asked for nicer play on phones, 2027-01-01).
 - The app is a web app that is installed from the page, free; the app stores cost money and are not used (Amit asked for an app, 2027-01-01).
 - The device keeps a file only when its mark matches files.json of the published game, so old and new never mix; the /map page is never kept (session, 2027-01-01).
+- The land is White City's, with three spots put right after the Survey of Israel's measured heights (data/facts/land.json; Amit, 2027-01-02): two swellings of 3 to 4 m in town, and beyond the border in the east (1760, -914) a hill of up to 11 m that is not there.
+  Everywhere else it was 2.4 m too high, which can't be seen and stays, and 1 to 3 m off without a pattern, which a line every 5 m can't correct.
