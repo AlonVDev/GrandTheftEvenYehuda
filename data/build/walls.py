@@ -33,10 +33,17 @@ def straight_runs(ring):
 class WallTypes:
     """What White City built along each metre of garden boundary."""
 
-    def __init__(self, d):
+    def __init__(self, d, gardens):
+        self.gardens = gardens
         self.kinds, self.colors, self.bays = d["kinds"], d["colors"], d["bays"]
         self.lines = [LineString([b[:2], b[2:4]]) for b in self.bays]
         self.tree = STRtree(self.lines)
+
+    def look(self, a, b, front):
+        """Kind and colours of a stretch of wall: what the aerial photo shows there, or else the nearest wall White City built."""
+        seen = self.gardens.wall(a, b, front)
+        q = None if seen else self.at(a, b, front)
+        return seen or (self.fields(q) if q else None)
 
     def at(self, a, b, front):
         """The nearest bay that runs the same way, street walls first on a street front."""
@@ -150,6 +157,7 @@ def fences(plots, buildings, paving, T, area, types):
     solid = union(list(shapes.values())).buffer(0.05)
     parts = [max(pieces(poly(p["rings"]), 0), key=lambda q: q.area) for p in plots]
     tree, out, paths = STRtree(parts), [], []
+    open_ = types.gardens.openings()
     near_paving, solid = Cells(paving.buffer(0.45)), Cells(solid)
     for i, p in enumerate(plots):
         if not p["home"]:
@@ -158,7 +166,9 @@ def fences(plots, buildings, paving, T, area, types):
         mine_first = union([parts[k] for k in tree.query(parts[i].buffer(0.5)) if k < i and plots[k]["home"]]).buffer(0.45)
         fronts = []
         for run in straight_runs(rings(parts[i])[0]):
-            line = LineString(run)
+            line = LineString(run).difference(open_)
+            if line.is_empty:
+                continue
             by_road, body = near_paving.near(line, 1), solid.near(line, 1)
             front = line.intersection(by_road)
             side = line.difference(by_road).intersection(others).difference(mine_first)
@@ -191,8 +201,7 @@ def fences(plots, buildings, paving, T, area, types):
             q = line.interpolate(k / n, normalized=True)
             pts.append([round(q.x, 2), round(q.y, 2), round(T.at(q.x, q.y), 2)])
         # One record per stretch of the same type; a short odd stretch follows the longer one beside it.
-        found = [types.at(pts[k], pts[k + 1], int(f["kind"] == "front")) for k in range(n)]
-        look = [types.fields(q) if q else None for q in found]
+        look = [types.look(pts[k], pts[k + 1], int(f["kind"] == "front")) for k in range(n)]
         one_kind(look)
         k = 0
         while k < n:
@@ -207,7 +216,7 @@ def fences(plots, buildings, paving, T, area, types):
         g = f.get("gate")
         if g:
             x, y, c, s = *g["at"][:2], math.cos(g["angle"]), math.sin(g["angle"])
-            q = types.at((x - c, y - s), (x + c, y + s), 1)
+            q = types.look((x - c, y - s), (x + c, y + s), 1)
             if q:
-                gates[tuple(g["at"])] = {**g, **types.fields(q)}
+                gates[tuple(g["at"])] = {**g, **q}
     return rec, list(gates.values()), paths

@@ -183,3 +183,4 @@ One line each. Replace a line when it changes; git keeps the history.
 - Soft ground (lawn, wild grass, sand, earth) is known half a metre fine from the ground mesh and the cover map (src/world/soft.ts). Prints are one small picture round the player
   (src/render/tracks.ts) that ground, grass and stones read; flying grains are a fixed number, oldest first. Nobody else's far-away prints are kept (Amit, 2027-01-02).
 - Swimming pools come from the aerial only, each sorted by eye. The water's colour is the photo's; rim, depth and height over the lawn are a guess. A pool that our house or street covers by more than 40 % is left out until that is settled.
+- Gardens are read from the aerial, street by street (tools/garden_read.py): where walls, hedges, paving and bushes are. Driveways are set by eye. Wall heights and materials and the kinds of bushes are a guess. First one street, then the rest after an OK (Amit, 2027-01-02).

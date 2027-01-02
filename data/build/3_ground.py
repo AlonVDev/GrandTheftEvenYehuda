@@ -7,7 +7,7 @@ from shapely.geometry import Point
 
 STEP = 4     # metres between heights
 COVER = 2    # metres per cover cell
-LAWN = 1
+LAWN, PAVED = 1, 5
 RUN = "ABCDEFGH"
 BANK = 0.2   # metres: a pond's bank over its water
 SHORE = 0.2  # how steep a pond's shore is
@@ -72,7 +72,12 @@ def main():
     beds = union([poly(p) for i in step_in("2_layout")["islands"] for p in i.get("bed", [])]).buffer(COVER)
     prepare(beds)
     X, Y = np.meshgrid(a["x0"] + (np.arange(cw) + 0.5) * COVER, a["y0"] + (np.arange(ch) + 0.5) * COVER)
-    cover = np.where(contains_xy(beds, X, Y), LAWN, cover).tolist()
+    cover = np.where(contains_xy(beds, X, Y), LAWN, cover)
+    # where a garden was read from the photo, its paving is drawn exactly and the ground between is grass
+    read_ = set(read("data/facts/gardens.json")["plots"])
+    yards = union([poly(p["rings"]) for p in step_in("2_layout")["plots"] if p["id"] in read_])
+    prepare(yards)
+    cover = np.where(contains_xy(yards, X, Y) & np.isin(cover, (0, PAVED)), LAWN, cover).tolist()
     step_out("3_ground", {"step": STEP, "nx": nx, "ny": ny, "cm": cm, "coverStep": COVER, "cover": cover, "houses": len(step_in("2_layout")["buildings"])})
     lo, hi = min(map(min, cm)) / 100, max(map(max, cm)) / 100
     return f"{nx}x{ny} heights, {lo:.1f} to {hi:.1f} m"
