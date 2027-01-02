@@ -41,7 +41,7 @@ function budgets() {
       // `_m`: a file for strong phones in place of the computer's.
       if (/_m\.glb$/.test(f)) return kind === 'strong'; if (kind === 'strong' && fs.existsSync(f.replace(/\.glb$/, '_m.glb'))) return false;
       const small = /_s\.\w+$/.test(f), pair = fs.existsSync(f.replace(/_s(\.\w+)$/, '$1')) && small, hasSmall = fs.existsSync(f.replace(/(\.\w+)$/, '_s$1'));
-      if (/trees\/(near|mid)|leaves_n/.test(f)) return !phone && !/_s\./.test(f);
+      if (/leaves_n/.test(f)) return !phone && !/_s\./.test(f);
       return phone ? !hasSmall : !pair;
     });
     const mb = mine.reduce((s, f) => s + size(f), 0) / 1e6 + world(phone);

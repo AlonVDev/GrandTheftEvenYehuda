@@ -2,7 +2,8 @@
 // under the game's own sun.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type Assets, bake } from './assets.ts';
+import type { Assets } from './assets.ts';
+import { barkMaterial } from './bark.ts';
 import { type Border, MISTY } from './border.ts';
 import type { Loaded } from './far.ts';
 import type { Level } from './propfield.ts';
@@ -10,14 +11,16 @@ import type { Quality } from './quality.ts';
 import { changing, crownAt } from '../game/climate.ts';
 import { LIGHT } from './light.ts';
 import { MOVING, SWAY, lit } from './lit.ts';
+import { FAR, MID, NEAR, type Soup, grow, leaves, wood } from './treegrow.ts';
+import { kindOf } from './treekinds.ts';
 
 /** Leaf colour per kind, measured against street photos for White City. */
-const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#6a7046', autumn: '#6c7440' };
+const LEAF: Record<string, string> = { ficus: '#656947', olive: '#817b4b', jacaranda: '#636744', citrus: '#5d634b', eucalyptus: '#6b6e4e', pine: '#5f6347', plum: '#5c3c4c', bare: '#6a7046', autumn: '#6c7440', stonepine: '#59613f', carob: '#4f5a3a', mulberry: '#656b42', poinciana: '#656d42', lemon: '#646745', pomegranate: '#676a42' };
 /** The same kinds when their leaves have turned, and their blossom. */
-const TURNED: Record<string, string> = { plum: '#7a3a30', jacaranda: '#8c8038', bare: '#8a6a2c', autumn: '#96702a' }, BLOSSOM: Record<string, string> = { plum: '#c9a3ad', jacaranda: '#7a68b4' }, TWIG = '#d2ccc6';
-/** Kinds that borrow the shape of another one. */
-const SHAPE: Record<string, string> = { plum: 'olive', bare: 'ficus', autumn: 'jacaranda' };
-const LEAF_GAIN = 7.4;
+const TURNED: Record<string, string> = { plum: '#7a3a30', jacaranda: '#8c8038', bare: '#8a6a2c', autumn: '#96702a', mulberry: '#94862e', poinciana: '#8c8038', pomegranate: '#a5852c' }, BLOSSOM: Record<string, string> = { plum: '#c9a3ad', jacaranda: '#7a68b4', poinciana: '#b8391c' }, TWIG = '#d2ccc6';
+/** What hangs in the crown: its colour, and how much longer than wide it is. */
+const FRUIT: Record<string, { color: string; long: number }> = { citrus: { color: '#f08a1c', long: 1 }, lemon: { color: '#ecd02e', long: 1.35 } };
+const LEAF_GAIN = 8.7, BARK_GAIN = 1;
 export const VIEWS = 8;
 /** Metres over which a tree's picture fades in behind its model. */
 const FADE = 6;
@@ -67,30 +70,26 @@ export function leafMaterial(a: Assets): THREE.MeshStandardMaterial {
   return m;
 }
 
-export async function loadTrees(a: Assets, q: Quality, kinds: string[]): Promise<{ levels: Map<string, Level[][]>; leaf: THREE.MeshStandardMaterial; year: Year }> {
-  const leaf = leafMaterial(a), bark = new THREE.MeshStandardMaterial({ map: a.tex.bark_c, color: 0xe6cdb4, normalMap: a.tex.bark_n, roughness: 0.95 });
-  const orange = new THREE.MeshStandardMaterial({ color: 0xf08a1c, roughness: 0.5 });
-  const files = [['near', q.treeNear], ['mid', q.treeMid], ['far', q.treeFar]].filter(([, d]) => d) as [string, number][];
-  const loaded = await Promise.all(files.map(([f]) => a.model(`trees/${f}.glb`)));
-  const levels = new Map<string, Level[][]>();
-  for (const kind of kinds) {
-    const tint = new THREE.Color(LEAF[kind]).multiplyScalar(LEAF_GAIN), list: Level[][] = [];
-    loaded.forEach((g, i) => {
-      const parts: Level[] = [];
-      g.scene.getObjectByName(SHAPE[kind] ?? kind)?.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const isLeaf = (mesh.material as THREE.Material).name === 'leaf';
-        parts.push({ geometry: bake(mesh), material: isLeaf ? leaf : bark, to: files[i][1], shadow: true, tint: isLeaf ? tint : undefined });
-      });
-      const leaves = parts.find((p) => p.material === leaf);
-      if (kind === 'citrus' && leaves) parts.push({ geometry: oranges(leaves.geometry, a.q.phone ? 8 : [46, 36, 22][i], !a.q.phone && i === 0), material: orange, to: files[i][1], shadow: false });
-      if (parts.length) list.push(parts);
-    });
-    levels.set(kind, list);
-  }
-  const year = new Year(levels, leaf, bark);
-  return { levels, leaf, year };
+/** Every kind in as many levels as this device shows. Nothing is downloaded: the trees grow here (treegrow.ts). */
+export function growTrees(a: Assets, q: Quality, kinds: string[]): { levels: Map<string, Level[][]>; leaf: THREE.MeshStandardMaterial; year: Year } {
+  const leaf = leafMaterial(a), bark = barkMaterial(a), fruit = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+  const details = ([[NEAR, q.treeNear], [MID, q.treeMid], [FAR, q.treeFar]] as const).filter(([, d]) => d), levels = new Map<string, Level[][]>();
+  kinds.forEach((name, seed) => {
+    const kind = kindOf(name), tree = grow(kind, seed + 1), tint = new THREE.Color(LEAF[name]).multiplyScalar(LEAF_GAIN), rind = new THREE.Color(kind.bark).multiplyScalar(BARK_GAIN), hangs = FRUIT[name];
+    levels.set(name, details.map(([d, to], i): Level[] => {
+      const crown = solid(leaves(tree, d)), parts: Level[] = [{ geometry: solid(wood(tree, d)), material: bark, to, shadow: true, tint: rind }, { geometry: crown, material: leaf, to, shadow: true, tint }];
+      if (hangs) parts.push({ geometry: fruits(crown, a.q.phone ? 8 : [46, 36, 22][i], !a.q.phone && i === 0, hangs.long), material: fruit, to, shadow: false, tint: new THREE.Color(hangs.color) });
+      return parts;
+    }));
+  });
+  return { levels, leaf, year: new Year(levels, leaf, bark) };
+}
+
+function solid(s: Soup): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), nor = new Int8Array((s.nor.length / 3) * 4); for (let i = 0; i < s.nor.length / 3; i++) for (let k = 0; k < 3; k++) nor[i * 4 + k] = s.nor[i * 3 + k] * 127;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(s.pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(s.uv), 2));
+  if (s.col.length) g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(s.col, (v) => Math.min(255, v * 200)), 3, true));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(s.idx), 1)); return g;
 }
 
 /** The crowns that change over the year: the full ones they came with, and those of the day, made of the same leaves. */
@@ -150,10 +149,10 @@ function twigs(leaves: THREE.BufferGeometry, count: number, thick: number): THRE
 }
 
 /** Fruit spread over the outside of a crown: at leaf corners, a little inward. */
-function oranges(leaves: THREE.BufferGeometry, count: number, round: boolean): THREE.BufferGeometry {
+function fruits(leaves: THREE.BufferGeometry, count: number, round: boolean, long: number): THREE.BufferGeometry {
   const p = leaves.getAttribute('position'), step = Math.floor(p.count / count), mid = new THREE.Vector3(), at = new THREE.Vector3(), parts: THREE.BufferGeometry[] = [];
   leaves.computeBoundingBox(); leaves.boundingBox!.getCenter(mid);
-  for (let i = 0; i < count; i++) { at.fromBufferAttribute(p, i * step + (i * 7) % step).lerp(mid, 0.06); parts.push(new THREE.IcosahedronGeometry(0.055, round ? 1 : 0).translate(at.x, at.y, at.z)); }
+  for (let i = 0; i < count; i++) { at.fromBufferAttribute(p, i * step + (i * 7) % step).lerp(mid, 0.06); parts.push(new THREE.IcosahedronGeometry(0.055, round ? 1 : 0).scale(1, long, 1).translate(at.x, at.y, at.z)); }
   return mergeVertices(mergeGeometries(parts));
 }
 

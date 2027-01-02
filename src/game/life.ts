@@ -5,6 +5,7 @@ import { Broken } from '../render/broken.ts';
 import { Flares } from '../render/glow.ts';
 import { Puffs } from '../render/puffs.ts';
 import type { Town } from '../render/town.ts';
+import type { Tracks } from '../render/tracks.ts';
 import type { Physics } from '../world/physics.ts';
 import type { World } from '../world/query.ts';
 import type { RoadGraph } from '../world/roadgraph.ts';
@@ -18,6 +19,7 @@ import type { Person } from './person.ts';
 import { Smash } from './smash.ts';
 import { Street } from './street.ts';
 import { Traffic } from './traffic.ts';
+import { Trails } from './trails.ts';
 import { Walls } from './walls.ts';
 
 export interface Parts {
@@ -27,6 +29,8 @@ export interface Parts {
   /** Whether the town stands at a place (data frame). */
   there: (x: number, y: number) => boolean;
   seated: (car: Car) => void; free: () => void;
+  /** Prints on soft ground, and how many grains may fly. */
+  tracks: Tracks; grains: number;
 }
 
 /** Below these shares of its health a car smokes, and smokes black. */
@@ -43,6 +47,7 @@ export class Life {
   readonly walls: Walls;
   readonly smash: Smash;
   readonly felling: Felling;
+  readonly trails: Trails;
   private readonly puffs: Puffs;
   /** Fire and sparks, for the lamps to draw their light. */
   readonly flares = new Flares();
@@ -63,6 +68,7 @@ export class Life {
     this.walls = new Walls(town, physics, world, broken, this.debris, p.phone, dust);
     this.smash = new Smash(town, physics, world, broken, this.debris, p.phone, dust);
     this.felling = new Felling(town, physics, world, this.debris, broken, scene, dust, (...a) => this.puffs.leaves(...a));
+    this.trails = new Trails(scene, world, p.tracks, this.puffs, p.grains);
     town.onDrop = (k) => { broken.drop(k); this.street.drop(k); this.walls.drop(k); this.smash.drop(k); };
     this.crowd = new Crowd(scene, world, p.crowd, p.shadows, p.there, (x, y, z, dx, dz, far) => { this.dir.x = dx; this.dir.z = dz; return physics.ray(this.tmp.set(x, y, z), this.dir, far, me.rigid) !== null; });
     this.boarding = new Boarding(me, world, physics, p.seated, p.free, (who, at, heading, from) => this.crowd.fallen(who, at, heading, from));
@@ -100,12 +106,12 @@ export class Life {
   step(dt: number) { for (const c of this.p.garage.live) if (!c.asleep) { this.walls.check(c, dt); this.street.check(c, dt); this.felling.check(c, dt); } }
 
   /** Once a frame, after the cars were put in their places. `riding` is the car the player sits in. */
-  update(dt: number, at: THREE.Vector3, look: THREE.Vector3, riding: Car | null) {
+  update(dt: number, at: THREE.Vector3, look: THREE.Vector3, riding: Car | null, wet = 0, inside = false) {
     const cars = this.p.garage.live;
     for (const c of cars) if (c.driver && c.dressed.full) { this.boarding.sitting(c.driver, c); c.driver.life.sit(dt); }
     this.boarding.update(dt, riding);
     this.crowd.update(dt, at, look, cars); this.traffic?.update(at, look);
-    this.debris.update(dt); this.street.update(dt); this.felling.update(dt); this.puffs.update(dt);
+    this.debris.update(dt); this.street.update(dt); this.felling.update(dt); this.trails.update(dt, at, cars, this.p.me, wet, inside); this.puffs.update(dt);
     this.wet += dt;
     if (this.jets.length && this.wet > 0.03) { this.wet = 0; this.jets = this.jets.filter((j) => j.t < JET); for (const j of this.jets) { j.t += 0.03; if (Math.hypot(j.x - at.x, j.z - at.z) < 70) this.puffs.water(j.x, j.y, j.z, Math.min(1, (JET - j.t) / 7)); } }
     if ((this.smoked += dt) > 0.11) {

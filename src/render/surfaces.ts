@@ -6,6 +6,7 @@ import { PAVING_STYLES } from '../world/build/street.ts';
 import type { Assets } from './assets.ts';
 import { depthBody, depthHead } from './depth.ts';
 import { HOMES, lit } from './lit.ts';
+import { TRACK, TRACK_HEAD } from './tracks.ts';
 
 type Uniforms = Record<string, THREE.IUniform>;
 
@@ -41,6 +42,8 @@ vec3 bumpA, bumpB; vec2 bump = vec2(0.); float rough = 0.;
 float rnd(vec2 p){ p = fract(p*vec2(.1031,.1030)+.137); p += dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
 /** Small stones: distance to the middle of the nearest one, and a number of its own. p is counted in stones. */
 vec2 grit(vec2 p){ vec2 i = floor(p), f = p-i; float a = 9., n = 0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = vec2(x,y), c = i+g; float h = rnd(c); vec2 r = g+vec2(h,rnd(c+31.7))*.8+.1-f; float d = dot(r,r); if(d < a){ a = d; n = h; } } return vec2(sqrt(a),n); }
+/** A lump of earth: the slope of its side, the distance to its middle, and a number of its own. */
+vec4 lump(vec2 p){ vec2 i = floor(p), f = p-i, s = vec2(0.); float a = 9., n = 0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g = vec2(x,y), c = i+g; float h = rnd(c); vec2 r = g+vec2(h,rnd(c+31.7))*.8+.1-f; float d = dot(r,r); if(d < a){ a = d; n = rnd(c+7.1); s = r; } } a = sqrt(a); return vec4(-s/max(a,.05)*a*1.6,a,n); }
 float joint(float i, float r){ return i*.46+(rnd(vec2(i,r))-.5)*.25; }
 /** How much of the street a wet place mirrors, for the finishing pass (post.ts): it travels in the fourth value of the picture, below zero. */
 float wetMirror = 0.;
@@ -152,13 +155,25 @@ w = max(w+vec4(n0+n2,-n0,n2-n0,-n2)*.45*step(.02,w),0.); pave = max(pave+(n0)*.3
 vec4 wp = pow(w,vec4(2.2)); float pp = pow(pave,2.2); s = dot(wp,vec4(1.))+pp; wp /= s; pp /= s;
 vec2 u2 = mat2(.8,-.6,.6,.8)*q; float bl = smoothstep(.4,.6,texture2D(tWear,q*.037).r);
 vec3 g1 = mix(texture2D(tLawn,q*.4).rgb, texture2D(tLawn,u2*.33).rgb, bl); g1 *= mix(vec3(.62,.72,.44),vec3(.86,.86,.52),smoothstep(-.12,.34,big+n0*.3));
-vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.98,.92,.80); g2 = mix(g2, mix(g1,dot(g1,vec3(.35,.5,.15))*vec3(.82,1.18,.42),.5)*(1.+n2*.5), uYear.x*smoothstep(-.5,-.05,n0+n2*.6+uYear.x*.55-.35)); vec3 g3 = texture2D(tSoil,q*.3333).rgb*vec3(.98,.78,.62), g4 = texture2D(tSand,q*.55).rgb;
+vec3 g2 = mix(texture2D(tDry,q*.5).rgb, texture2D(tDry,u2*.41).rgb, bl)*vec3(.98,.92,.80); g2 = mix(g2, mix(g1,dot(g1,vec3(.35,.5,.15))*vec3(.82,1.18,.42),.5)*(1.+n2*.5), uYear.x*smoothstep(-.5,-.05,n0+n2*.6+uYear.x*.55-.35)); vec3 g3 = texture2D(tSoil,q*.3333).rgb*vec3(.98,.78,.62), g4 = (texture2D(tSoil,q*.21+.4).rgb*.55+texture2D(tSoil,u2*.47).rgb*.45)*vec3(1.62,1.62,1.42)*(1.+n0*.35);
 vec3 g5 = vec3(.36,.335,.29)*(1.+(texture2D(tPlaster,q*.9).b-.5)*.5); { vec2 f = fract(q/.4); float e = min(min(f.x,1.-f.x),min(f.y,1.-f.y)); g5 *= mix(.6,1.,smoothstep(.008,.02+px*2.,e)); }
 // After the first rains weeds come up in bare earth too, and in spring there are flowers in the grass: poppies, daisies, mustard.
 g3 = mix(g3,g1*.9,uYear.x*smoothstep(.02,.2,n0+n2)*.7); g1 *= mix(vec3(1.),vec3(1.06,1.,.86),uYear.z*.5);
 if(uYear.y > .02){ vec2 fq = q/.13, fc = floor(fq), ff = fract(fq)-.5; float fr = rnd(fc+3.3), many = uYear.y*(.04+.34*smoothstep(0.,.25,texture2D(tWear,q*.09+.6).r-.5)), yes = step(1.-many,fr), kind = rnd(fc+8.8); vec3 tone = kind < .45 ? vec3(.72,.56,.03) : kind < .8 ? vec3(.68,.68,.62) : vec3(.55,.03,.02); float dot1 = yes*smoothstep(.34,.2,length(ff-(vec2(rnd(fc),rnd(fc+5.))-.5)*.3)), close = 1.-smoothstep(.03,.12,px); vec3 meadow = vec3(.66,.56,.2); g2 = mix(mix(g2,meadow,many*.28),mix(g2,tone,dot1),close); }
+// Between the blades it is dark.
+g1 *= mix(1.,.72,smoothstep(.02,.006,px));
 col = g1*wp.x+g2*wp.y+g3*wp.z+g4*wp.w+g5*pp; col *= 1.+(we.r-.5)*.3+big*.34;
-bump = (texture2D(tBump,q*.4).rg-.5)*(1.1*wp.x+.7*wp.y+.5*wp.z)*(1.-smoothstep(.01,.08,px)); rough = .06*wp.x;`,
+bump = (texture2D(tBump,q*.4).rg-.5)*(1.1*wp.x+.7*wp.y+.5*wp.z)*(1.-smoothstep(.01,.08,px)); rough = .06*wp.x;
+// Bare earth is made of clods, crumbs and grains, and keeps the prints of feet and tyres.
+float bare = wp.z*(1.-uYear.x*smoothstep(.02,.2,n0+n2)*.7)+wp.w+wp.y*.35; vec3 tr = trackAt(vPlace.xz);
+if(bare > .02){ float loose = 1.-.75*tr.r, c0 = 1.-smoothstep(.006,.022,px), c1 = 1.-smoothstep(.0018,.007,px);
+  if(c0 > .01){ vec4 a = lump(q*31.); float high = smoothstep(.62,.1,a.z)*step(.35,a.w)*loose; col *= mix(1.,mix(.80,1.14,a.w)*mix(.80,1.05,high),bare*c0*.6); bump += a.xy*high*.8*bare*c0; }
+#ifdef FINE
+  if(c1 > .01){ vec4 a = lump(q*120.); float high = smoothstep(.6,.15,a.z); col *= mix(1.,mix(.66,1.32,a.w)*mix(.72,1.06,high),bare*c1*.6); bump += a.xy*high*.9*bare*c1*loose; }
+#endif
+}
+if(tr.r+tr.g+tr.b > .01){ vec2 o = vec2(uTrack.w/uTrack.z,0.); vec3 ax = trackAt(vPlace.xz+o.xy), az = trackAt(vPlace.xz+o.yx); float deep = tr.r-tr.b; vec2 slope = vec2(deep-ax.r+ax.b,deep-az.r+az.b); float k = clamp(bare+wp.y*.5+wp.x*.35,0.,1.);
+  col *= 1.-(.42*tr.r-.16*tr.b)*k; col *= 1.-.10*tr.g*wp.x; bump += slope*.75*k; }`,
 };
 
 /** Rain on a surface: pores fill and it goes dark and smooth, and where the ground is low water stands. `soak`: how much of its light a wet one keeps; `pools`: whether puddles stand on it. */
@@ -186,7 +201,7 @@ export class Surfaces {
       roof: { tColor: { value: t.roof_c }, tBump: { value: t.roof_n } }, wood: { tColor: { value: t.wood_c } }, hedge: { tColor: { value: t.lawn_c }, tBump: { value: t.lawn_n } },
       asphalt: { tColor: { value: t.asphalt_c }, tBump: { value: t.asphalt_n } },
       paving: { tPalette: { value: palette() }, tBrick: { value: t.brick } },
-      ground: { tCover: { value: this.cover }, tLawn: { value: t.lawn_c }, tDry: { value: t.dry_c }, tSoil: { value: t.soil_c }, tSand: { value: t.sand_c }, tBump: { value: t.lawn_n } },
+      ground: { tCover: { value: this.cover }, tLawn: { value: t.lawn_c }, tDry: { value: t.dry_c }, tSoil: { value: t.soil_c }, tBump: { value: t.lawn_n }, ...TRACK },
     };
     for (const [name, body] of Object.entries(BODY) as [Surface, string][]) this.material[name] = surface(name, body, ROUGHNESS[name] ?? 0.9, fine, { ...shared, ...more[name] });
     for (const k of ['mark', 'path', 'paving'] as const) { const m = this.material[k]; m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1; }
@@ -237,7 +252,7 @@ function palette(): THREE.DataTexture {
 function surface(name: Surface, body: string, roughness: number, fine: boolean, uniforms: Uniforms): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   if (fine) m.defines = { ...m.defines, FINE: '' };
-  const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$/.test(k)).map((k) => `uniform sampler2D ${k};`).join('\n');
+  const extra = Object.keys(uniforms).filter((k) => !/^t(Plaster|Stone|Wear|Color|Bump)$|Track$/.test(k)).map((k) => `uniform sampler2D ${k};`).join('\n') + (uniforms.tTrack ? TRACK_HEAD : '');
   m.onBeforeCompile = (s) => {
     lit(s);
     Object.assign(s.uniforms, uniforms);

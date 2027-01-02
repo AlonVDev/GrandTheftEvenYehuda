@@ -4,9 +4,9 @@ import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { fetchPacked } from '../world/packed.ts';
 import type { Quality } from './quality.ts';
 
-const TEXTURES = ['asphalt_c', 'asphalt_n', 'plaster', 'stone', 'wear', 'roof_c', 'roof_n', 'shutter_c', 'wood_c', 'brick', 'lawn_c', 'lawn_n', 'dry_c', 'soil_c', 'sand_c', 'bark_c', 'bark_n', 'leaves', 'leaves_n', 'rooms'] as const;
+const TEXTURES = ['asphalt_c', 'asphalt_n', 'plaster', 'stone', 'wear', 'roof_c', 'roof_n', 'shutter_c', 'wood_c', 'brick', 'lawn_c', 'lawn_n', 'dry_c', 'soil_c', 'bark_c', 'bark_n', 'leaves', 'leaves_n', 'rooms'] as const;
 export type TextureName = (typeof TEXTURES)[number];
-const COLOR = new Set<TextureName>(['asphalt_c', 'roof_c', 'shutter_c', 'wood_c', 'lawn_c', 'dry_c', 'soil_c', 'sand_c', 'bark_c', 'leaves', 'rooms']);
+const COLOR = new Set<TextureName>(['asphalt_c', 'roof_c', 'shutter_c', 'wood_c', 'lawn_c', 'dry_c', 'soil_c', 'bark_c', 'leaves', 'rooms']);
 
 export class Assets {
   readonly tex = {} as Record<TextureName, THREE.Texture>;

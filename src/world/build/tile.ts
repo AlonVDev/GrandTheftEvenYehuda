@@ -9,6 +9,7 @@ import { Items, Meshes, type Packed, type RGB, Solid, type Surface, bytes, rgb }
 import { plants } from './plants.ts';
 import { things } from './things.ts';
 import { PAVING_STYLES, bumps, cracks, kerbs, layer, props, wires } from './street.ts';
+import { FINE, softOf } from '../soft.ts';
 
 export interface BuiltTile {
   key: string;
@@ -32,6 +33,8 @@ export interface BuiltTile {
   things: Float32Array;
   /** Lawn, dry grass, soil and sand per 2 m cell, 0..255; what is missing to 255 is paving. */
   cover: { n: number; step: number; rgba: Uint8Array };
+  /** What is soft (src/world/soft.ts). */
+  soft: Uint8Array;
   shops: Shop[];
   names: StreetName[];
   plates: Plate[];
@@ -52,7 +55,7 @@ const POSTS: Record<string, [number, number]> = { pole: [0.16, 9], lamp_green: [
 const TRUNK = { radius: 0.24, height: 3 };
 
 export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile {
-  const m = new Meshes(), near = new Meshes(), items = new Items(), solid = new Solid(), shade = new Solid(), meshes = new Map<Surface, Packed[]>();
+  const m = new Meshes(), near = new Meshes(), items = new Items(), solid = new Solid(), shade = new Solid(), meshes = new Map<Surface, Packed[]>(), kinds = bytes(t.cover.classes), soft = new Uint8Array((t.size * FINE) ** 2);
   const add = (s: Surface, p: Packed) => { const l = meshes.get(s); if (l) l.push(p); else meshes.set(s, [p]); };
   for (const [name, l] of Object.entries(t.layers)) {
     const [base, style] = name.split(':');
@@ -60,6 +63,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
     // The paving shader reads the style from the red channel and the direction from the fourth value.
     const built = layer(t, l, base === 'paving' ? [(k + 0.5) / PAVING_STYLES.length, 1, 1] : base === 'paint' ? PAINTS[style] : base === 'floor' ? rgb(style) : WHITE, base === 'paving' ? 0.3 : base === 'path' || base === 'floor' ? 0.1 : 0, base === 'floor' ? 1 : 0);
     add(surface, built.mesh);
+    if (base === 'ground') softOf(t.x0, t.y0, t.size, built.pos, built.idx, kinds, t.cover.n, t.cover.step, soft);
     if (base !== 'paint') solid.add(built.pos, built.idx);
   }
   const homes = t.buildings.map((b) => house(b, m, items, solid, shade)).filter((h) => h !== null);
@@ -91,7 +95,7 @@ export function buildTile(key: string, t: Tile, treeKinds: string[]): BuiltTile 
   for (const [s, p] of m.parts) add(s, p.pack());
   const classes = bytes(t.cover.classes), rgba = new Uint8Array(classes.length * 4);
   classes.forEach((c, i) => COVER[c].forEach((v, j) => (rgba[i * 4 + j] = v * 255)));
-  return { key, panes: new Float32Array(m.panes), goods: near.parts.get('paint')?.pack() ?? null, homes, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), bays: new Float32Array(bays), things: things(t), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
+  return { key, soft, panes: new Float32Array(m.panes), goods: near.parts.get('paint')?.pack() ?? null, homes, x0: t.x0, y0: t.y0, size: t.size, meshes: [...meshes].map(([s, l]) => [s, join(l)]), items: [...items.lists].map(([k, v]) => [k, new Float32Array(v)]), wires: wires(t), solid: solid.pieces(SOLID_PIECE), shade: shade.pack(), posts: new Float32Array(posts), bays: new Float32Array(bays), things: things(t), cover: { n: t.cover.n, step: t.cover.step, rgba }, shops: t.shops, names: t.names, plates: t.plates, flags: t.flags };
 }
 
 function join(list: Packed[]): Packed {
@@ -109,7 +113,7 @@ function join(list: Packed[]): Packed {
 
 /** Buffers to hand over to the main thread without copying. */
 export function transfers(b: BuiltTile): ArrayBuffer[] {
-  const out = [b.wires.buffer, b.panes.buffer, ...b.solid.flatMap((s) => [s.pos.buffer, s.idx.buffer]), b.shade.pos.buffer, b.shade.idx.buffer, b.posts.buffer, b.bays.buffer, b.things.buffer, b.cover.rgba.buffer, ...b.items.map((i) => i[1].buffer)];
+  const out = [b.wires.buffer, b.panes.buffer, ...b.solid.flatMap((s) => [s.pos.buffer, s.idx.buffer]), b.shade.pos.buffer, b.shade.idx.buffer, b.posts.buffer, b.bays.buffer, b.things.buffer, b.cover.rgba.buffer, b.soft.buffer, ...b.items.map((i) => i[1].buffer)];
   for (const p of [...b.meshes.map((q) => q[1]), ...(b.goods ? [b.goods] : [])]) { out.push(p.pos.buffer, p.nrm.buffer, p.col.buffer, p.idx.buffer); if (p.uv) out.push(p.uv.buffer); }
   return [...new Set(out)] as ArrayBuffer[];
 }

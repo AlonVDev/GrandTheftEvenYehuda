@@ -22,7 +22,7 @@ import { Flags } from './flags.ts';
 import { plates, signs, streetNames } from './signs.ts';
 import { stopPictures } from './busstop.ts';
 import { Surfaces, shopLight } from './surfaces.ts';
-import { type TreeCards, type Year, loadTrees, photographTrees } from './trees.ts';
+import { type TreeCards, type Year, growTrees, photographTrees } from './trees.ts';
 
 /** Surfaces that lie on the ground and throw no shadow. */
 const FLAT = new Set<Surface>(['ground', 'asphalt', 'paving', 'path', 'mark', 'crack']);
@@ -73,7 +73,7 @@ export class Town {
 
   /** Load every model the tiles refer to. */
   async models(renderer: THREE.WebGLRenderer, day: number): Promise<void> {
-    const [walls, street, trees] = await Promise.all([this.assets.model(`props/walls${this.q.suffix}.glb`), this.assets.model(`props/street${this.q.suffix}.glb`), loadTrees(this.assets, this.q, this.index.treeKinds)]);
+    const [walls, street] = await Promise.all([this.assets.model(`props/walls${this.q.suffix}.glb`), this.assets.model(`props/street${this.q.suffix}.glb`)]), trees = growTrees(this.assets, this.q, this.index.treeKinds);
     const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
     const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
     const palm = new THREE.MeshStandardMaterial({ map: frondPicture(this.q.phone), vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, alphaTest: 0.4 });

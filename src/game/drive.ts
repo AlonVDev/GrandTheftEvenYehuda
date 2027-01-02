@@ -26,8 +26,8 @@ const toZero = (v: number, by: number) => v - Math.sign(v) * Math.min(Math.abs(v
 export const topSpeed = (s: CarSpec) => Math.cbrt((s.hp * HP * REACHES) / s.air);
 
 /** One step. gas and turn are -1..1 (turn: right is +); `driven` is false for a car nobody sits in; `road` is how well the ground holds (ROAD);
- * `sure` is true for the player's car, which the grip never keeps from turning (SURE). */
-export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, turn: number, hand: boolean, driven: boolean, ground: boolean, dt: number, road = ROAD.dry, sure = false) {
+ * `drag`: m/s² that soft ground takes; `sure` is true for the player's car, which the grip never keeps from turning (SURE). */
+export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, turn: number, hand: boolean, driven: boolean, ground: boolean, dt: number, road = ROAD.dry, sure = false, drag = 0) {
   // At speed the same push on the key turns the wheel less: about as far as the tyres can follow, or for the player as far as the same turn needs.
   const hold = spec.grip * G * road, fast = Math.abs(m.ahead), most = Math.min(0.6, sure ? Math.atan((SURE.rate * wheelBase) / Math.max(1, fast)) : Math.atan((hold * 1.12 * wheelBase) / Math.max(1, fast * fast)) + 0.012);
   m.steer += (-turn * most - m.steer) * Math.min(1, dt * (Math.abs(turn) < 0.05 ? HANDS.back : HANDS.turn + (HANDS.fast - HANDS.turn) * (sure ? 0 : Math.min(1, fast / 28))));
@@ -39,7 +39,7 @@ export function drive(m: Motion, spec: CarSpec, wheelBase: number, gas: number, 
   else v = toZero(v, COAST * Math.min(1, fast / 4 + 0.25) * dt);
   // Braking ends at a stand. A car that stands still is never quite still, and must be free to go either way.
   const before = v; v += pull * dt; if (Math.abs(before) > 0.02 && v * before < 0) v = 0;
-  v = toZero(v, (ROLL + (spec.air * fast * fast) / spec.mass) * dt);
+  v = toZero(v, (ROLL + drag + (spec.air * fast * fast) / spec.mass) * dt);
   if (hand) v = toZero(v, hold * (driven ? 0.55 : 0.9) * dt);
   // What is left of the grip for going round the bend. Brakes that don't lock leave the front wheels something.
   const spare = hold * Math.max(0.55, Math.sqrt(Math.max(0, 1 - (pull / hold) ** 2))), slide = hand && driven;
