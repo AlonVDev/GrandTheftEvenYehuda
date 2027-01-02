@@ -97,7 +97,8 @@ export class Boarding {
   private place(who: Figure, c: Car, m: Side, S: Move, t: number, over = 0) {
     const x = at(S, 'x', t), side = x <= 1 ? m.seatX + (m.wide - m.seatX) * x : m.wide + x - 1, e = at(S, 'e', t);
     this.out(c, m.side * side + over, 0, m.seatZ + at(S, 'z', t), P);
-    const g = this.ground(c, P.x, P.z);
+    // Over a kerb beside the car the body sinks or rises on its way across, not in one picture: the ground is the mean of a strip.
+    let g = 0; for (let i = -2; i <= 2; i++) { const s = i * 0.1, w = c.heading; g += this.ground(c, P.x + Math.cos(w) * s, P.z - Math.sin(w) * s) / 5; }
     who.still(); who.hold(null);
     who.model.position.set(P.x, lerp(P.y + m.feet, g, e) + at(S, 'u', t), P.z);
     who.model.rotation.set(0, c.heading + m.side * at(S, 'a', t), 0);

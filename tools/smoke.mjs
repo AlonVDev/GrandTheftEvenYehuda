@@ -158,16 +158,21 @@ const fights = async () => {
   const t = window.__test, L = t.life, m = t.me, real = t.renderer.render, out = {}; t.renderer.render = () => {};
   const go = (n, a = {}) => { for (let i = 0; i < n; i++) t.frame(1 / 60, a); };
   L.traffic.most = 0; if (t.ride.driven) t.use(); for (let i = 0; i < 600 && (t.ride.driven || L.boarding.busy); i++) go(1);
+  // The square of the map may have gone while the player was elsewhere: until it is there nobody moves.
+  m.place(815, 60, -281); for (let i = 0; i < 4000 && !(t.tiles.complete && t.tiles.under(815, 281) && i > 10); i++) { go(1); if (i % 3 === 0) await new Promise((r) => setTimeout(r, 4)); }
   m.place(815, t.world.ground(815, 200, -281, 300) + 0.1, -281); go(60);
   const free = () => L.crowd.walkers.find((w) => w.mode === 'walk' && !w.who.acting.now); for (let i = 0; i < 6000 && !free(); i++) { go(1); if (i % 25 === 0) await new Promise((r) => setTimeout(r, 4)); }
   const f = free(); out.someone = !!f;
   if (f) {
     f.mind = { shaken: 0, brave: false, wait: 9, more: 0, falls: 0, seen: null, last: '' }; let blows = 0, hurt = 0, fell = 0, low = 9, up = false;
+    // No lucky blow that knocks somebody down at once: they go down because they are shaken.
+    const dice = Math.random; Math.random = () => 0.95;
     for (let k = 0; k < 24 && !fell; k++) {
       const s = Math.sin(m.heading), c = Math.cos(m.heading); f.x = m.position.x + s * 1.1; f.z = m.position.z + c * 1.1; f.y = m.position.y; f.h = m.heading + Math.PI; f.mode = 'cower'; f.t = -99; f.who.acting.low = false; t.view.yaw = m.heading + Math.PI;
       go(1, k % 3 === 2 ? { kick: true } : { hit: true }); if (m.figure.acting.now?.kind === 'hit') blows++;
       for (let i = 0; i < 55; i++) { f.who.acting.down = 0; go(1); if (f.who.acting.now?.kind === 'react') hurt++; if (f.who.acting.floored) { fell = 1; break; } }
     }
+    Math.random = dice;
     for (let i = 0; i < 500 && f.who.acting.floored; i++) { go(1); low = Math.min(low, f.who.bones[0].position.y); } up = !f.who.acting.floored;
     Object.assign(out, { blows, hurt, fell, low, up });
   }
