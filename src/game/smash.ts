@@ -17,7 +17,7 @@ import { rubble } from './rubble.ts';
 const SMASH = { from: 1.6, more: 0.42, most: 13, small: 2.8, reach: 1.1, wider: 0.05, low: 0.2, air: 0.22 };
 /** Metres per second from which a house loses its plaster, from which windows and doors there break too; half the width and the depth of the crater; `over`: metres a house may reach out of its tile. */
 const HOUSE = { from: 5, frames: 7, r: 0.6, wider: 0.045, widest: 1.5, deep: 0.05, deeper: 0.02, deepest: 0.34, over: 45 };
-const SKIN = new Set(['plaster', 'stone', 'paint', 'brick', 'wood', 'shutter', 'glass', 'metal']), HANGS = { swing_seat: 1, swing_baby: 1 };
+const SKIN = new Set(['plaster', 'stone', 'paint', 'goods', 'brick', 'wood', 'shutter', 'glass', 'metal']), HANGS = { swing_seat: 1, swing_baby: 1 };
 
 type Tile = { key: string; group: THREE.Group; things: Float32Array; x0: number; y0: number };
 /** What is left of a model of which a part broke off. */

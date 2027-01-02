@@ -200,13 +200,17 @@ def spots():
     for place, k in zip(near[::2], RACING):
         place.append(k)
     all_ += one_of_each()
+    # Cars that stood in Amit's video, each in its bay: degrees from east to north, kind, colour.
+    all_ += [[x, y, round(math.atan2(math.cos(math.radians(a)), -math.sin(math.radians(a))), 3), kind, color] for x, y, a, kind, color in json.load(open("data/facts/meyasdim.json"))["cars"]]
     json.dump(all_, open("public/cars/spots.json", "w"), separators=(",", ":"))
     print(f"PASS cars/spots.json {len(all_)} places")
 
 
 def main():
-    """Names after White City's folder: only these cars."""
+    """Names after White City's folder: only these cars. Without a folder: only the places where cars stand."""
     spots()
+    if len(sys.argv) < 2:
+        return
     src, only = sys.argv[1], sys.argv[2:]
     for ours, theirs in CARS.items():
         if only and ours not in only:

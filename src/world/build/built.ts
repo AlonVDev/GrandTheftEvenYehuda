@@ -11,20 +11,25 @@ const THIN = 0.3;
 /** Water is walked through, not on. */
 const WADE = 0.25;
 
-export function boxes(t: Tile, m: Meshes, solid: Solid) {
+/** A painted box no side of which is longer, metres, is a small thing: a handle, a slat, a pack. */
+const LITTLE = 1;
+
+/** `near` takes the small things that are not drawn from far away. */
+export function boxes(t: Tile, m: Meshes, solid: Solid, near: Meshes) {
   for (const [surface, list] of Object.entries(t.boxes)) for (const b of list) {
     const [x, y, z, l, w, h, yaw] = b as number[], ux = Math.cos(yaw), uy = Math.sin(yaw), color = rgb(b[7] as string);
-    m.foot = z;
-    m.box(surface as Surface, x, y, z, z + h, l / 2, w / 2, ux, uy, color, h < THIN, b[8] ? rgb(b[8] as string) : color);
+    const to = surface === 'paint' && Math.max(l, w, h) < LITTLE ? near : m;
+    to.foot = z;
+    to.box(surface as Surface, x, y, z, z + h, l / 2, w / 2, ux, uy, color, h < THIN, b[8] ? rgb(b[8] as string) : color);
     solid.wall(x - (ux * l) / 2, y - (uy * l) / 2, x + (ux * l) / 2, y + (uy * l) / 2, w / 2, z, z + h, z + h);
   }
 }
 
-export function shells(t: Tile, m: Meshes, solid: Solid) {
+export function shells(t: Tile, m: Meshes, solid: Solid, near: Meshes) {
   for (const [name, s] of Object.entries(t.shells)) {
     const p = new Int16Array(bytes(s.pos).buffer), n = new Int8Array(bytes(s.nrm).buffer), c = bytes(s.col ?? ''), raw = bytes(s.idx).buffer, idx = s.wide ? new Uint32Array(raw) : new Uint16Array(raw);
     const [base, style] = name.split(':'), paved = base === 'paving' ? (PAVING_STYLES.indexOf(style) + 0.5) / PAVING_STYLES.length : -1;
-    const cloth = name === 'cloth', twice = cloth || name.endsWith('2'), part = m.part(cloth ? 'paint' : name === 'heap' ? 'mark' : name === 'water' ? 'glass' : (base.replace('2', '') as Surface));
+    const goods = name === 'goods', cloth = name === 'cloth' || goods, twice = cloth || name.endsWith('2'), part = (goods ? near : m).part(cloth ? 'paint' : name === 'heap' ? 'mark' : name === 'water' ? 'glass' : (base.replace('2', '') as Surface));
     for (const side of twice ? [1, -1] : [1]) {
       const first = part.pos.length / 3;
       for (let i = 0; i < s.count; i++) {

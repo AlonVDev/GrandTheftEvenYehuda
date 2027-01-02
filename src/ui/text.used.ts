@@ -67,6 +67,7 @@ const he = {
   hadassim: 'בית הספר הדסים, לפי סרטוני ההליכה של עמית',
   addresses: 'מספרי בתים ושמות רחובות של המועצה, מ-GovMap',
   mall: 'הכניסה לקניון, לפי הסרטון של עמית',
+  meyasdim: 'רחוב המייסדים ליד הספרייה, לפי הסרטון של עמית',
   karaso: 'מידות מרכז קרסו',
   plants: 'סוגי צמחים וגדלים',
 };
@@ -137,6 +138,7 @@ const en: Record<keyof typeof he, string> = {
   hadassim: 'Hadassim school, from Amit\'s walk videos',
   addresses: 'The council\'s house numbers and street names, from GovMap',
   mall: 'The entrance of the mall, from Amit\'s video',
+  meyasdim: 'HaMeyasdim Street beside the library, from Amit\'s video',
   karaso: 'Karaso centre measurements',
   plants: 'Plant kinds and sizes',
 };

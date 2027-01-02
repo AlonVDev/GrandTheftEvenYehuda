@@ -10,7 +10,9 @@ const BULBS: Record<string, readonly (readonly [number, number, number])[]> = { 
 /** Metres to which a street lamp and a headlamp shine; the headlamps stand this much too high in the sums, or the road would only be grazed. */
 const REACH = 24, BEAM = 34, LIFT = 1.9;
 /** Metres the player walks before the lamps are looked for again. */
-const STEP = 10, MOST = 260, DOTS = 900;
+/** Boards of one shop front shine together, when they are this close. */
+const FRONT = 7;
+const STEP = 10, MOST = 300, DOTS = 900, BOARDS = 40;
 const COLOR = { lamp: new THREE.Color('#ffc277'), head: new THREE.Color('#fff0d0'), tail: new THREE.Color('#ff2410') };
 
 /** A car; its headlamps are on while somebody drives it. */
@@ -29,12 +31,14 @@ export class Lamps {
   private readonly tone: THREE.BufferAttribute;
   /** Street lamps near the player: x, y, z of each bulb. */
   readonly bulbs: number[] = [];
+  /** Lit boards of shops near the player: x, y, z and the share of a street lamp each one shines with. */
+  private readonly shops: number[] = [];
   private near = 0;
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
   private wait = 0;
   private readonly size = new THREE.Vector2();
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, private readonly q: Quality, private readonly field: PropField) {
+  constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, private readonly q: Quality, private readonly field: PropField, private readonly boards: () => Iterable<readonly number[]> = () => []) {
     this.wide = q.night.wide;
     this.target = new THREE.WebGLRenderTarget(q.night.points, q.night.points, { type: THREE.HalfFloatType, depthBuffer: false });
     const g = (this.pools = new THREE.InstancedBufferGeometry()), one = (n: number) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
@@ -73,14 +77,23 @@ export class Lamps {
 
   /** The nearest bulbs come first, because only so many fit. */
   private look(at: THREE.Vector3) {
-    const found: [number, number, number, number][] = [];
+    const found: [number, number, number, number][] = [], fronts: THREE.Vector4[] = [];
+    this.shops.length = 0;
+    for (const l of this.boards()) for (let i = 0; i < l.length && this.shops.length < BOARDS * 4; i += 5) if (Math.hypot(l[i] - at.x, l[i + 2] - at.z) < this.wide * 0.72 + REACH) {
+      this.shops.push(l[i], l[i + 1], l[i + 2], l[i + 3]); if (!l[i + 4]) continue;
+      const f = fronts.find((q) => Math.hypot(q.x / q.z - l[i], q.y / q.z - l[i + 2]) < FRONT) ?? fronts[fronts.push(new THREE.Vector4(0, 0, 0, REACH * REACH)) - 1];
+      f.x += l[i] * l[i + 3]; f.y += l[i + 2] * l[i + 3]; f.z += l[i + 3];
+    }
+    for (const f of fronts) { f.x /= f.z; f.y /= f.z; }
+    fronts.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.z) - Math.hypot(b.x - at.x, b.y - at.z));
+    LIT.uShopAt.value.forEach((v, i) => { if (fronts[i]) v.copy(fronts[i]); else v.z = 0; });
     this.field.near(BULBS, at.x, at.z, this.q.night.seen, (name, l, i) => {
       if (l[i + 1] < -1000) return; // knocked over
       const c = Math.cos(l[i + 3]), s = Math.sin(l[i + 3]);
       for (const [x, y, z] of BULBS[name]) { const px = l[i] + c * x * l[i + 4] + s * z * l[i + 6], pz = l[i + 2] - s * x * l[i + 4] + c * z * l[i + 6]; found.push([px, l[i + 1] + y * l[i + 5], pz, Math.hypot(px - at.x, pz - at.z)]); }
     });
     found.sort((a, b) => a[3] - b[3]); this.bulbs.length = 0; this.near = 0;
-    for (const [x, y, z, d] of found) { if (this.bulbs.length / 3 >= DOTS - 200) break; this.bulbs.push(x, y, z); if (d < this.wide * 0.72 + REACH && this.near < MOST - 40) this.near++; }
+    for (const [x, y, z, d] of found) { if (this.bulbs.length / 3 >= DOTS - 200) break; this.bulbs.push(x, y, z); if (d < this.wide * 0.72 + REACH && this.near < MOST - 40 - BOARDS) this.near++; }
   }
 
   /** `cars`: the cars round the player. */
@@ -97,6 +110,7 @@ export class Lamps {
       if (i >= this.near) continue;
       L[n * 4] = x; L[n * 4 + 1] = y; L[n * 4 + 2] = z; L[n * 4 + 3] = REACH; C[n * 4] = C[n * 4 + 1] = 0; C[n * 4 + 2] = 1; C[n * 4 + 3] = 5.8; n++;
     }
+    for (let i = 0; i < this.shops.length; i += 4) { L.set([this.shops[i], this.shops[i + 1], this.shops[i + 2], REACH], n * 4); C.set([0, 0, this.shops[i + 3], 5.8], n * 4); n++; }
     for (const c of cars) {
       if (n >= MOST) break;
       if (!c.driven && !c.pilot) continue;

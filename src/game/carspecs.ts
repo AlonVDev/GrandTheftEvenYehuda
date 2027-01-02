@@ -72,8 +72,8 @@ const OFTEN: Record<OldKind, number> = {
 };
 const ALL: [CarKind, number][] = [...(Object.entries(OFTEN) as [CarKind, number][]), ...[...BOOK].map(([k, b]): [CarKind, number] => [k, b.often])];
 /** The same place always has the same car. a and b are 0..1. */
-export function pickCar(a: number, b: number, always?: CarKind): { kind: CarKind; color: number } {
-  if (always) return { kind: always, color: paintOf(always, b) };
+export function pickCar(a: number, b: number, always?: CarKind, paint?: string): { kind: CarKind; color: number } {
+  if (always) return { kind: always, color: paint ? Number(paint) : paintOf(always, b) };
   const all = ALL;
   let left = a * all.reduce((n, [, w]) => n + w, 0), kind = all[0][0];
   for (const [k, w] of all) { if (w) kind = k; if ((left -= w) < 0) break; }
@@ -82,8 +82,8 @@ export function pickCar(a: number, b: number, always?: CarKind): { kind: CarKind
 /** The same place always gives the same number, 0..1. */
 export const noise = (x: number, y: number, k: number) => { const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
 /** Who stands where: a few places stay empty, every car of the book has one of its own somewhere in town, and the rest get what is common. */
-export function deal(spots: readonly [number, number, number, CarKind?][], full: number): [number, number, number, CarKind?][] {
+export function deal(spots: readonly [number, number, number, CarKind?, string?][], full: number): [number, number, number, CarKind?, string?][] {
   const taken = spots.filter(([x, y, , kind]) => kind || noise(x, y, 1) <= full), free = taken.map((s, i) => [s, i] as const).filter(([s]) => !s[3]).sort(([a], [b]) => noise(a[0], a[1], 4) - noise(b[0], b[1], 4)), own = new Map([...BOOK.keys()].map((k, n) => [free[n]?.[1], k]));
-  return taken.map((s, i) => [s[0], s[1], s[2], s[3] ?? own.get(i)]);
+  return taken.map((s, i) => [s[0], s[1], s[2], s[3] ?? own.get(i), s[4]]);
 }
 function paintOf(kind: CarKind, b: number): number { const c = OWN[kind] ?? STREET; return c[Math.min(c.length - 1, Math.floor(b * c.length))]; }

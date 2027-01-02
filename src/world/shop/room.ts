@@ -28,3 +28,15 @@ export function shopReal(s: ShopRoom): Real {
   const l = layout(s);
   return { door: [0, 0], along: 1, inward: 1, turn: [-s.ny, s.nx], style: { walls: [l.walls, l.walls], accent: l.accent, wood: rgb('#8a6848'), floor: l.floor }, rooms: [[0, 'living', 'shop', s.from, 0, s.to, s.deep]], doors: [], gaps: [], walls: [], low: [], flights: [], rises: 1, things: l.things.map(([u, v, turn, p, up]) => (up === undefined ? [0, u, v, turn, p] : [0, u, v, turn, p, up])), curtains: [] };
 }
+
+/** Steps before a door that stands higher than the pavement: metres to each side, one tread, the highest riser. */
+export const STOOP = { half: 0.8, tread: 0.3, riser: 0.17, least: 0.06, most: 1.3 };
+/** How many steps a door needs that lies `rise` metres over the ground before it. */
+export const stoopSteps = (rise: number) => (rise > STOOP.least && rise < STOOP.most ? Math.ceil(rise / STOOP.riser) : 0);
+
+/** What one walks on over those steps: a slope from the floor of the shop to the ground, in the Three.js frame. */
+export function stoop(s: ShopRoom, rise: number): { pos: Float32Array; idx: Uint32Array } | null {
+  const n = stoopSteps(rise); if (!n) return null;
+  const pos = ([[-1, 0.12, 0], [1, 0.12, 0], [1, 0, 0], [-1, 0, 0], [1, -n * STOOP.tread - 0.1, rise + 0.03], [-1, -n * STOOP.tread - 0.1, rise + 0.03]] as const).flatMap(([side, v, down]) => { const [x, y] = placed(s, side * STOOP.half, v); return [x, s.base + LIFT - down, -y]; });
+  return { pos: new Float32Array(pos), idx: new Uint32Array([0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5]) };
+}

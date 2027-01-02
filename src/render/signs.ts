@@ -2,11 +2,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Plate, Shop, StreetName } from '../world/schema.gen.ts';
+import { shopLight } from './surfaces.ts';
 
-const PX = 88, HEIGHT = 0.82, DEPTH = 0.12, SHEET = 1024;
+const PX = 88, HEIGHT = 0.82, DEPTH = 0.12, SHEET = 1024, APART = 6;
 
-/** One mesh for all signs of a tile: every board has its own strip of one picture. */
-export function signs(shops: Shop[], phone: boolean): THREE.Mesh | null {
+/** How bright boards are beside the rooms of shops: one that is only painted, and one that is a lamp. */
+const GLOW = { plain: 0.09, lamp: 0.85 };
+
+/** One mesh for all signs of a tile of one sort, painted or lit: every board has its own strip of one picture. */
+export function signs(all: Shop[], phone: boolean, lamp = false): THREE.Mesh | null {
+  const shops = all.filter((s) => (s.lit !== undefined) === lamp);
   if (!shops.length) return null;
   const px = phone ? PX / 2 : PX, sheet = phone ? SHEET / 2 : SHEET, rows: { shop: Shop; x: number; y: number; w: number; h: number }[] = [];
   let x = 0, y = 0, rowH = 0;
@@ -14,7 +19,8 @@ export function signs(shops: Shop[], phone: boolean): THREE.Mesh | null {
     const h = Math.ceil((shop.h ?? HEIGHT) * px);
     const w = Math.min(sheet, Math.ceil(shop.w * px));
     if (x + w > sheet) { x = 0; y += rowH; rowH = 0; }
-    rows.push({ shop, x, y, w, h }); x += w; rowH = Math.max(rowH, h);
+    // Room between the boards, or the smaller copies of the picture mix one with the next.
+    rows.push({ shop, x, y, w, h }); x += w + APART; rowH = Math.max(rowH, h + APART);
   }
   const canvas = document.createElement('canvas');
   canvas.width = sheet; canvas.height = y + rowH;
@@ -22,13 +28,14 @@ export function signs(shops: Shop[], phone: boolean): THREE.Mesh | null {
   const parts = rows.map((r) => { paint(c, r.shop, r.x, r.y, r.w, r.h); return board(r.shop, r.x / sheet, 1 - (r.y + r.h) / canvas.height, r.w / sheet, r.h / canvas.height); });
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = phone ? 2 : 8;
-  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.5, alphaTest: 0.5 }));
-  mesh.castShadow = !phone; mesh.receiveShadow = true;
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: lamp ? GLOW.lamp : GLOW.plain, roughness: 0.5, alphaTest: 0.5 }));
+  shopLight(mesh.material as THREE.MeshStandardMaterial); mesh.castShadow = !phone && !lamp; mesh.receiveShadow = true;
   return mesh;
 }
 
 function paint(c: CanvasRenderingContext2D, s: Shop, x: number, y: number, w: number, h: number) {
   if (s.bg) { c.fillStyle = s.bg; c.fillRect(x, y, w, h); }
+  if (s.category === 'flame') return flame(c, s.fg, x, y, w, h);
   c.fillStyle = s.fg; c.textAlign = 'center'; c.textBaseline = 'middle';
   const fit = (text: string, size: number, weight: number, cy: number) => {
     c.direction = /[\u0590-\u05ff]/.test(text) ? 'rtl' : 'ltr';
@@ -37,24 +44,34 @@ function paint(c: CanvasRenderingContext2D, s: Shop, x: number, y: number, w: nu
     if (!s.bg && s.name.length < 2) c.strokeText(text, x + w / 2, cy, w * 0.9);
     c.fillText(text, x + w / 2, cy, w * 0.9);
   };
-  if (!s.bg) { c.strokeStyle = '#0c3a78'; c.lineWidth = h * 0.05; c.lineJoin = 'round'; }
+  if (!s.bg) { c.strokeStyle = new THREE.Color(s.fg).multiplyScalar(0.1).getStyle(); c.lineWidth = h * 0.05; c.lineJoin = 'round'; }
   fit(s.name, h * (!s.bg ? 0.76 : s.sub ? 0.5 : 0.62), 800, y + h * (s.sub ? 0.38 : 0.52));
   if (s.sub) fit(s.sub, h * 0.24, 500, y + h * 0.8);
+}
+
+/** A fire cut out of metal, with a paler one inside it. */
+function flame(c: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number) {
+  for (const [k, shade] of [[1, '#1b1210'], [0.92, color], [0.55, '#ffc23a']] as const) {
+    const at = (u: number, v: number): [number, number] => [x + w * (0.5 + (u - 0.5) * k), y + h * (1 - v * k)];
+    c.fillStyle = shade; c.beginPath(); c.moveTo(...at(0.25, 0));
+    for (const [a, b, u, v] of [[-0.05, 0.3, 0.06, 0.66], [0.2, 0.55, 0.26, 0.4], [0.3, 0.8, 0.52, 1], [0.5, 0.75, 0.66, 0.55], [0.8, 0.65, 0.84, 0.82], [1.1, 0.35, 0.75, 0]]) c.quadraticCurveTo(...at(a, b), ...at(u, v));
+    c.fill();
+  }
 }
 
 function board(s: Shop, u: number, v: number, du: number, dv: number): THREE.BufferGeometry {
   // A letter without a board is its own picture cut out, a few times behind each other so that it has a thickness.
   if (!s.bg) {
-    const layers = [0, 1, 2, 3].map((k) => new THREE.BoxGeometry(s.w, s.h ?? HEIGHT, 0.001).translate(0, 0, -k * 0.035));
-    return place(mergeGeometries(layers), s, u, v, du, dv);
+    const layers = [0, 1, 2, 3].map((k) => new THREE.PlaneGeometry(s.w, s.h ?? HEIGHT).translate(0, 0, -k * 0.035));
+    return place(mergeGeometries(layers), s, u, v, du, dv, true);
   }
   return place(new THREE.BoxGeometry(s.w, s.h ?? HEIGHT, DEPTH), s, u, v, du, dv);
 }
 
-function place(g: THREE.BufferGeometry, s: Shop, u: number, v: number, du: number, dv: number): THREE.BufferGeometry {
+function place(g: THREE.BufferGeometry, s: Shop, u: number, v: number, du: number, dv: number, flat = false): THREE.BufferGeometry {
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;
   // Only the front (face 4 of the box) shows the picture; the edges take the board's colour from its corner.
-  for (let i = 0; i < uv.count; i++) { const front = i % 24 >= 16 && i % 24 < 20; uv.setXY(i, u + (front ? uv.getX(i) : 0.004) * du, v + (front ? uv.getY(i) : 0.03) * dv); }
+  for (let i = 0; i < uv.count; i++) { const front = flat || i % 24 >= 16 && i % 24 < 20; uv.setXY(i, u + (front ? uv.getX(i) : 0.004) * du, v + (front ? uv.getY(i) : 0.03) * dv); }
   g.rotateY(Math.atan2(s.nx, -s.ny));
   g.translate(s.x + s.nx * DEPTH * 0.6, s.z, -(s.y + s.ny * DEPTH * 0.6));
   return g;

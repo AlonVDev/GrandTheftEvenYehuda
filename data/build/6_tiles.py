@@ -75,7 +75,7 @@ class Town:
         roads = d["wc"]["roads"]
         self.roads, self.styles = Roads(roads), {r["id"]: r["paving"] or "mixed" for r in roads}
         asphalt, sidewalk, self.pit = union([poly(p) for p in lay["asphalt"]]), union([poly(p) for p in lay["sidewalk"]]), poly([self.karaso["pit"]])
-        self.campus = Campus(self.T, self.buildings)
+        self.campus = Campus(self.T, self.buildings, asphalt)
         self.built = Built(self.T, Cells(union([asphalt, sidewalk])), Cells(asphalt), self.buildings, self.campus)
         sidewalk = union([sidewalk, self.built.apron(sidewalk).difference(asphalt)]).difference(self.campus.floor.shape)
         garden = union([poly(p) for p in st["paths"]] + [poly(p) for p in d["wc"]["paths"]]).difference(union([asphalt, sidewalk, self.built.paved.shape, self.campus.area.shape]))
@@ -98,7 +98,7 @@ class Town:
         self.forecourt = poly([self.karaso["ring"]]).buffer(self.karaso["pavingReach"])
         # the way out of every door, with room to walk
         doorstep = Cells(union([poly(p).buffer(0.55) for p in st["steps"]]))
-        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2]) and not self.campus.area.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs
+        self.places, self.shops = {k: [q for q in v if not doorstep.has(*q[:2]) and not self.campus.area.has(*q[:2])] for k, v in {**lay["places"], **self.built.standing}.items()}, d["shops"] + self.built.signs + self.campus.facts["signs"]
         self.trees = [t for t in lay["trees"] if a["x0"] <= t[0] < a["x1"] and a["y0"] <= t[1] < a["y1"] and not self.asphalt.has(t[0], t[1]) and not self.bodies.has(t[0], t[1]) and not doorstep.has(t[0], t[1])]
         self.trees = [t for t in self.trees if not self.campus.area.has(*t[:2])] + self.campus.trees
         street = [f for f in st["fences"] if not self.built.open.has(*f["pts"][len(f["pts"]) // 2][:2])]
@@ -115,7 +115,7 @@ class Town:
         self.by = {}
         mean = lambda r: (sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r))
         for kind, items, where in (("kerbs", st["kerbs"], lambda k: ((k[0] + k[3]) / 2, (k[1] + k[4]) / 2)), ("buildings", [b for b in self.buildings if b["id"] not in self.built.replaced], lambda b: mean(b["ring"])), ("fences", street, lambda f: f["pts"][len(f["pts"]) // 2]),
-                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags, lambda q: q), ("plates", plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", [w for w in st["wires"] if not self.campus.area.has(*w[:2])] + self.campus.kit.wires, lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
+                                   ("gates", [q for q in st["gates"] if not self.built.open.has(*q["at"][:2])], lambda q: q["at"]), ("trees", self.trees, lambda t: t), ("flags", self.built.flags + self.campus.flags, lambda q: q), ("plates", plates, lambda q: (q["x"], q["y"])), ("shops", self.shops, lambda s: (s["x"], s["y"])), ("wires", [w for w in st["wires"] if not self.campus.area.has(*w[:2])] + self.campus.kit.wires, lambda w: w), ("poles", lay["poles"], lambda p: p), ("bumps", st["bumps"], lambda b: b), ("names", self.names(d["wc"]["items"]["nameSigns"]), lambda q: (q["x"], q["y"])), ("rails", [self.rail(*q) for q in d["wc"]["items"]["rails"]], lambda q: q),
                                    ("rounds", [q for q in d["wc"]["items"]["roundSigns"] if self.sidewalk.has(*q[:2])], lambda q: q), ("plants", [q for q in st["plants"] if not self.campus.area.has(*q[:2]) and not self.built.all.has(*q[:2]) and not self.sidewalk.has(*q[:2]) and not self.built.paved.has(*q[:2]) and not patios.has(*q[:2]) and not self.edging.has(*q[:2])] + self.campus.plants, lambda p: p), ("cracks", st["cracks"], lambda c: c)):
             for q in items:
                 p = where(q)

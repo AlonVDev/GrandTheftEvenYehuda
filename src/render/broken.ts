@@ -8,7 +8,7 @@ import type { Taken } from './propfield.ts';
 export interface Piece { soup: Soup; material: THREE.Material; shadow: boolean }
 interface Lot { group: THREE.Group; pieces: Set<Piece>; meshes: Map<THREE.Material, THREE.Mesh> }
 
-const MASONRY = new Set(['plaster', 'stone', 'paint']);
+const MASONRY = new Set(['plaster', 'stone', 'paint', 'goods']);
 
 export class Broken {
   private readonly lots = new Map<string, Lot>();

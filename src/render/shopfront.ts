@@ -2,17 +2,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ShopRoom } from '../world/shop/layout.ts';
-import { LIFT } from '../world/shop/room.ts';
+import { LIFT, STOOP, stoopSteps } from '../world/shop/room.ts';
 
 const POST = 0.05, DEEP = 0.07, DOOR = { wide: 1.04, high: 2.12, slide: 0.98 };
-let frame: THREE.MeshStandardMaterial | null = null, pane: THREE.MeshStandardMaterial | null = null;
+let frame: THREE.MeshStandardMaterial | null = null, pane: THREE.MeshStandardMaterial | null = null, stone: THREE.MeshStandardMaterial | null = null;
 
 export class ShopFront {
   readonly group = new THREE.Group();
   private readonly door = new THREE.Group();
   private turn = 0;
 
-  constructor(private readonly scene: THREE.Scene, s: ShopRoom, sky: THREE.Texture | null, shadows: boolean) {
+  /** `rise`: how high the door stands over the pavement. */
+  constructor(private readonly scene: THREE.Scene, s: ShopRoom, sky: THREE.Texture | null, shadows: boolean, rise: number) {
     frame ??= new THREE.MeshStandardMaterial({ color: 0x2b2e31, roughness: 0.42, metalness: 0.55 });
     pane ??= new THREE.MeshStandardMaterial({ color: 0x9db0b2, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, envMap: sky, envMapIntensity: 1.1, side: THREE.DoubleSide });
     // x along the front like u, z out into the street.
@@ -24,6 +25,7 @@ export class ShopFront {
     const leaf = [box(-w, -w + 0.06, 0.02, DOOR.high, -0.06, 0.035), box(w - 0.06, w, 0.02, DOOR.high, -0.06, 0.035), box(-w, w, 0.02, 0.1, -0.06, 0.035), box(-w, w, DOOR.high - 0.07, DOOR.high, -0.06, 0.035), box(w - 0.16, w - 0.135, 0.85, 1.25, -0.02, 0.025)];
     const put = (list: THREE.BufferGeometry[], m: THREE.Material, to: THREE.Object3D) => { const mesh = new THREE.Mesh(mergeGeometries(list), m); mesh.castShadow = shadows && m === frame; mesh.receiveShadow = true; to.add(mesh); for (const g of list) g.dispose(); return mesh; };
     put(bars, frame, this.group); put(glass, pane, this.group).renderOrder = 3; put(leaf, frame, this.door); put([box(-w, w, 0.1, DOOR.high, -0.06, 0.008)], pane, this.door).renderOrder = 3; this.group.add(this.door);
+    const n = stoopSteps(rise); if (n) { stone ??= new THREE.MeshStandardMaterial({ color: 0xa39d92, roughness: 0.9 }); put(Array.from({ length: n }, (_, i) => box(-STOOP.half, STOOP.half, -rise - 0.1, (-rise * i) / n - 0.005, 0.05 + (STOOP.tread * (i + 1)) / 2, STOOP.tread * (i + 1))), stone, this.group); }
     this.group.position.set(s.x - s.nx * 0.05, s.base + LIFT, -s.y + s.ny * 0.05); this.group.rotation.y = Math.atan2(s.nx, -s.ny); this.group.name = 'shop front'; scene.add(this.group);
   }
 

@@ -109,6 +109,41 @@
         "data/fixes/shops.json"
       ],
       "copy": null
+    },
+    {
+      "id": "library-walk",
+      "from": "amit",
+      "page": null,
+      "title": "HaMeyasdim Street from the library to Super Yuda, at night, on foot",
+      "author": "Amit",
+      "licence": "own video, kept out of git",
+      "taken": "2026-12",
+      "found": "2027-01-01",
+      "at": [
+        655,
+        184
+      ],
+      "heading": 93,
+      "sure": "near",
+      "how": "The curve of the street, the crossing, both blue disabled bays with their hatched ends, the kiosk, the supermarket's plaza and the long front of Super Yuda are on the GovMap aerial in the same order. The heights are estimates from the video.",
+      "buildings": [
+        1028,
+        1029,
+        1030,
+        1043,
+        1066,
+        1068,
+        211221,
+        211222,
+        211223
+      ],
+      "used": [
+        "data/facts/meyasdim.json",
+        "data/fixes/buildings.json",
+        "data/fixes/shops.json",
+        "data/fixes/streets.json"
+      ],
+      "copy": null
     }
   ]
 }
