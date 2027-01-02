@@ -478,21 +478,43 @@ def report(rows):
     REPORT.write_text("{\n" + body + "\n}\n", encoding="utf-8")
 
 
-def fixed(fixes, found, first, now):
-    """The corrections with a proposal added. first, now: where White City had each house and where the map has it, as x, y of a corner.
+def shifted(points, dx, dy):
+    return [[round(p[0] + dx, 2), round(p[1] + dy, 2), *p[2:]] for p in points]
 
-    The build moves a house from its first place, the proposal counts from where it stands now."""
-    out = {**fixes, "move": dict(fixes["move"]), "outline": dict(fixes.get("outline", {}))}
+
+def fixed(fixes, found, first, now):
+    """The corrections with a proposal added. first, now: the corners White City gave each house, and the ones the map has.
+
+    The build moves a house from its first place, the proposal counts from where it stands now. A house with an
+    outline of its own, or one traced on the photo, has no first place: its corners move. trace: new corners drawn by eye."""
+    out = {**fixes, **{k: dict(fixes.get(k, {})) for k in ("move", "outline", "add", "roof")}}
     for n, (dx, dy) in found["move"].items():
-        if n in out["outline"] or n in out["replace"]:
-            sys.exit(f"FAIL house {n} has its own outline: change that by hand")
-        a, b = first[int(n)], now[int(n)]
-        out["move"][n] = [round(b[0] - a[0] + dx, 2), round(b[1] - a[1] + dy, 2)]
+        if n in out["replace"]:
+            sys.exit(f"FAIL house {n} has a record of its own: change that by hand")
+        if n in out["add"]:
+            a = out["add"][n]
+            out["add"][n] = {**a, **{k: shifted(a[k], dx, dy) for k in ("ring", "wings") if k in a}}
+        elif n in out["outline"]:
+            out["outline"][n] = shifted(now[int(n)], dx, dy)
+        else:
+            a, b = first[int(n)][0], now[int(n)][0]
+            out["move"][n] = [round(b[0] - a[0] + dx, 2), round(b[1] - a[1] + dy, 2)]
+        if len(out["roof"].get(n, [])) > 2:
+            code, colour, wings = out["roof"][n]
+            out["roof"][n] = [code, colour, shifted(wings, dx, dy)]
     for n, g in found["shape"].items():
         if n in out["replace"] or g in {v for k, v in out["outline"].items() if k != n and isinstance(v, str)}:
             sys.exit(f"FAIL house {n}: its record is replaced by hand, or another house has outline {g}")
-        out["outline"][n] = g
-        out["move"].pop(n, None)
+    for n, g in {**found["shape"], **found.get("trace", {})}.items():
+        if n in out["replace"]:
+            sys.exit(f"FAIL house {n} has a record of its own: change that by hand")
+        if n in out["add"]:
+            if isinstance(g, str):
+                sys.exit(f"FAIL house {n} was traced on the photo: give it corners, not the outline {g}")
+            out["add"][n] = {**out["add"][n], "ring": g}
+        else:
+            out["outline"][n] = g
+            out["move"].pop(n, None)
     out["remove"] = sorted({*out["remove"], *found["gone"]})
     for key in ("move", "outline"):
         out[key] = dict(sorted(out[key].items(), key=lambda q: int(q[0])))
@@ -500,22 +522,22 @@ def fixed(fixes, found, first, now):
 
 
 def lines(d):
-    """JSON with one house a line; records made by hand keep their layout."""
-    flat = lambda v: "{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(q)}" for k, q in v.items()) + "\n }"
-    part = {"move": flat, "outline": flat, "replace": lambda v: "{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(q, ensure_ascii=False)}" for k, q in v.items()) + "\n }"}
-    return "{\n" + ",\n".join(f" {json.dumps(k)}: {part.get(k, json.dumps)(v)}" for k, v in d.items()) + "\n}\n"
+    """JSON with one house a line; lists and the short tables stay on one."""
+    each = lambda v: "{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(q, ensure_ascii=False)}" for k, q in v.items()) + "\n }"
+    body = (f" {json.dumps(k)}: {each(v) if k in ('move', 'outline', 'replace', 'add') else json.dumps(v, ensure_ascii=False)}" for k, v in d.items())
+    return "{\n" + ",\n".join(body) + "\n}\n"
 
 
 def apply():
     read = lambda p: json.loads(p.read_text(encoding="utf-8"))
-    found, corner = read(REPORT), lambda f, k: {b["id"]: b["ring"][0] for b in f(read(ROOT / "out" / "map" / k))}
-    first, now = corner(lambda d: d["wc"]["buildings"], "1_import.json"), corner(lambda d: d["buildings"], "2_layout.json")
+    found, corners = read(REPORT), lambda f, k: {b["id"]: b["ring"] for b in f(read(ROOT / "out" / "map" / k))}
+    first, now = corners(lambda d: d["wc"]["buildings"], "1_import.json"), corners(lambda d: d["buildings"], "2_layout.json")
     FIXES.write_text(lines(fixed(read(FIXES), found, first, now)), encoding="utf-8")
     # what is in the map now is no longer a proposal
     eye = read(SEEN)
     eye["houses"] = {k: v for k, v in eye["houses"].items() if k not in ("move", "shape", "gone")}
     SEEN.write_text("{\n" + ",\n".join(f" {json.dumps(k)}: {json.dumps(v)}" for k, v in eye.items()) + "\n}\n", encoding="utf-8")
-    print(f"PASS {len(found['move'])} houses moved, {len(found['shape'])} outlines, {len(found['gone'])} removed: now build the map and run this again")
+    print(f"PASS {len(found['move'])} houses moved, {len(found['shape']) + len(found.get('trace', {}))} outlines, {len(found['gone'])} removed: now build the map and run this again")
 
 
 PARTS = {"houses": houses, "roads": roads, "trees": trees, "pools": pools, "new": new}

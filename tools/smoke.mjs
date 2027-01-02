@@ -248,7 +248,9 @@ const daylight = () => {
   const f = t.town.field, at = t.me.position, kinds = Object.fromEntries([...f.models.keys()].filter((k) => k.startsWith('tree_')).map((k) => [k, 1])); let best = null;
   f.near(kinds, at.x, at.z, 60, (n, l, i) => { const d = Math.hypot(l[i] - at.x, l[i + 2] - at.z); if (!best || d < best[2]) best = [l[i], l[i + 2], d]; });
   if (best) t.me.place(best[0] + 1.5, (t.world.ground(best[0] + 1.5, 200, best[1], 300) ?? at.y) + 0.05, best[1]);
-  go(400); out.leaves = t.scene.getObjectByName('falling leaves').count; out.day = see(); out.off = lamps.visible;
+  go(400); out.leaves = t.scene.getObjectByName('falling leaves').count;
+  // Light is compared on a street in the open (the place "street" of data/config/places.json): in the shade of that tree, with a lit shop behind it, night can be the brighter one.
+  t.me.place(822, (t.world.ground(822, 200, -271.5, 300) ?? at.y) + 0.05, -271.5); go(200); see(); out.day = see(); out.off = lamps.visible;
   t.clock.hour = 20.5; see(); out.night = see(); out.lamps = lamps.visible ? lamps.geometry.drawRange.count : 0;
   go(1, { later: true }); go(400); out.hour = t.clock.hour; t.clock.hour = 9.5; see(); out.again = see();
   return out;
