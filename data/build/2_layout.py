@@ -5,7 +5,7 @@ import details
 import islands
 import outline
 from apart import apart
-from common import DRIVE, NEW_ID, TRACED_ID, Cells, Ground, pieces, poly, read, rings, step_in, step_out, union
+from common import DRIVE, NEW_ID, TRACED_ID, Cells, land, pieces, poly, read, rings, step_in, step_out, union
 from scipy.spatial import cKDTree
 from shapely import affinity
 from shapely.geometry import LineString, Point, box
@@ -59,7 +59,7 @@ def extra(d, wc, asphalt):
     """Houses GEY saw on the 2026 aerial that White City doesn't have, as plain houses with a flat roof."""
     shapes, out = [poly([b["ring"]]) for b in wc], []
     tree = STRtree(shapes)
-    ground = Ground(read("data/in/wc/ground.json"))
+    ground = land()
     for n, b in enumerate(d["gey"]["buildings"]):
         p = poly([b["ring"]])
         if b["heightSource"] not in SEEN or p.area < 30 or p.intersection(asphalt.near(p)).area > 0.3:
@@ -72,9 +72,19 @@ def extra(d, wc, asphalt):
     return out
 
 
+def settle(houses):
+    """Old houses have the height of their floor from the old land: where that is corrected, a house moves with its highest corner."""
+    was, now, main = land(False), land(), {b["id"]: b for b in houses}
+    for b in houses:
+        ring = main.get(b.get("annexOf"), b)["ring"]
+        up = round(max(now.at(*c[:2]) for c in ring) - max(was.at(*c[:2]) for c in ring), 2)
+        if abs(up) > 0.02:
+            b.update(base=round(b["base"] + up, 2), top=round(b["top"] + up, 2))
+
+
 def from_photo(adds, others):
     """Buildings no source has, traced on the aerial. One that lies over another building stops the build."""
-    ground, out = Ground(read("data/in/wc/ground.json")), []
+    ground, out = land(), []
     shapes = [poly([b["ring"]]) for b in others]
     tree = STRtree(shapes)
     for k, a in adds.items():
@@ -230,6 +240,7 @@ def main():
     fixes = read("data/fixes/buildings.json")
     skip = set(fixes["remove"])
     wc = [{**b, **fixes["replace"].get(str(b["id"]), {})} for b in d["wc"]["buildings"] if b["id"] not in skip and str(b.get("annexOf")) not in fixes["replace"]]
+    settle(wc)
     wc = [b for b in wc if not (b.get("custom") and b["top"] - b["base"] < 1)]
     seen = {g["id"]: g["ring"] for g in d["gey"]["buildings"]}
     traced_ring = lambda q: q if isinstance(q, list) else seen[q]

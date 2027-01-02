@@ -142,3 +142,20 @@ class Ground:
         fx, fy = gx - i, gy - j
         c = self.cm
         return ((c[j, i] * (1 - fx) + c[j, i + 1] * fx) * (1 - fy) + (c[j + 1, i] * (1 - fx) + c[j + 1, i + 1] * fx) * fy) / 100
+
+
+def land(corrected=True):
+    """White City's ground, and the spots where GovMap's measured heights show it wrong (data/facts/land.json) put right.
+    Between its points a correction goes over smoothly, and it fades out round each spot. What is off by the same everywhere can't be seen and stays."""
+    g, f = Ground(read("data/in/wc/ground.json")), read("data/facts/land.json")
+    if not corrected:
+        return g
+    X, Y = g.x0 + np.arange(g.nx) * g.step, g.y0 + np.arange(g.ny) * g.step
+    for x, y, rx, ry in f["spots"]:
+        p = np.array([q for q in f["points"] if abs(q[0] - x) <= rx and abs(q[1] - y) <= ry])
+        near = lambda ax, ay, bx, by: np.exp(-((ax[:, None] - bx) ** 2 + (ay[:, None] - by) ** 2) / 2 / f["reach"] ** 2)
+        K = near(p[:, 0], p[:, 1], p[:, 0], p[:, 1]) * f["spread"] ** 2 + np.diag(p[:, 3] ** 2 / 3 + 0.8**2)
+        pull = np.linalg.solve(K, p[:, 2])
+        row = lambda a, b: np.exp(-((a[:, None] - b) ** 2) / 2 / f["reach"] ** 2)
+        g.cm += 100 * f["spread"] ** 2 * (row(Y, p[:, 1]) * pull) @ row(X, p[:, 0]).T
+    return g

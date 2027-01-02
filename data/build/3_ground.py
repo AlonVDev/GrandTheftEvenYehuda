@@ -1,7 +1,7 @@
 """Step 3: ground heights and what covers the ground, one grid for the whole area."""
 import numpy as np
 import hadassim
-from common import BED, Ground, poly, read, step_in, step_out, union
+from common import BED, land, poly, read, step_in, step_out, union
 from shapely import contains_xy, prepare
 from shapely.geometry import Point
 
@@ -55,7 +55,7 @@ def dig(cm, a, ponds):
 
 def main():
     a = read("data/config/area.json")
-    g = Ground(read("data/in/wc/ground.json"))
+    g = land()
     nx, ny = (a["x1"] - a["x0"]) // STEP + 1, (a["y1"] - a["y0"]) // STEP + 1
     east = lambda x: min(x, 2 * LAND_END - x)
     cm = [[round(g.at(east(a["x0"] + i * STEP), a["y0"] + j * STEP) * 100) for i in range(nx)] for j in range(ny)]
