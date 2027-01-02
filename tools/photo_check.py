@@ -31,7 +31,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from shapely import STRtree, box
 from shapely.affinity import translate
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, MultiPoint, Point, Polygon
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -302,18 +302,31 @@ def blobs(mask, least):
     return [(k + 1, s) for k, s in enumerate(size) if s >= least], lab
 
 
+def basin(u, v):
+    """The outline of a pool from its pixels: a right-angled one where it is nearly that, otherwise its rounded shape."""
+    p = np.array([PHOTO.metres(float(a), float(b)) for a, b in zip(u[::3], v[::3], strict=True)])
+    whole = MultiPoint(p).buffer(0.35).buffer(-0.2)
+    box, hull = whole.minimum_rotated_rectangle, whole.convex_hull
+    shape = box if whole.area > 0.8 * box.area else hull if whole.area > 0.85 * hull.area else whole.buffer(0.6).buffer(-0.6)
+    shape = max(shape.geoms, key=lambda q: q.area) if hasattr(shape, "geoms") else shape
+    return [[round(x, 2), round(y, 2)] for x, y in shape.simplify(0.15).exterior.coords[:-1]]
+
+
 def pool_square(at):
-    """Pool water is nearer to green than blue tarpaulins and shade sails are."""
-    rgb, u0, v0, mine = around(*at, 130)
-    a = rgb.astype(np.int16)
+    """Pool water is nearer to green than blue tarpaulins and shade sails are. Round every surely blue patch the whole basin is taken, with its shaded and pale parts."""
+    rgb, u0, v0, mine = around(*at, 260)
+    a = ndi.uniform_filter(rgb.astype(np.float32), (3, 3, 1))
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    blue = ndi.binary_opening((b - r > 45) & (g - r > 1.3 * (b - g)) & (b > 90), iterations=3)
-    out, (found, lab) = [], blobs(blue, 7)
-    for k, s in found:
+    water = (b - r > 24) & (g - r > 16) & (b > 55) & (g - r > 0.8 * (b - g))
+    sure = ndi.binary_opening((b - r > 36) & (g - r > 1.2 * (b - g)) & (g - r > 24) & (b > 75), iterations=3)
+    lab, _ = ndi.label(ndi.binary_opening(water, iterations=3))
+    out = []
+    for k in np.unique(lab[sure]):
         v, u = np.nonzero(lab == k)
-        if mine(u.mean(), v.mean()):
-            c = PHOTO.metres(u0 + u.mean(), v0 + v.mean())
-            out.append({"at": [round(float(q), 1) for q in c], "area": round(float(s)), "colour": [int(q) for q in a[v, u].mean(0)]})
+        if not k or len(u) < 7 * PHOTO.scale**2 or len(u) > 420 * PHOTO.scale**2 or not mine(u.mean(), v.mean()):
+            continue
+        c = PHOTO.metres(u0 + u.mean(), v0 + v.mean())
+        out.append({"at": [round(float(q), 1) for q in c], "area": round(len(u) / PHOTO.scale**2), "colour": [int(q) for q in rgb[v, u].mean(0)], "ring": basin(u0 + u, v0 + v)})
     return out
 
 

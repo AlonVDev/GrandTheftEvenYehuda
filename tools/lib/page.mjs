@@ -47,9 +47,15 @@ export async function open(b, url, size, { query = '', scale } = {}) {
   return { page, errors, bytes: () => start, close: () => ctx.close() };
 }
 
-/** Put the camera at a place of data/config/places.json. */
-export const pose = (page, place) => page.evaluate((p) => {
-  const t = window.__test, h = (a) => (p.onGround ? t.world.ground(a[0], 200, -a[1], 300) ?? 45 : 0);
+/** Put the camera at a place of data/config/places.json. Where the town is not loaded yet, the player goes there first. */
+export const pose = (page, place) => page.evaluate(async (p) => {
+  const t = window.__test, [x, y] = p.to;
+  if (!t.tiles.under(x, y)) {
+    t.me.place(x, 60, -y); t.tiles.around(x, y);
+    for (let i = 0; i < 3000 && !t.tiles.complete; i++) { t.tiles.step(20); await new Promise((r) => setTimeout(r, 10)); }
+    if (!t.tiles.complete) throw new Error(`the town round ${x}, ${y} did not load`);
+  }
+  const h = (a) => (p.onGround ? t.world.ground(a[0], 200, -a[1], 300) ?? 45 : 0);
   t.shot = { from: [p.from[0], h(p.from) + p.from[2], -p.from[1]], to: [p.to[0], h(p.to) + p.to[2], -p.to[1]], fov: p.fov };
   for (let i = 0; i < 3; i++) t.frame(1 / 60);
 }, place);

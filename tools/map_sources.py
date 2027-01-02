@@ -132,6 +132,7 @@ FILES = [
     ("karaso", "fix", "data/facts/karaso.json", "area", lambda d: [[d["ring"], d["pit"]]]),
     ("addresses", "fix", "data/facts/addresses.json", "dot", lambda d: [q[1:] for rows in d["numbers"].values() for q in rows]),
     ("land", "fix", "data/facts/land.json", "dot", lambda d: d["points"]),
+    ("pools", "fix", "data/facts/pools.json", "area", lambda d: [[q["ring"]] for q in d["pools"]]),
     ("plants", "fix", "data/facts/plants.json", None, lambda d: d if isinstance(d, list) else next(v for v in d.values() if isinstance(v, list))),
 ]
 SPOTS = ("kartaview", "amit_walk", "amit_bus")
