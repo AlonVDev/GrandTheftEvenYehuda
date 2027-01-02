@@ -31,7 +31,7 @@ export class LampShades {
   }
 
   /** `bulbs`: x, y, z of the street lamps near `at`; `mine`: the car the player drives. */
-  update(dt: number, dark: number, at: THREE.Vector3, bulbs: readonly number[], cars: readonly Beam[], mine: Beam | null) {
+  update(dt: number, dark: number, at: THREE.Vector3, bulbs: readonly number[], cars: readonly Beam[], mine: Beam | null, shine: (x: number, z: number) => number) {
     const s = this.sun.shadow; this.frame++;
     if (dark <= 0) { s.autoUpdate = true; for (const [i, l] of this.slots.entries()) { l.from = null; l.much = 0; LIT.uCast.value[i].w = 0; } return; }
     s.autoUpdate = false; if (this.frame % (dark < 1 ? DUSK : MOON) === 0) s.needsUpdate = true;
@@ -42,6 +42,8 @@ export class LampShades {
     if (!beam) for (const c of cars) { const d = c.position.distanceTo(at); if ((c.driven || c.pilot) && d < near) { near = d; beam = c; } }
     this.take(0, order.length ? { bulb: order[0], car: null } : null, dt, bulbs, at);
     this.take(1, beam ? { bulb: null, car: beam } : order.length > 1 ? { bulb: order[1], car: null } : null, dt, bulbs, at);
+    // A lamp that flickers loses its shadow with its light.
+    for (const [i, l] of this.slots.entries()) if (l.from && !l.from.car) LIT.uCastWay.value[i].z = shine(l.at.x, l.at.z);
     // One map a frame: at night they take turns, so that a frame costs no more than by day.
     const turn = this.slots[this.frame & 1].much > 0 ? this.frame & 1 : (this.frame + 1) & 1, l = this.slots[turn]; if (l.much > 0) l.light.shadow.needsUpdate = true;
   }

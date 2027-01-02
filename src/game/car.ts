@@ -42,7 +42,7 @@ export class Car {
   pilot: ((dt: number) => Actions) | null = null;
   driver: Figure | null = null;
   /** The brake lamps are on. */
-  braking = false;
+  braking = false; /** Its reversing lamps shine; which indicators do, 1 left, -1 right. */ backing = false; turning = 0;
   /** The driver wants to get out: it brakes until it stands. */
   stopping = false;
   /** Somebody is getting in or out: it stands still. */
@@ -139,7 +139,7 @@ export class Car {
     drive(m, this.spec, this.base, gas, a?.moveX ?? 0, hand, !!a, hits > 0, dt, this.world.road, sure);
     const does = this.does; does.gas = gas; does.hand = !!a && !this.stopping && hand; does.brake = !!a && (this.stopping || gas * was < -0.4 || (hand && Math.abs(was) < 0.3)); does.back = !!a && (was < -0.4 || (gas < 0 && was < 0.4) || (does.back && was < 0.4 && gas <= 0)); does.aside = m.yaw * m.ahead; does.ahead += ((m.ahead - was) / dt - does.ahead) * Math.min(1, dt * 10);
     this.braking = !!a && (hand || gas * was < -0.4);
-    this.look.setLamps(this.braking, !!a && gas < 0 && was < 0.5); this.look.setTurn(this.signal.step(dt, a ? a.moveX : 0, was));
+    this.backing = !!a && gas < 0 && was < 0.5; this.turning = this.signal.step(dt, a ? a.moveX : 0, was); this.look.setLamps(this.braking, this.backing); this.look.setTurn(this.turning);
     for (const w of this.wheels) { this.push.copy(w.normal).multiplyScalar(w.load * dt); if (w.hit) this.body.applyImpulseAtPoint(this.push, w.ground, true); if (!(hand && a)) w.roll = (w.roll + (m.ahead / this.tyreR) * dt) % (2 * Math.PI); }
     if (hits) {
       // The tyres answer to nothing but the rules above: a slope does not pull the car along.
