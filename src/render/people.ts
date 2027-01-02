@@ -27,7 +27,7 @@ export function dress(model: THREE.Object3D, facts: FaceFacts, who: number, copy
   const v = (x: number[]) => ({ value: new THREE.Vector3(...(x as [number, number, number])) }), dye = (k: number) => new THREE.Vector3(...DYES[copy ? (who * 5 + copy * 3 + k * 2) % DYES.length : 0]);
   const mine: Record<string, THREE.IUniform> = {
     uFace: { value: live.face }, uBody: { value: live.body }, uSwing: { value: live.swing }, uEye: v(facts.eye), uMouth: v([facts.mouth.y, facts.mouth.z, facts.mouth.wide]), uIris: v(facts.iris), uDye: { value: [dye(0), dye(1)] },
-    uLook: { value: new THREE.Vector4(facts.freckles, 7 + who * 1.7, 0.35 + ((who * 29) % 40) / 100, rich ? 0.55 : 0) }, tFine: { value: detail() }, ...jacket(outfit),
+    uLook: { value: new THREE.Vector4(facts.freckles, 7 + who * 1.7, 0.35 + ((who * 29) % 40) / 100, rich ? 0.55 : 0) }, tFine: { value: detail() }, ...jacket(outfit, !!facts.woman),
   };
   const done = new Map<THREE.Material, THREE.Material>();
   model.traverse((o) => {

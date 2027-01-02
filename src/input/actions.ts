@@ -4,6 +4,7 @@ export interface Actions {
   moveX: number; moveY: number;
   /** Radians this frame. */
   lookX: number; lookY: number;
+  /** A blow, a kick, and down or up again. */ hit: boolean; kick: boolean; duck: boolean;
   zoom: number; run: boolean; jump: boolean; jumpHeld: boolean;
   /** Get in or out of a car. */
   use: boolean;
@@ -19,4 +20,4 @@ export interface Actions {
   later: boolean;
 }
 
-export const NO_ACTIONS: Actions = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, zoom: 0, run: false, jump: false, jumpHeld: false, use: false, fly: false, sink: false, view: false, map: false, open: false, later: false };
+export const NO_ACTIONS: Actions = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, hit: false, kick: false, duck: false, zoom: 0, run: false, jump: false, jumpHeld: false, use: false, fly: false, sink: false, view: false, map: false, open: false, later: false };

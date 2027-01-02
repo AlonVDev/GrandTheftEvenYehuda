@@ -46,7 +46,7 @@ export class Assets {
 
   model(path: string): Promise<GLTF> { return this.track(this.late(path)); }
   /** Files that may arrive while the game runs already; they don't count for the start screen. */
-  async late(path: string): Promise<GLTF> { return this.gltf.parseAsync(await this.file(path), ''); }
+  async late(path: string): Promise<GLTF> { const g = await this.gltf.parseAsync(await this.file(path), ''), name = /(?:walk_)([FM]\d+)/.exec(path)?.[1]; if (name) g.userData.name = name; return g; }
   file(path: string): Promise<ArrayBuffer> { return fetchPacked(this.base + path, import.meta.env.PROD); }
   async latePicture(name: string) {
     const t = await new THREE.TextureLoader().loadAsync(`${this.base}tex/${name}${this.q.suffix}.webp`);

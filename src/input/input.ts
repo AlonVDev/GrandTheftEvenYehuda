@@ -24,6 +24,9 @@ export class Input {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { this.mouse[0] += e.movementX; this.mouse[1] += e.movementY; } });
+    // The first click only catches the mouse; after that the buttons are fists and feet.
+    addEventListener('mousedown', (e) => { if (document.pointerLockElement === canvas) this.pressed.add(`Mouse${e.button}`); });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { this.mouse[2] += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   }
 
@@ -44,12 +47,13 @@ export class Input {
     a.lookY = this.mouse[1] * MOUSE + t.lookY * FINGER;
     a.zoom = this.mouse[2];
     a.run = k.has('ShiftLeft') || k.has('ShiftRight') || t.run;
+    const key = (...l: string[]) => l.some((c) => this.pressed.has(c)); a.hit = key('Mouse0', 'KeyJ') || t.hit; a.kick = key('Mouse2', 'KeyK'); a.duck = key('KeyC') || t.duck;
     a.jump = this.pressed.has('Space') || t.jump;
     a.jumpHeld = k.has('Space') || t.held;
     a.use = this.pressed.has('KeyF') || this.pressed.has('Enter') || t.use;
     a.map = this.pressed.has('KeyM'); a.later = this.pressed.has('KeyT');
     a.fly = this.pressed.has('KeyV') || t.fly;
-    a.sink = k.has('KeyC') || t.sink; a.view = this.pressed.has('KeyN') || this.pressed.has('KeyC') || t.view; a.open = this.pressed.has('KeyE') || t.open;
+    a.sink = k.has('KeyC') || t.sink; a.view = this.pressed.has('KeyN') || t.view; a.open = this.pressed.has('KeyE') || t.open;
     this.mouse.fill(0); this.pressed.clear();
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad || pad.mapping !== 'standard') continue;
@@ -57,7 +61,7 @@ export class Input {
       if (g.moveX || g.moveY || g.lookX || g.lookY || pad.buttons.some((b) => b.pressed)) this.from('gamepad');
       a.moveX += g.moveX; a.moveY += driving && g.gas ? g.gas : g.moveY;
       a.lookX += g.lookX; a.lookY += g.lookY;
-      a.run ||= g.run; a.jump ||= g.jump; a.jumpHeld ||= g.jumpHeld; a.use ||= g.use; a.map ||= g.map; a.fly ||= g.fly; a.sink ||= g.sink; a.view ||= g.view; a.open ||= g.open; a.later ||= g.later;
+      a.run ||= g.run; a.hit ||= g.hit; a.kick ||= g.kick; a.duck ||= g.duck; a.jump ||= g.jump; a.jumpHeld ||= g.jumpHeld; a.use ||= g.use; a.map ||= g.map; a.fly ||= g.fly; a.sink ||= g.sink; a.view ||= g.view; a.open ||= g.open; a.later ||= g.later;
       break;
     }
     const l = driving ? 1 : Math.max(1, Math.hypot(a.moveX, a.moveY));
