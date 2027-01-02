@@ -109,10 +109,10 @@ export class Life {
   private struck(at: THREE.Vector3, dx: number, dz: number, much: number, foot: boolean) {
     const P = this.puffs, low = this.p.me.position.y, tell = (c: number) => P.chips(at, dx, dz, c, much);
     for (const c of this.p.garage.live) if (dented(c, at, dx, dz, much)) return;
-    if (this.smash.bump({ mass: 1200, foot: low }, at, dx, dz, (foot ? 2.4 : 1.6) + much * 2.4) !== null) return;
+    if (this.smash.bump({ mass: 1200, foot: low }, at, dx, dz, (foot ? 2.4 : 1.6) + much * 2.4, BY_HAND) !== null) return;
     const fence = this.walls.punch(at, dx, dz, much, () => this.smash.dint(at, dx, dz, much));
     if (fence === 'hedge') P.leaves(at.x, at.y, at.z, 0.4); else if (fence) tell(fence === 'wall' ? 0xd6cdbb : 0x8a8a86);
-    else if (this.street.bump(at, dx, dz, 0.4 + much, 0.35)) tell(0x8a8a86); else if (this.felling.shake(at)) tell(0x6b5238);
+    else if (this.street.bump(at, dx, dz, 0.4 + much, 0.35, BY_HAND)) tell(0x8a8a86); else if (this.felling.shake(at)) tell(0x6b5238);
     else if (this.smash.fist(at, dx, dz, much, low)) tell(0xd6cdbb);
   }
 
@@ -141,9 +141,11 @@ export class Life {
   }
 }
 
-/** A fist or a foot at a place in the world against a car: a small dent. Says whether the car stands there. */
+/** Kilograms of the heaviest thing a fist or a foot breaks or knocks over: pots, chairs, bins. */
+const BY_HAND = 25;
+/** A fist or a foot at a place in the world against a car: a faint dent, three at most in one spot. Says whether the car stands there. */
 function dented(c: Car, at: THREE.Vector3, dx: number, dz: number, much: number): boolean {
   const inv = c.turn.clone().invert(), p = at.clone().sub(c.position).applyQuaternion(inv), b = c.shape.bb, air = 0.2;
   if (p.x < b[0] - air || p.x > b[3] + air || p.z < b[2] - air || p.z > b[5] + air || p.y < b[1] - air || p.y > b[4] + air) return false;
-  c.hurt(p, new THREE.Vector3(dx, 0, dz).applyQuaternion(inv), 2.5 + much * 1.6, 0.3, null, true, true); return true;
+  if (c.hits.filter((h) => h.at.distanceTo(p) < 0.25).length < 3) c.hurt(p, new THREE.Vector3(dx, 0, dz).applyQuaternion(inv), 0.2 + much * 0.6, 0.3, null, true, true); return true;
 }

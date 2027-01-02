@@ -35,7 +35,7 @@ export function copy(s: Soup, t: number, o: Soup) {
 
 /** A blow against a house: where, which way, how wide and how deep in metres. */
 export interface Blast { x: number; y: number; z: number; dx: number; dz: number; r: number; deep: number; seed: number;
-  /** A fist or a foot: how far the cracks run, metres, and how much of the plaster is off already, 0 to 1. Small bits instead of large ones. */ cracks?: number; off?: number }
+  /** A fist or a foot: how far the cracks run, metres, and how much of the plaster is off, 0 to 1. Small bits instead of large ones. */ cracks?: number; off?: number }
 const noise = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const BRICK = [0.3, 0.125, 0.07], MORTAR = [0.36, 0.33, 0.29], DARK = [0.012, 0.012, 0.014];
 /** Metres: the size of the bits plaster breaks in, a course of bricks and a brick's length. */
@@ -75,7 +75,7 @@ export function crater(s: Soup, b: Blast, pane: boolean): Soup {
     const joint = noise(bit, row) < 0.16, tone = pane ? DARK : joint ? MORTAR : BRICK, light = 0.75 + 0.5 * noise(bit + 5, row);
     for (let i = 0; i < 3; i++) {
       out.nrm.push(nx, ny, nz);
-      for (let c = 0; c < from.tones; c++) { const v = from.col[(t / 3 + i) * from.tones + c]; out.col.push(c > 2 ? v : pane && k > 0.05 ? tone[c] : bare ? tone[c] * light : line ? v * 0.42 : v * (1 - 0.35 * k * rough)); }
+      for (let c = 0; c < from.tones; c++) { const v = from.col[(t / 3 + i) * from.tones + c]; out.col.push(c > 2 ? v : pane && k > 0.05 ? tone[c] : bare ? tone[c] * light : line ? v * 0.76 : v * (1 - 0.35 * k * rough)); }
       if (from.uv.length) out.uv.push(from.uv[((t / 3) + i) * 2], from.uv[((t / 3) + i) * 2 + 1]);
     }
   }

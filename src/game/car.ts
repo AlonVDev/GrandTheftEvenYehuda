@@ -52,7 +52,7 @@ export class Car {
   onCrash: ((c: Crash<Car>) => void) | null = null;
   /** A part flew off. */
   onLoose: ((part: THREE.Object3D, car: Car) => void) | null = null;
-  private readonly hits: Hit[] = [];
+  readonly hits: Hit[] = [];
   private readonly swings = new Map<CarPart, Swing>();
   private readonly gone = new Set<CarPart>();
   /** Everything small that is broken: mirrors, panes, lamps, bumpers, tyres; and fire. */
@@ -264,7 +264,7 @@ export class Car {
 
   /** `also`: one more place of the same crash, which costs no health of its own. */
   hurt(at: THREE.Vector3, dir: THREE.Vector3, lost: number, width: number, other: Rapier.RigidBody | null, also = false, gave = false) {
-    const heavy = (1200 / Math.max(800, this.spec.mass)) ** 0.35, depth = Math.min(0.4, Math.max(0.018, (lost - 2.4) * 0.024) * THREE.MathUtils.clamp(1.7 / width, 1, 6) ** 0.28 * heavy);
+    const heavy = (1200 / Math.max(800, this.spec.mass)) ** 0.35, depth = Math.min(0.4, Math.max(lost < 1 ? 0.005 : 0.018, (lost - 2.4) * 0.024) * THREE.MathUtils.clamp(1.7 / width, 1, 6) ** 0.28 * heavy);
     if (!also) this.health = Math.max(0, this.health - Math.max(0, lost - 5) ** 2 * 0.0032 * heavy);
     // Leaning on a wall is one blow, not sixty a second.
     if (also || this.sore <= 0 || lost > 4) { const h = { at: at.clone(), dir: dir.clone(), depth, width, seed: Math.random() * 100 }; this.hits.push(h); if (this.hits.length > 24) this.hits.shift(); this.look.full?.dent(h); }
