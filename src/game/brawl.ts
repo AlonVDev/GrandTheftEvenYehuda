@@ -76,6 +76,9 @@ export class Brawl {
     this.me = { who: person.figure, get x() { return person.position.x; }, get y() { return person.position.y; }, get z() { return person.position.z; }, get h() { return person.heading; }, set h(a) { person.heading = a; }, mind: { shaken: 0, brave: true, wait: 0, more: 0, falls: 0, seen: null, last: '' } };
   }
 
+  /** Whom the player hit at last. */
+  private front: Fighter | null = null;
+
   /** The player wants to hit or kick; it is remembered for a moment if a blow is still under way. */
   press(kick: boolean) { this.asked = { kick, t: 0.4 }; }
 
@@ -87,6 +90,8 @@ export class Brawl {
       const free = !n || (n.kind === 'hit' && n.t > n.c.c! + 0.1) || (n.kind === 'dodge' && n.t > 0.16) || (n.kind === 'react' && n.t > n.c.T * 0.55);
       if ((this.asked.t -= dt) <= 0) this.asked = null; else if (free) { const { kick } = this.asked; this.asked = null; this.begin(kick, way); }
     }
+    // A blow is aimed with the fist, so the body ends up beside the line: afterwards one faces the other one again, and the fists sink when he is gone.
+    const f = this.front; if (f && !n) { const d = Math.hypot(f.x - m.x, f.z - m.z); if (d > 3.5 || f.who.acting.floored || (f as Foe).mode === 'run') { this.front = null; a.guard = Math.min(a.guard, BRAWL.idle); } else if (this.person.speed < 0.3) m.h += wrap(Math.atan2(f.x - m.x, f.z - m.z) - m.h) * Math.min(1, dt * 8); }
     for (let i = this.blows.length - 1; i >= 0; i--) {
       const b = this.blows[i], now = b.by.who.acting.now;
       if (!now || now.c.name !== b.name || b.landed) { this.blows.splice(i, 1); continue; }
@@ -133,7 +138,7 @@ export class Brawl {
 
   private strike(by: Fighter, on: Fighter | null, base: string, way: number, most: number) {
     const name = by.who.acting.other ? `${base}~` : base, c = clip(name), kind = BLOWS[base], d = on ? Math.hypot(on.x - by.x, on.z - by.z) : 0;
-    by.who.acting.play(name, 'hit', { far: on ? THREE.MathUtils.clamp(d - Math.max(BRAWL.apart, c.at![2] + 0.14), -0.3, most) : by === this.me ? this.stepUp(c.at!, way, most > 1 ? 0.5 : 0) : 0 }); by.who.acting.loose.drop(kind.hard ? 0.7 : 0.4); by.who.acting.guard = BRAWL.guard;
+    by.who.acting.play(name, 'hit', { far: on ? THREE.MathUtils.clamp(d - Math.max(BRAWL.apart, c.at![2] + 0.14), -0.3, most) : by === this.me ? this.stepUp(c.at!, way, most > 1 ? 0.5 : 0) : 0 }); by.who.acting.loose.drop(kind.hard ? 0.7 : 0.4); by.who.acting.guard = on ? BRAWL.guard : BRAWL.idle; if (by === this.me) this.front = on;
     this.blows.push({ by, on, name, kind, yaw: on ? this.towards(by, on, name) : way, landed: false });
     this.onSound(0, this.far(by));
   }

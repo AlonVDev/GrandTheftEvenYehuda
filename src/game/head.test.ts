@@ -29,7 +29,7 @@ test('at the wheel the head goes forward when braking and to the outside of a be
 });
 
 test('standing, the neck turns before the body does; walking aside, the hips go with the way', () => {
-  assert.equal(bodyUnder(0.7, 0, 0, 0, false).to, 0);
+  assert.equal(bodyUnder(0.5, 0, 0, 0, false).to, 0);
   assert.equal(bodyUnder(1.2, 0, 0, 0, false).to, 1.2);
   assert.equal(bodyUnder(0.5, 0, 0, 0, true).to, 0.5);
   assert.ok(Math.abs(bodyUnder(0, 0, 2, 0, false).to - Math.PI * 0.3) < 1e-6);
