@@ -1,5 +1,5 @@
 {
- "note": "The inside of the HaHadarim mall. Order of the fronts, colours, floor, columns, stairs and cinema wall: Amit's video IMG_0649 (28 s on the ground floor). Shape of the plan: White City's mall3.js, scaled by 0.846 so that its glass pyramid is the real one of the aerial (8.8 m wide, middle 996.6, 130.6). Guesses: every room behind a front, all depths, which shop is at which front where no name can be read (pharmacy, barber, books, photo, dentist, estate office), and everything upstairs beyond what is seen from below. In the video the fronts of the dentist and the estate office are covered in white film. The fire stairs are left out: there is only their shut door.",
+ "note": "The inside of the HaHadarim mall. Order of the fronts, colours, floor, columns, stairs and cinema wall: Amit's video IMG_0649 (28 s on the ground floor). Shape of the plan: White City's mall3.js, scaled by 0.846 so that its glass pyramid is the real one of the aerial (8.8 m wide, middle 996.6, 130.6). Guesses: every room behind a front, all depths, which shop is at which front where no name can be read (pharmacy, barber, books, photo, dentist, estate office), and everything upstairs beyond what is seen from below. In the video the fronts of the dentist and the estate office are covered in white film. The way in is one open space from the street doors to the corner of the hall, as the video shows at 24 s; its exact outline is a guess. The fire stairs are left out: there is only their shut door.",
  "middle": [996.6, 130.6], "floor": 44.165, "foyer": 47.865,
  "door": {"x": 976.8, "y": 148.89, "nx": -0.548, "ny": 0.836},
  "shops": [
@@ -7,9 +7,9 @@
   {"name": "מכבסה", "kind": "laundry", "x": 985.94, "y": 127.85, "nx": 1, "ny": 0, "base": 44.13, "f0": -2.2, "f1": 2.2, "h": 2.5, "from": -2.25, "to": 2.25, "deep": 7},
   {"name": "משרד", "kind": "office", "x": 985.94, "y": 132.1, "nx": 1, "ny": 0, "base": 44.13, "f0": -0.78, "f1": 1.98, "h": 2.5, "from": -0.82, "to": 2.05, "deep": 6},
   {"name": "מרכז דיאליזה", "kind": "clinic", "x": 985.94, "y": 136.2, "nx": 1, "ny": 0, "base": 44.13, "f0": -1.95, "f1": 1.4, "h": 2.5, "from": -2, "to": 1.45, "deep": 8},
-  {"name": "בית מרקחת", "kind": "pharm", "x": 982.85, "y": 141.26, "nx": 0, "ny": -1, "base": 44.13, "f0": -2.1, "f1": 2.1, "h": 2.5, "from": -2.15, "to": 2.15, "deep": 7.4},
-  {"name": "The Barber Club", "kind": "barber", "x": 987.6, "y": 141.26, "nx": 0, "ny": -1, "base": 44.13, "f0": -2.35, "f1": 0.75, "h": 2.5, "from": -2.4, "to": 0.8, "deep": 7.4},
-  {"name": "פוטופון", "kind": "photo", "x": 990.4, "y": 141.26, "nx": 0, "ny": -1, "base": 44.13, "f0": -1.75, "f1": 1.75, "h": 2.5, "from": -1.8, "to": 1.8, "deep": 7.4},
+  {"name": "בית מרקחת", "kind": "pharm", "x": 985.05, "y": 146.9, "nx": -1, "ny": 0, "base": 44.13, "f0": -1.75, "f1": 1.75, "h": 2.5, "from": -1.8, "to": 1.8, "deep": 6.5},
+  {"name": "The Barber Club", "kind": "barber", "x": 987.6, "y": 141.26, "nx": 0, "ny": -1, "base": 44.13, "f0": -2.5, "f1": 0.75, "h": 2.5, "from": -2.55, "to": 0.8, "deep": 3.75},
+  {"name": "פוטופון", "kind": "photo", "x": 990.4, "y": 141.26, "nx": 0, "ny": -1, "base": 44.13, "f0": -1.75, "f1": 1.75, "h": 2.5, "from": -1.8, "to": 1.8, "deep": 3.75},
   {"name": "צמרות פרדסיה", "kind": "office", "x": 1005.03, "y": 139.03, "nx": -0.7071, "ny": -0.7071, "base": 44.13, "f0": -1.95, "f1": 1.95, "h": 2.5, "from": -2, "to": 2, "deep": 4.6},
   {"name": "מרפאת שיניים", "kind": "clinic", "x": 1007.26, "y": 134.5, "nx": -1, "ny": 0, "base": 44.13, "f0": -2.25, "f1": 2.25, "h": 2.5, "from": -2.3, "to": 2.3, "deep": 6.5},
   {"name": "תולעת ספרים", "kind": "books", "x": 1008.03, "y": 127.2, "nx": -0.9192, "ny": -0.3938, "base": 44.13, "f0": -1.75, "f1": 1.75, "h": 2.5, "from": -1.8, "to": 1.8, "deep": 5.5},

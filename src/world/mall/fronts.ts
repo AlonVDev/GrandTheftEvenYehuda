@@ -11,7 +11,7 @@ type Style = { frame: Stuff; /** What fills the panes beside the door. */ fill: 
 const PLAIN: Style = { frame: C.frame, fill: 'clear', post: 1.2, header: C.cream };
 const STYLES: Record<string, Style> = {
   gym: { frame: C.black, fill: 'clear', post: 1.3, header: C.cream }, laundry: { frame: S('#9fb4ae', 'metal', 0.5), fill: 'clear', post: 2.5, header: C.white }, office: { ...PLAIN, fill: 'frost', over: C.film }, photo: { frame: C.black, fill: 'clear', post: 1.2, header: C.cream }, books: { frame: C.black, fill: 'clear', post: 1.1, header: C.cream },
-  clinic: { frame: S('#8f9597', 'metal', 0.45), fill: 'film', post: 1.1, over: C.frost, rail: true, header: C.cream }, pharm: { ...PLAIN, header: C.white }, barber: { ...PLAIN, header: C.white }, cinema: { frame: C.white, fill: 'clear', post: 1.6, header: C.wall },
+  clinic: { frame: S('#8f9597', 'metal', 0.45), fill: 'film', post: 1.1, over: C.frost, rail: true, header: C.cream }, pharm: { ...PLAIN, header: C.white }, barber: { ...PLAIN, frame: C.black, header: C.white }, cinema: { frame: C.white, fill: 'clear', post: 1.6, header: C.wall },
 };
 const styleOf = (s: ShopRoom): Style => (s.name === 'מרכז דיאליזה' ? { ...STYLES.clinic, fill: 'clear', rail: undefined } : s.kind === 'office' && s.nx < 0 ? { ...STYLES.clinic } : STYLES[s.kind] ?? PLAIN);
 
@@ -63,9 +63,17 @@ export function walls(s: Site) {
   low([12.2, -10.66], [12.2, -5.2], C.green); low([10.66, -1.6], [10.66, 1.6]);
   // Beside the estate office the white film goes on.
   covered(s, [10.66, 6.2], [9.845, 7.015], C.film, 1); covered(s, [7.015, 9.845], [6.2, 10.66], C.film, 1);
-  low([6.2, 10.66], [-4.4, 10.66], C.cream, false); low([-8, 10.66], [-8.2, 10.66], C.white); low([-11.4, 10.66], [-11.6, 10.66], C.white); low([-15.9, 10.66], [-16.1, 10.66], C.white); low([-16.1, 10.66], [-16.1, 19.5], C.cream); low([-16.1, 19.5], [-17.7, 19.65], C.cream, false); low([-21.9, 16.95], [-22.3, 7.1], C.cream); low([-22.3, 7.1], [-10.66, 7.1], C.cream);
+  low([6.2, 10.66], [-4.4, 10.66], C.cream, false); low([-8, 10.66], [-8.2, 10.66], C.white); corner(s); low([-11.55, 14.45], [-11.55, 14.5], C.white); low([-11.55, 18.1], [-11.55, 18.2], C.white); low([-11.55, 18.2], [-16.74, 18.2], C.white); low([-16.74, 18.2], [-17.68, 19.63], C.white, false); low([-21.9, 16.95], [-21.9, 13.2], C.white); low([-21.9, 13.2], [-16.1, 7.1], C.white); low([-16.1, 7.1], [-10.66, 7.1]);
+  // Posts beside the street doors, one of them in the brick of the outside.
+  s.block(-21.75, 14.9, 0, -21.3, 15.35, M.low, C.red, 'lrkf', true); s.block(-16.3, 17.55, 0, -15.95, 17.9, M.low, C.white, 'lrkf', true);
   low([-10.66, 0.05 + 0.63], [-10.66, -0.5]); low([-10.66, -5], [-10.66, -7.78]); low([-10.66, -7.78], [-17.6, -7.78], C.white); low([-17.6, -7.78], [-17.6, -9.81], S('#ddd5c2', 'tiles', 0.4));
   for (const r of MALL.shops) front(s, r);
+}
+
+/** The barber's is the shop at the corner: its dark glass goes round to the side of the way in. */
+function corner(s: Site) {
+  const u = -11.55, a = 10.66, b = 14.45; s.wall([u, a], [u, b], 0, 2.5, C.smoke); s.wall([u, a], [u, b], 2.5, M.low, C.white, false); s.flat([[u, a], [u, b], [u - 0.3, b], [u - 0.3, a]], 0.006, C.brick, true, across);
+  for (let i = 0; i <= 3; i++) { const v = a + ((b - a - 0.06) * i) / 3; s.block(u - 0.05, v, 0, u, v + 0.06, 2.5, C.black, 'lkf'); } for (const z of [0, 1.72, 2.44]) s.block(u - 0.05, a, z, u, b, z + 0.06, C.black, 'ltb');
 }
 
 /** A front whose panes are covered from the inside: film or frosted glass in pale frames, with two dark lines. */

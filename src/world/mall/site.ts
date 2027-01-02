@@ -15,7 +15,7 @@ export const MALL = facts as unknown as { middle: [number, number]; floor: numbe
 /** Half the open middle, half the square the corridor fills, height of the corridor, of the two floors above it and of the hall; half the glass roof, its foot and its top. */
 export const M = { open: 6.35, wall: 10.66, low: 3, one: 3.7, two: 7.05, high: 10, sky: 4.4, foot: 10.62, top: 14.1 };
 export const C = {
-  cream: S('#e4dccb', 'plaster'), white: S('#e8e5de', 'plaster'), yellow: S('#d9c08c', 'plaster', 0.12), wall: S('#dcc79a', 'plaster'), mint: S('#b8d2c8', undefined, 0.3), grid: S('#918f8a'), slab: S('#77767a'), dark: S('#5b5853'), stripe: S('#1b1a19', undefined, 0.35), pale: S('#ece7da', undefined, 0.35), brick: S('#765342', 'tiles', 0.35), tile: S('#dbd4c8', 'tiles', 0.5), sage: S('#747f6c', 'tiles', 0.35), sand: S('#cbc0a2', 'tiles', 0.35),
+  cream: S('#e4dccb', 'plaster'), white: S('#e8e5de', 'plaster'), yellow: S('#d9c08c', 'plaster', 0.12), wall: S('#dcc79a', 'plaster'), mint: S('#b8d2c8', undefined, 0.3), grid: S('#918f8a'), slab: S('#77767a'), dark: S('#5b5853'), stripe: S('#1b1a19', undefined, 0.35), pale: S('#ece7da', undefined, 0.35), red: S('#8a4a3a', 'plaster', 0.15), brick: S('#765342', 'tiles', 0.35), tile: S('#dbd4c8', 'tiles', 0.5), sage: S('#747f6c', 'tiles', 0.35), sand: S('#cbc0a2', 'tiles', 0.35),
   steel: S('#4a4744', 'metal', 0.3), frame: S('#4b5054', 'metal', 0.4), black: S('#17181a', undefined, 0.45), film: S('#e9ecea', undefined, 0.35), frost: S('#b9cfcc', undefined, 0.45), green: S('#a3ad84', 'plaster'), tooth: S('#c9a98c'), glow: S('#fff3dc', undefined, 0, 1.6), smoke: S('#20262a', undefined, 0.7),
 };
 /** Every lamp: room, place, height. Rooms are numbered like the shops, from 1; 0 is the hall with all its corridors. */
@@ -30,8 +30,7 @@ function lamps(): Lamp[] {
   const out: Lamp[] = [], hall = (u: number, v: number, z: number) => out.push({ room: 0, u, v, z }), r = 8.5;
   for (let i = 0; i < 10; i++) { const t = -r + (i * 2 * r) / 10; hall(t, -r, M.low); hall(-t, r, M.low); hall(r, t, M.low); hall(-r, -t, M.low); }
   for (const u of [-12.4, -14.4, -16.4]) hall(u, -8.8, M.low);
-  for (const u of [-12.2, -14.2, -16.2, -18.2, -20.2]) for (const v of [8, 9.8]) hall(u, v, M.low);
-  for (const [u, v] of [[-17.5, 12.5], [-20, 12.5], [-17.5, 15], [-20, 15], [-17.6, 17.4]]) hall(u, v, M.low);
+  for (const [u, v] of [[-12.2, 8.4], [-14.2, 8.3], [-16.4, 9], [-12.2, 11], [-12.2, 13.4], [-12.2, 15.8], [-14.2, 16.6], [-16.4, 11.6], [-18.6, 11.4], [-16.4, 14.2], [-18.8, 14], [-20.6, 14.2], [-17.2, 17], [-19.4, 16.2]]) hall(u, v, M.low);
   hall(11.4, -7.6, M.low);
   // The galleries: a row along each of the three open sides; on the third floor all round.
   for (let i = 0; i < 8; i++) { const t = -7 + i * 2; for (const z of [M.two - 0.65, M.high]) { hall(t, r, z); hall(r, t, z); hall(-r, t, z); } hall(t, -7.6, M.high); }
@@ -68,7 +67,7 @@ export class MallLight extends RoomLight {
       }
       // The glass front at the street.
       const du = MALL.door.x - MALL.middle[0] - u, dv = MALL.door.y - MALL.middle[1] - v, dz = 1.4 - z, d2 = du * du + dv * dv + dz * dz + 1, d = Math.sqrt(d2), b = (du * MALL.door.nx + dv * MALL.door.ny) / d;
-      if (b > 0 && z < M.low + 0.05 && u < -15) day += (1.5 * 9 * b * Math.max(0, ((du * nu + dv * nv + dz * nz) / d) * 0.85 + 0.15)) / (Math.PI * (d2 + 5));
+      if (b > 0 && z < M.low + 0.05 && u < -8 && v > 5) day += (1.7 * 9 * b * Math.max(0, ((du * nu + dv * nv + dz * nz) / d) * 0.85 + 0.15)) / (Math.PI * (d2 + 5));
     }
     for (const l of this.of[room] ?? []) {
       const du = l.u - u, dv = l.v - v, dz = l.z - z; if (dz < -0.3 || dz > 3.9 || Math.abs(du) > 6 || Math.abs(dv) > 6) continue;
